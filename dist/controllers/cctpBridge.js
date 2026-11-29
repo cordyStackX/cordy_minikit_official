@@ -3,6 +3,27 @@ import { Address, Contract as StellarContract, nativeToScVal, rpc, StrKey, Trans
 import { getNetworkDetails, requestAccess, signTransaction as freighterSignTransaction } from "@stellar/freighter-api";
 import { getCordyRuntimeConfig } from "../client/runtimeConfig";
 import { getActiveWagmiConfig } from "../config/walletConfig";
+export async function disconnectCctpEvmWallets() {
+    const walletConfig = getActiveWagmiConfig();
+    const connections = Array.from(walletConfig.state.connections.values());
+    if (connections.length === 0)
+        return;
+    let disconnect;
+    try {
+        ({ disconnect } = await import("wagmi/actions"));
+    }
+    catch {
+        return;
+    }
+    for (const connection of connections) {
+        try {
+            await disconnect(walletConfig, { connector: connection.connector });
+        }
+        catch {
+            // Preserve the bridge result if wallet cleanup fails.
+        }
+    }
+}
 async function evmStep(step, action) {
     try {
         return await action();

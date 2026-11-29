@@ -10,6 +10,25 @@ import { getCordyRuntimeConfig } from "../client/runtimeConfig";
 type CordyBridgeSide = "internal" | "external";
 import { getActiveWagmiConfig } from "../config/walletConfig";
 
+export async function disconnectCctpEvmWallets(): Promise<void> {
+  const walletConfig = getActiveWagmiConfig();
+  const connections = Array.from(walletConfig.state.connections.values());
+  if (connections.length === 0) return;
+  let disconnect: typeof import("wagmi/actions").disconnect;
+  try {
+    ({ disconnect } = await import("wagmi/actions"));
+  } catch {
+    return;
+  }
+  for (const connection of connections) {
+    try {
+      await disconnect(walletConfig, { connector: connection.connector });
+    } catch {
+      // Preserve the bridge result if wallet cleanup fails.
+    }
+  }
+}
+
 async function evmStep<T>(step: string, action: () => Promise<T>): Promise<T> {
   try {
     return await action();

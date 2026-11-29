@@ -5,34 +5,13 @@ import { BrowserProvider, Contract, formatUnits, isAddress, JsonRpcProvider, par
 import { getActiveWagmiConfig } from "../config/walletConfig";
 import { readTokenBalance } from "../controllers/Get_Balance";
 import loadStellarBalance from "../controllers/loadStellarBalance";
-import { cctpBridge, cctpResumeStellarToEvm, getStellarCctpRecoveryRecords, removeStellarCctpRecoveryRecord } from "../controllers/cctpBridge";
+import { cctpBridge, cctpResumeStellarToEvm, disconnectCctpEvmWallets, getStellarCctpRecoveryRecords, removeStellarCctpRecoveryRecord } from "../controllers/cctpBridge";
 import tokenAbi from "../config/ERC20_ABI.json";
 import { setCordyRuntimeConfig } from "./runtimeConfig";
 import { waitForBridgeEvmWallet } from "../controllers/bridgeWalletSession";
 import { getConfiguredEvmAssets, requireConfiguredEvmNetwork } from "./runtimeConfig";
 const ACTIVE_WALLET_SESSION_KEY = "cordy_minikit_active_wallet_session";
 const STELLAR_WALLET_STORAGE_KEY = "cordy_minikit_stellar_wallet";
-async function disconnectActiveEvmWallets() {
-    const walletConfig = getActiveWagmiConfig();
-    const connections = Array.from(walletConfig.state.connections.values());
-    if (connections.length === 0)
-        return;
-    let disconnect;
-    try {
-        ({ disconnect } = await import("wagmi/actions"));
-    }
-    catch {
-        return;
-    }
-    for (const connection of connections) {
-        try {
-            await disconnect(walletConfig, { connector: connection.connector });
-        }
-        catch {
-            // A bridge result or its original error should not be replaced by cleanup failure.
-        }
-    }
-}
 // Bridge deployments and tokens are supplied through the app's bridge configuration.
 const BRIDGE_ERC20_ABI = [
     "function allowance(address owner,address spender) view returns (uint256)",
@@ -459,7 +438,7 @@ async function bridgeStellar(amount, from, to, recipient, options = {}) {
 }
 /** Bridge a configured ERC-20 asset between the configured internal and external EVM sides. */
 export async function cordy_bridge(amount, from, to, recipient, options = {}) {
-    let disconnectEvmAfterStellarCctp = false;
+    let disconnectEvmAfterCctp = false;
     try {
         const normalized = normalizedAmount(amount);
         const route = resolveBridgeRoute(configuredAssets?.bridge, options.routeId);
@@ -471,7 +450,9 @@ export async function cordy_bridge(amount, from, to, recipient, options = {}) {
         if (!destinationConfig) {
             throw new Error(`Bridge destination configuration for '${to}' is missing.`);
         }
-        disconnectEvmAfterStellarCctp = route.protocol === "cctp" && ((sourceConfig.networkType === "stellar" && destinationConfig.networkType === "evm") ||
+        // CCTP may use an EVM wallet on either side. Always release it after the
+        // bridge settles, including when a wallet transaction is rejected/cancelled.
+        disconnectEvmAfterCctp = route.protocol === "cctp" && ((sourceConfig.networkType === "stellar" && destinationConfig.networkType === "evm") ||
             (sourceConfig.networkType === "evm" && destinationConfig.networkType === "stellar"));
         const needsEvmWallet = sourceConfig.networkType === "evm"
             || (route.protocol === "cctp" && sourceConfig.networkType === "stellar" && destinationConfig.networkType === "evm");
@@ -518,8 +499,8 @@ export async function cordy_bridge(amount, from, to, recipient, options = {}) {
         };
     }
     finally {
-        if (disconnectEvmAfterStellarCctp)
-            await disconnectActiveEvmWallets();
+        if (disconnectEvmAfterCctp)
+            await disconnectCctpEvmWallets();
     }
 }
 /** Resume destination delivery for the most recent Stellar-to-EVM CCTP burn saved in this browser. */
@@ -565,7 +546,7 @@ export async function cordy_resumeBridge() {
     }
     finally {
         if (disconnectEvmAfterResume)
-            await disconnectActiveEvmWallets();
+            await disconnectCctpEvmWallets();
     }
 }
 async function transferEvm(amount, recipient, requestedSymbol) {

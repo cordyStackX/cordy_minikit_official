@@ -6,7 +6,7 @@ import { BrowserProvider, Contract, formatUnits, isAddress, JsonRpcProvider, par
 import { getActiveWagmiConfig } from "../config/walletConfig";
 import { readTokenBalance } from "../controllers/Get_Balance";
 import loadStellarBalance from "../controllers/loadStellarBalance";
-import { cctpBridge, cctpResumeStellarToEvm, getStellarCctpRecoveryRecords, removeStellarCctpRecoveryRecord } from "../controllers/cctpBridge";
+import { cctpBridge, cctpResumeStellarToEvm, disconnectCctpEvmWallets, getStellarCctpRecoveryRecords, removeStellarCctpRecoveryRecord } from "../controllers/cctpBridge";
 import tokenAbi from "../config/ERC20_ABI.json";
 import { setCordyRuntimeConfig } from "./runtimeConfig";
 import { waitForBridgeEvmWallet } from "../controllers/bridgeWalletSession";
@@ -90,25 +90,6 @@ export type CordyBridgeResult = {
   errorDetail?: string;
   warning?: string;
 };
-
-async function disconnectActiveEvmWallets(): Promise<void> {
-  const walletConfig = getActiveWagmiConfig();
-  const connections = Array.from(walletConfig.state.connections.values());
-  if (connections.length === 0) return;
-  let disconnect: typeof import("wagmi/actions").disconnect;
-  try {
-    ({ disconnect } = await import("wagmi/actions"));
-  } catch {
-    return;
-  }
-  for (const connection of connections) {
-    try {
-      await disconnect(walletConfig, { connector: connection.connector });
-    } catch {
-      // A bridge result or its original error should not be replaced by cleanup failure.
-    }
-  }
-}
 
 // Bridge deployments and tokens are supplied through the app's bridge configuration.
 const BRIDGE_ERC20_ABI = [
@@ -580,7 +561,7 @@ export async function cordy_bridge(
   recipient: string,
   options: CordyBridgeOptions = {},
 ): Promise<CordyBridgeResult> {
-  let disconnectEvmAfterStellarCctp = false;
+  let disconnectEvmAfterCctp = false;
   try {
     const normalized = normalizedAmount(amount);
     const route = resolveBridgeRoute(configuredAssets?.bridge, options.routeId);
@@ -594,7 +575,9 @@ export async function cordy_bridge(
     if (!destinationConfig) {
       throw new Error(`Bridge destination configuration for '${to}' is missing.`);
     }
-    disconnectEvmAfterStellarCctp = route.protocol === "cctp" && (
+    // CCTP may use an EVM wallet on either side. Always release it after the
+    // bridge settles, including when a wallet transaction is rejected/cancelled.
+    disconnectEvmAfterCctp = route.protocol === "cctp" && (
       (sourceConfig.networkType === "stellar" && destinationConfig.networkType === "evm") ||
       (sourceConfig.networkType === "evm" && destinationConfig.networkType === "stellar")
     );
@@ -639,7 +622,7 @@ export async function cordy_bridge(
       errorDetail,
     };
   } finally {
-    if (disconnectEvmAfterStellarCctp) await disconnectActiveEvmWallets();
+    if (disconnectEvmAfterCctp) await disconnectCctpEvmWallets();
   }
 }
 
@@ -682,7 +665,7 @@ export async function cordy_resumeBridge(): Promise<CordyBridgeResult> {
     }
     return { success: false, status: "burned", error: errorDetail, errorDetail };
   } finally {
-    if (disconnectEvmAfterResume) await disconnectActiveEvmWallets();
+    if (disconnectEvmAfterResume) await disconnectCctpEvmWallets();
   }
 }
 

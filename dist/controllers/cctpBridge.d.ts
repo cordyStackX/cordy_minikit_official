@@ -1,6 +1,7 @@
 import type { CordyBridgeRouteConfig } from "../client/runtimeConfig";
 import type { CordyBridgeResult } from "../client/transfer";
 type CordyBridgeSide = "internal" | "external";
+export declare function disconnectCctpEvmWallets(): Promise<void>;
 export type StellarCctpRecoveryRecord = {
     burnTransactionHash: string;
     from: CordyBridgeSide;
