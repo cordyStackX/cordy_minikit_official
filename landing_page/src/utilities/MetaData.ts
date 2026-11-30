@@ -20,9 +20,6 @@ export default function MetadataUtils() {
         "max-snippet": -1,
       },
     },
-    verification: {
-      google: "google9249e550c23b54d0.html",
-    },
     openGraph: {
       title: setting.title,
       description: setting.description,
@@ -55,6 +52,7 @@ export default function MetadataUtils() {
       creator: "@CordyStackX",
     },
     other: {
+      publisher: setting.site_name,
       "article:publisher": setting.links__src.Social__links.github,
     },                                  
   };
