@@ -7,7 +7,7 @@ export type ConsVerifyResult = {
   success: boolean;
   authenticated: boolean;
   address?: string;
-  chain?: "evm" | "stellar";
+  chain?: "evm" | "stellar" | "solana";
   message?: string;
 };
 
@@ -15,7 +15,7 @@ export type ConsSessionResult = {
   loading: boolean;
   authenticated: boolean;
   address?: string;
-  chain?: "evm" | "stellar";
+  chain?: "evm" | "stellar" | "solana";
 };
 
 export type ConsDisconnectResult = {
@@ -25,6 +25,7 @@ export type ConsDisconnectResult = {
 };
 
 const STELLAR_WALLET_STORAGE_KEY = "cordy_minikit_stellar_wallet";
+const SOLANA_WALLET_STORAGE_KEY = "cordy_minikit_solana_wallet";
 const ACTIVE_WALLET_SESSION_KEY = "cordy_minikit_active_wallet_session";
 
 export async function cons_verify(): Promise<ConsVerifyResult> {
@@ -35,7 +36,7 @@ export async function cons_verify(): Promise<ConsVerifyResult> {
       success: response.ok && body?.success === true,
       authenticated: response.ok && body?.success === true,
       ...(typeof body?.address === "string" ? { address: body.address } : {}),
-      ...(body?.chain === "evm" || body?.chain === "stellar" ? { chain: body.chain } : {}),
+      ...(body?.chain === "evm" || body?.chain === "stellar" || body?.chain === "solana" ? { chain: body.chain } : {}),
       ...(typeof body?.message === "string" ? { message: body.message } : {}),
     };
   } catch {
@@ -64,8 +65,10 @@ export async function cons_disconnect(): Promise<ConsDisconnectResult> {
     const connections = Array.from(config.state.connections.values());
     for (const connection of connections) await disconnect(config, { connector: connection.connector });
     window.localStorage.removeItem(STELLAR_WALLET_STORAGE_KEY);
+    window.localStorage.removeItem(SOLANA_WALLET_STORAGE_KEY);
     window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY);
     window.dispatchEvent(new Event("cordy:disconnect-stellar-wallet"));
+    window.dispatchEvent(new Event("cordy:disconnect-solana-wallet"));
     walletDisconnected = true;
   } catch {
     message = message ?? "Wallet disconnect failed.";

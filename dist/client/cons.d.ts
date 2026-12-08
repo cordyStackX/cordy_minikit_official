@@ -3,14 +3,14 @@ export type ConsVerifyResult = {
     success: boolean;
     authenticated: boolean;
     address?: string;
-    chain?: "evm" | "stellar";
+    chain?: "evm" | "stellar" | "solana";
     message?: string;
 };
 export type ConsSessionResult = {
     loading: boolean;
     authenticated: boolean;
     address?: string;
-    chain?: "evm" | "stellar";
+    chain?: "evm" | "stellar" | "solana";
 };
 export type ConsDisconnectResult = {
     success: boolean;

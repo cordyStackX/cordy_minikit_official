@@ -1,3 +1,13 @@
+## [3.2.0] - In Progress
+
+### Cordy Minikit × Pulsar and Solana
+
+- Added Solana Wallet Standard discovery and wallet connection for the configured cluster (`mainnet`, `devnet`, or `testnet`).
+- Added SIWS sign-in with a signed-message fallback and server-side signature verification.
+- Updated the wallet chooser to group browser and WalletConnect options under EVM, and Varial/Stellar and Solana options under Non-EVM.
+- Solana balance, transfer, and swap support are not implemented yet; Solana bridging remains out of scope for this phase.
+- Pulsar tracking integration is planned after the Solana wallet foundation.
+
 ## [3.1.5] - 2026-11-30
 
 ### Fixed

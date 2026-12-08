@@ -10,16 +10,17 @@ import { signTransaction as freighterSignTransaction } from "@stellar/freighter-
 import { WebAuth } from "@stellar/stellar-sdk";
 import { createSiweMessage } from "viem/siwe";
 import { useState, useEffect, useRef } from "react";
+import { getCordyRuntimeConfig } from "../client/runtimeConfig";
+import { useSolanaWallet } from "../wagmi__providers";
 import pkg from "../package.json";
 import links from "../config/links.json";
 const ACTIVE_WALLET_SESSION_KEY = "cordy_minikit_active_wallet_session";
 
-type WalletRoute = "browser-evm" | "walletconnect" | "stellar";
+type WalletRoute = "evm" | "non-evm";
 
 const walletRoutes: { id: WalletRoute; title: string; subtitle: string; icon: string; hint: string }[] = [
-  { id: "browser-evm", title: "EVM · Browser", subtitle: "Use MetaMask, Coinbase Wallet, or another extension", icon: "E", hint: "Browser" },
-  { id: "walletconnect", title: "WalletConnect · Mobile", subtitle: "Connect with a wallet on your phone using a QR code", icon: "W", hint: "QR code" },
-  { id: "stellar", title: "Stellar · Non-EVM", subtitle: "Connect a Stellar account with Freighter", icon: "✦", hint: "Freighter" },
+  { id: "evm", title: "EVM wallets", subtitle: "Connect a browser wallet or use WalletConnect on mobile", icon: "E", hint: "Browser · Mobile" },
+  { id: "non-evm", title: "Non-EVM wallets", subtitle: "Connect Stellar with Varial or a Solana wallet", icon: "✦", hint: "Stellar · Solana" },
 ];
 
 function CordyLogo() {
@@ -45,6 +46,7 @@ function CordyLogo() {
 export default function UI_Comp() {
   const { openModal, closeModal, consSession, consPath, navigate, setSignedResult, authError, setAuthError } = useWalletModal();
   const { stellarWallet, setStellarWallet } = useStellarWallet();
+  const { wallets: solanaWallets, connected: solanaConnected, address: solanaAddress, connect: connectSolanaWallet, disconnect: disconnectSolanaWallet, signIn: solanaSignIn } = useSolanaWallet();
   const { isConnected, address, chain } = useAccount();
   const { signMessageAsync } = useSignMessage();
   const router = useRouter();
@@ -64,14 +66,16 @@ export default function UI_Comp() {
       return;
     }
 
-    const stellarPreferred = selectedRoute === "stellar" ||
-      (typeof window !== "undefined" && window.localStorage.getItem(ACTIVE_WALLET_SESSION_KEY) === "stellar");
+    const activeWallet = typeof window !== "undefined" ? window.localStorage.getItem(ACTIVE_WALLET_SESSION_KEY) : null;
+    const stellarPreferred = selectedRoute === "non-evm" && activeWallet !== "solana" || activeWallet === "stellar";
+    const solanaPreferred = selectedRoute === "non-evm" && activeWallet === "solana" || activeWallet === "solana";
     const useStellar = stellarPreferred && Boolean(stellarWallet.address);
+    const useSolana = solanaPreferred && solanaConnected && Boolean(solanaAddress);
     const evmAddress = address;
     const evmChain = chain;
-    if ((!useStellar && (!isConnected || !evmAddress || !evmChain)) || (useStellar && !stellarWallet.network)) return;
-    const account = useStellar ? stellarWallet.address! : evmAddress!;
-    const attemptKey = `${useStellar ? "stellar" : "evm"}:${account}`;
+    if ((!useStellar && !useSolana && (!isConnected || !evmAddress || !evmChain)) || (useStellar && !stellarWallet.network)) return;
+    const account = useStellar ? stellarWallet.address! : useSolana ? solanaAddress! : evmAddress!;
+    const attemptKey = `${useStellar ? "stellar" : useSolana ? "solana" : "evm"}:${account}`;
     if (signingAttempt.current === attemptKey) return;
     signingAttempt.current = attemptKey;
     setAuthError(undefined);
@@ -79,7 +83,28 @@ export default function UI_Comp() {
     void (async () => {
       try {
         let signedPayload;
-        if (useStellar) {
+        if (useSolana) {
+          if (!solanaSignIn) throw new Error("This Solana wallet does not support Sign In With Solana.");
+          const network = getCordyRuntimeConfig()?.solanaNetwork?.cluster ?? "mainnet";
+          const challengeResponse = await fetch(`${consPath}/challenge`, {
+            method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
+            body: JSON.stringify({ chain: "solana", account, network }),
+          });
+          const challenge = await challengeResponse.json();
+          if (!challengeResponse.ok || challenge?.success !== true || challenge.chain !== "solana" || typeof challenge.signInInput !== "object") {
+            throw new Error(typeof challenge?.message === "string" ? challenge.message : "Could not get Solana sign-in challenge.");
+          }
+          const signed = await solanaSignIn(challenge.signInInput);
+          if (!signed) throw new Error("This Solana wallet does not support Sign In With Solana.");
+          if (signed.account.address !== account) throw new Error("The Solana wallet signed in with a different account.");
+          const toBase64 = (bytes: Uint8Array) => btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""));
+          signedPayload = {
+            chain: "solana" as const, address: account, network,
+            signedMessage: toBase64(signed.signedMessage),
+            signature: toBase64(signed.signature),
+            ...(signed.signedMessageFormat?.kind === "offchainMessage" ? { signedMessageFormat: signed.signedMessageFormat } : {}),
+          };
+        } else if (useStellar) {
           const detectedNetwork = String(stellarWallet.network).toLowerCase();
           if (detectedNetwork !== "testnet" && detectedNetwork !== "public") {
             throw new Error("Freighter must be connected to Stellar Testnet or Public network.");
@@ -103,7 +128,7 @@ export default function UI_Comp() {
           if (parsed.matchedHomeDomain !== host) throw new Error("The Stellar challenge home domain does not match this app.");
           const result = await freighterSignTransaction(challenge.transaction, { networkPassphrase: challenge.network_passphrase, address: account });
           if (result.error) throw new Error(result.error.message || "The Stellar challenge could not be signed.");
-          if (!result.signedTxXdr || result.signerAddress !== account) throw new Error("Freighter returned a signature for a different account.");
+          if (!result.signedTxXdr || result.signerAddress !== account) throw new Error("Varial returned a signature for a different account.");
           signedPayload = { chain: "stellar" as const, address: account, network: networkName, signedXdr: result.signedTxXdr };
         } else {
           const network: "testnet" | "public" = evmChain!.testnet ? "testnet" : "public";
@@ -145,7 +170,8 @@ export default function UI_Comp() {
       } catch (error) {
         const message = error instanceof Error ? error.message : "Authentication signing failed.";
         const stellarAttempt = attemptKey.startsWith("stellar:");
-        if (stellarAttempt) await disconnectStellar(); else await disconnectEVM();
+        const solanaAttempt = attemptKey.startsWith("solana:");
+        if (stellarAttempt) await disconnectStellar(); else if (solanaAttempt) await disconnectSolanaWallet(); else await disconnectEVM();
         openModal({ consSession: true, navigate });
         setAuthError(message.toLowerCase().includes("reject") || message.toLowerCase().includes("denied")
           ? "You rejected the signature request. The wallet was disconnected."
@@ -153,7 +179,7 @@ export default function UI_Comp() {
         signingAttempt.current = null;
       }
     })();
-  }, [address, chain, closeModal, consPath, consSession, disconnectEVM, disconnectStellar, isConnected, navigate, openModal, router, selectedRoute, setAuthError, setSignedResult, signMessageAsync, stellarWallet.address, stellarWallet.network]);
+  }, [address, chain, closeModal, consPath, consSession, disconnectEVM, disconnectStellar, disconnectSolanaWallet, isConnected, navigate, openModal, router, selectedRoute, setAuthError, setSignedResult, signMessageAsync, solanaAddress, solanaConnected, solanaSignIn, stellarWallet.address, stellarWallet.network]);
 
   useEffect(() => {
     if (!consSession && isConnected && address) void Get_Balance();
@@ -194,11 +220,13 @@ export default function UI_Comp() {
     Cordy Minikit <span aria-hidden="true">·</span> v{pkg.version}
   </a>;
 
-  if (isConnected || stellarWallet.address) {
-    const isStellar = !isConnected && Boolean(stellarWallet.address);
-    const connectedAddress = isStellar ? stellarWallet.address : address;
-    const connectedNetwork = isStellar ? stellarWallet.network || "Stellar" : chain?.name || "Network unavailable";
-    const connectedBalance = isStellar
+  if (isConnected || stellarWallet.address || solanaConnected) {
+    const activeWalletKey = typeof window !== "undefined" ? window.localStorage.getItem(ACTIVE_WALLET_SESSION_KEY) : null;
+    const isSolana = solanaConnected && (activeWalletKey === "solana" || (!isConnected && !stellarWallet.address));
+    const isStellar = Boolean(stellarWallet.address) && !isSolana && (activeWalletKey === "stellar" || (!isConnected && !solanaConnected));
+    const connectedAddress = isSolana ? solanaAddress : isStellar ? stellarWallet.address : address;
+    const connectedNetwork = isSolana ? `Solana ${getCordyRuntimeConfig()?.solanaNetwork?.cluster ?? "mainnet"}` : isStellar ? stellarWallet.network || "Stellar" : chain?.name || "Network unavailable";
+    const connectedBalance = isSolana ? "" : isStellar
       ? stellarWallet.balance ? `${stellarWallet.balance} XLM` : "Loading balance…"
       : balance ? `${Number(balance).toFixed(4)} ${symbol}` : "Loading balance…";
 
@@ -211,8 +239,8 @@ export default function UI_Comp() {
             <button className={UI_Comp__css.close_button} type="button" onClick={closeModal} aria-label="Close wallet dialog">×</button>
           </header>
           <div className={UI_Comp__css.connected_card}>
-            <div className={UI_Comp__css.connected_heading}><span className={UI_Comp__css.connected_dot} /> {isStellar ? "Stellar wallet" : "EVM wallet"}<span className={UI_Comp__css.network_badge}>{connectedNetwork}</span></div>
-            {!consSession && <>
+            <div className={UI_Comp__css.connected_heading}><span className={UI_Comp__css.connected_dot} /> {isSolana ? "Solana wallet" : isStellar ? "Stellar wallet" : "EVM wallet"}<span className={UI_Comp__css.network_badge}>{connectedNetwork}</span></div>
+            {!consSession && !isSolana && <>
               <div className={UI_Comp__css.balance_value}>{connectedBalance}</div>
               <p className={UI_Comp__css.muted}>{isStellar ? "Native balance" : "Token balance"}</p>
             </>}
@@ -221,7 +249,7 @@ export default function UI_Comp() {
             {isStellar && stellarError && <p className={UI_Comp__css.error_message} role="alert">{stellarError}</p>}
           </div>
           {consSession && !authError && <p className={UI_Comp__css.loading_notice} role="status">Check your wallet and approve the sign-in request to confirm ownership. This signs a message only; it does not send a transaction.</p>}
-          <button className={UI_Comp__css.disconnect_button} type="button" onClick={async () => { if (isStellar) await disconnectStellar(); else await disconnectEVM(); }}>Disconnect wallet</button>
+          <button className={UI_Comp__css.disconnect_button} type="button" onClick={async () => { if (isSolana) { await disconnectSolanaWallet(); window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY); } else if (isStellar) await disconnectStellar(); else await disconnectEVM(); }}>Disconnect wallet</button>
           {footer}
         </section>
       </div>
@@ -238,7 +266,7 @@ export default function UI_Comp() {
           <div><p className={UI_Comp__css.eyebrow}>CORDY MINIKIT <span>·</span> WALLET ACCESS</p><h2 id="wallet-modal-title">{selectedWalletRoute?.title || "Choose a wallet"}</h2></div>
           <button className={UI_Comp__css.close_button} type="button" onClick={closeModal} aria-label="Close wallet dialog">×</button>
         </header>
-        <p id="wallet-modal-description" className={UI_Comp__css.modal_description}>{selectedWalletRoute ? selectedWalletRoute.subtitle : "Select how you want to connect."}</p>
+        <p id="wallet-modal-description" className={UI_Comp__css.modal_description}>{selectedWalletRoute ? selectedWalletRoute.subtitle : "Select a wallet network group."}</p>
 
         {(loading || stellarLoading) && <div className={UI_Comp__css.loading_notice} role="status"><span className={UI_Comp__css.spinner} /> Waiting for wallet approval…</div>}
 
@@ -246,7 +274,7 @@ export default function UI_Comp() {
           <div className={UI_Comp__css.wallet_choices} role="group" aria-label="Wallet connection options">
             {walletRoutes.map((route) => (
               <button key={route.id} type="button" className={UI_Comp__css.wallet_choice} onClick={() => { setErrorMsg(undefined); setStellarError(undefined); setSelectedRoute(route.id); }}>
-                <span className={`${UI_Comp__css.choice_icon} ${route.id === "stellar" ? UI_Comp__css.stellar_choice_icon : ""}`} aria-hidden="true">{route.icon}</span>
+                <span className={`${UI_Comp__css.choice_icon} ${route.id === "non-evm" ? UI_Comp__css.stellar_choice_icon : ""}`} aria-hidden="true">{route.icon}</span>
                 <span className={UI_Comp__css.choice_copy}><span className={UI_Comp__css.choice_title}>{route.title}</span><span className={UI_Comp__css.choice_subtitle}>{route.subtitle}</span></span>
                 <span className={UI_Comp__css.choice_hint}>{route.hint}</span>
                 <svg className={UI_Comp__css.choice_chevron} aria-hidden="true" viewBox="0 0 16 16" fill="none"><path d="m6 3 5 5-5 5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -262,9 +290,11 @@ export default function UI_Comp() {
             <div className={UI_Comp__css.wallet_panel}>
               <p className={UI_Comp__css.panel_label}>AVAILABLE WALLETS</p>
               <div className={UI_Comp__css.wallet_options}>
-                {selectedRoute === "browser-evm" && <WalletButton connectorGroup="browser" onStatusChange={({ isPending, error }: { isPending: boolean; error?: string }) => { setLoading(isPending); setErrorMsg(error); }} />}
-                {selectedRoute === "walletconnect" && <WalletButton connectorGroup="walletconnect" onStatusChange={({ isPending, error }: { isPending: boolean; error?: string }) => { setLoading(isPending); setErrorMsg(error); }} />}
-                {selectedRoute === "stellar" && <StellarWalletButton
+                {selectedRoute === "evm" && <>
+                  <WalletButton connectorGroup="browser" onStatusChange={({ isPending, error }: { isPending: boolean; error?: string }) => { setLoading(isPending); setErrorMsg(error); }} />
+                  <WalletButton connectorGroup="walletconnect" onStatusChange={({ isPending, error }: { isPending: boolean; error?: string }) => { setLoading(isPending); setErrorMsg(error); }} />
+                </>}
+                {selectedRoute === "non-evm" && <StellarWalletButton
                   onConnect={(accountId) => {
                     setStellarWallet((current) => ({ ...current, address: accountId }));
                     if (!consSession) void handleLoadStellarBalance(accountId);
@@ -279,8 +309,25 @@ export default function UI_Comp() {
                     if (network) setStellarWallet((current) => ({ ...current, network }));
                   }}
                 />}
+                {selectedRoute === "non-evm" && (solanaWallets.length ? solanaWallets.map((wallet) => (
+                  <button key={wallet.name} type="button" disabled={loading} onClick={async () => {
+                    setLoading(true);
+                    setErrorMsg(undefined);
+                    try {
+                      await connectSolanaWallet(wallet.name);
+                      window.localStorage.setItem(ACTIVE_WALLET_SESSION_KEY, "solana");
+                    } catch (error) {
+                      setErrorMsg(error instanceof Error ? error.message : "Could not connect the Solana wallet.");
+                    } finally {
+                      setLoading(false);
+                    }
+                  }}>
+                    {wallet.icon ? <img src={wallet.icon} alt="" aria-hidden="true" width={18} height={18} /> : "◎"}
+                    {wallet.name} <span className={UI_Comp__css.choice_hint}>Solana</span>
+                  </button>
+                )) : <p className={UI_Comp__css.panel_note}>No Wallet Standard compatible Solana wallets were detected.</p>)}
               </div>
-              <p className={UI_Comp__css.panel_note}>{selectedRoute === "walletconnect" ? "Scan the QR code with your mobile wallet to continue." : selectedRoute === "stellar" ? "Freighter will ask you to approve access to your Stellar account." : "Choose an installed browser wallet to continue."}</p>
+              <p className={UI_Comp__css.panel_note}>{selectedRoute === "non-evm" ? "Connect Stellar with Varial or Solana with a Wallet Standard wallet. Solana sign-in is a free message signature; it does not submit a transaction." : "Choose a browser extension or connect a mobile wallet with WalletConnect."}</p>
             </div>
           </>
         )}

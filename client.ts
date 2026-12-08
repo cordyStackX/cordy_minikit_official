@@ -3,4 +3,4 @@ export type { ConsDisconnectResult, ConsSessionResult, ConsVerifyResult } from "
 export { useConsSession } from "./client/useConsSession";
 
 export { configureCordyAssets, cordy_configure, cordy_bridge, cordy_resumeBridge, cordy_swap, cordy_transfer } from "./client/transfer";
-export type { CordyAssetsConfig, CordyBridgeConfig, CordyBridgeNetworkConfig, CordyBridgeOptions, CordyBridgeRouteConfig, CordyBridgeResult, CordyBridgeSide, CordyTransferOptions, CordyTransferResult, CordySwapOptions, CordySwapResult, EvmAssetConfig, EvmAssetRegistry, EvmNetworkConfig, StellarAssetConfig } from "./client/transfer";
+export type { CordyAssetsConfig, CordyBridgeConfig, CordyBridgeNetworkConfig, CordyBridgeOptions, CordyBridgeRouteConfig, CordyBridgeResult, CordyBridgeSide, CordyTransferOptions, CordyTransferResult, CordySwapOptions, CordySwapResult, EvmAssetConfig, EvmAssetRegistry, EvmNetworkConfig, SolanaNetworkConfig, StellarAssetConfig } from "./client/transfer";

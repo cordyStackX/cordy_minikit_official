@@ -13,7 +13,7 @@ import { waitForBridgeEvmWallet } from "../controllers/bridgeWalletSession";
 import { getConfiguredEvmAssets, requireConfiguredEvmNetwork } from "./runtimeConfig";
 import type { CordyAssetsConfig, CordyBridgeRouteConfig, EvmAssetConfig, EvmNetworkConfig, StellarAssetConfig } from "./runtimeConfig";
 
-export type { CordyAssetsConfig, CordyBridgeConfig, CordyBridgeNetworkConfig, CordyBridgeRouteConfig, EvmAssetConfig, EvmAssetRegistry, EvmNetworkConfig, StellarAssetConfig, StellarNetworkConfig } from "./runtimeConfig";
+export type { CordyAssetsConfig, CordyBridgeConfig, CordyBridgeNetworkConfig, CordyBridgeRouteConfig, EvmAssetConfig, EvmAssetRegistry, EvmNetworkConfig, SolanaNetworkConfig, StellarAssetConfig, StellarNetworkConfig } from "./runtimeConfig";
 
 const ACTIVE_WALLET_SESSION_KEY = "cordy_minikit_active_wallet_session";
 const STELLAR_WALLET_STORAGE_KEY = "cordy_minikit_stellar_wallet";
@@ -127,6 +127,7 @@ export function configureCordyAssets({ assets }: { assets: CordyAssetsConfig }):
       })),
     } : undefined,
     stellar: (assets.stellar ?? []).map((asset) => ({ ...asset })),
+    solanaNetwork: assets.solanaNetwork ? { ...assets.solanaNetwork } : undefined,
     walletConnectProjectId: assets.walletConnectProjectId,
     stellarNetwork: assets.stellarNetwork ? { ...assets.stellarNetwork } : undefined,
   };
@@ -273,10 +274,11 @@ async function getEvmReadProvider(
   return rpcProvider;
 }
 
-function getActiveWallet(): "evm" | "stellar" {
+function getActiveWallet(): "evm" | "stellar" | "solana" {
   if (typeof window === "undefined") throw new Error("Transfers must be started in the browser.");
   const selected = window.localStorage.getItem(ACTIVE_WALLET_SESSION_KEY);
   if (selected === "stellar") return "stellar";
+  if (selected === "solana") return "solana";
   if (selected === "evm") return "evm";
 
   const walletConfig = getActiveWagmiConfig();
@@ -563,6 +565,7 @@ export async function cordy_bridge(
 ): Promise<CordyBridgeResult> {
   let disconnectEvmAfterCctp = false;
   try {
+    if (getActiveWallet() === "solana") throw new Error("Solana bridge support is not available yet.");
     const normalized = normalizedAmount(amount);
     const route = resolveBridgeRoute(configuredAssets?.bridge, options.routeId);
     const sourceConfig = route[from];
@@ -805,6 +808,7 @@ async function readStellarBalance(requestedSymbol?: string): Promise<CordyBalanc
 export async function cordy_balance(options: CordyBalanceOptions = {}): Promise<CordyBalanceResult> {
   try {
     const activeWallet = getActiveWallet();
+    if (activeWallet === "solana") throw new Error("Solana balance support is not available yet.");
     return activeWallet === "stellar"
       ? await readStellarBalance(options.asset)
       : await readEvmBalance(options.asset);
@@ -1123,6 +1127,7 @@ export async function cordy_swap(
     swapMinimumOutputBps(tolerancePercent);
     const normalized = normalizedAmount(amount);
     const activeWallet = getActiveWallet();
+    if (activeWallet === "solana") throw new Error("Solana swap support is not available yet.");
     return activeWallet === "stellar"
       ? await swapStellar(normalized, from, to, tolerancePercent)
       : await swapEvm(normalized, from, to, tolerancePercent, options);
@@ -1145,6 +1150,7 @@ export async function cordy_transfer(
   try {
     const normalized = normalizedAmount(amount);
     const activeWallet = getActiveWallet();
+    if (activeWallet === "solana") throw new Error("Solana transfer support is not available yet.");
     return activeWallet === "stellar"
       ? await transferStellar(normalized, recipient, options.asset, options.memo)
       : await transferEvm(normalized, recipient, options.asset);

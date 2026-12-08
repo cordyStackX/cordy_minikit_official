@@ -46,6 +46,7 @@ export function configureCordyAssets({ assets }) {
             })),
         } : undefined,
         stellar: (assets.stellar ?? []).map((asset) => ({ ...asset })),
+        solanaNetwork: assets.solanaNetwork ? { ...assets.solanaNetwork } : undefined,
         walletConnectProjectId: assets.walletConnectProjectId,
         stellarNetwork: assets.stellarNetwork ? { ...assets.stellarNetwork } : undefined,
     };
@@ -175,6 +176,8 @@ function getActiveWallet() {
     const selected = window.localStorage.getItem(ACTIVE_WALLET_SESSION_KEY);
     if (selected === "stellar")
         return "stellar";
+    if (selected === "solana")
+        return "solana";
     if (selected === "evm")
         return "evm";
     const walletConfig = getActiveWagmiConfig();
@@ -440,6 +443,8 @@ async function bridgeStellar(amount, from, to, recipient, options = {}) {
 export async function cordy_bridge(amount, from, to, recipient, options = {}) {
     let disconnectEvmAfterCctp = false;
     try {
+        if (getActiveWallet() === "solana")
+            throw new Error("Solana bridge support is not available yet.");
         const normalized = normalizedAmount(amount);
         const route = resolveBridgeRoute(configuredAssets?.bridge, options.routeId);
         const sourceConfig = route[from];
@@ -680,6 +685,8 @@ async function readStellarBalance(requestedSymbol) {
 export async function cordy_balance(options = {}) {
     try {
         const activeWallet = getActiveWallet();
+        if (activeWallet === "solana")
+            throw new Error("Solana balance support is not available yet.");
         return activeWallet === "stellar"
             ? await readStellarBalance(options.asset)
             : await readEvmBalance(options.asset);
@@ -993,6 +1000,8 @@ export async function cordy_swap(amount, from, to, tolerancePercent = DEFAULT_SW
         swapMinimumOutputBps(tolerancePercent);
         const normalized = normalizedAmount(amount);
         const activeWallet = getActiveWallet();
+        if (activeWallet === "solana")
+            throw new Error("Solana swap support is not available yet.");
         return activeWallet === "stellar"
             ? await swapStellar(normalized, from, to, tolerancePercent)
             : await swapEvm(normalized, from, to, tolerancePercent, options);
@@ -1010,6 +1019,8 @@ export async function cordy_transfer(amount, recipient, options = {}) {
     try {
         const normalized = normalizedAmount(amount);
         const activeWallet = getActiveWallet();
+        if (activeWallet === "solana")
+            throw new Error("Solana transfer support is not available yet.");
         return activeWallet === "stellar"
             ? await transferStellar(normalized, recipient, options.asset, options.memo)
             : await transferEvm(normalized, recipient, options.asset);

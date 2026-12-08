@@ -2,6 +2,7 @@
 import { configureCordyAssets, cordy_balance, cordy_bridge, cordy_swap, cordy_transfer } from "./transfer";
 import { getConsUrl } from "./consRuntime";
 const STELLAR_WALLET_STORAGE_KEY = "cordy_minikit_stellar_wallet";
+const SOLANA_WALLET_STORAGE_KEY = "cordy_minikit_solana_wallet";
 const ACTIVE_WALLET_SESSION_KEY = "cordy_minikit_active_wallet_session";
 export async function cons_verify() {
     try {
@@ -11,7 +12,7 @@ export async function cons_verify() {
             success: response.ok && body?.success === true,
             authenticated: response.ok && body?.success === true,
             ...(typeof body?.address === "string" ? { address: body.address } : {}),
-            ...(body?.chain === "evm" || body?.chain === "stellar" ? { chain: body.chain } : {}),
+            ...(body?.chain === "evm" || body?.chain === "stellar" || body?.chain === "solana" ? { chain: body.chain } : {}),
             ...(typeof body?.message === "string" ? { message: body.message } : {}),
         };
     }
@@ -43,8 +44,10 @@ export async function cons_disconnect() {
         for (const connection of connections)
             await disconnect(config, { connector: connection.connector });
         window.localStorage.removeItem(STELLAR_WALLET_STORAGE_KEY);
+        window.localStorage.removeItem(SOLANA_WALLET_STORAGE_KEY);
         window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY);
         window.dispatchEvent(new Event("cordy:disconnect-stellar-wallet"));
+        window.dispatchEvent(new Event("cordy:disconnect-solana-wallet"));
         walletDisconnected = true;
     }
     catch {

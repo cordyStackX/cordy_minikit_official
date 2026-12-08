@@ -76,6 +76,10 @@ export type StellarNetworkConfig = {
   contractId?: string;
 };
 
+export type SolanaNetworkConfig = {
+  cluster?: "mainnet" | "devnet" | "testnet";
+};
+
 export type CordyAssetsConfig = {
   walletConnectProjectId?: string;
   networks?: EvmNetworkConfig[];
@@ -84,6 +88,7 @@ export type CordyAssetsConfig = {
   bridge?: CordyBridgeConfig;
   stellarNetwork?: StellarNetworkConfig;
   stellar?: StellarAssetConfig[];
+  solanaNetwork?: SolanaNetworkConfig;
 };
 
 let activeConfig: CordyAssetsConfig | undefined;

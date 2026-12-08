@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAccount } from "wagmi";
 import { getTokenBalance, loadStellarBalance } from "../controllers";
 import { useStellarWallet, useWalletModal } from "../wagmi__providers";
+import { useSolanaWallet } from "../wagmi__providers";
 import { useConsSession } from "../client/useConsSession";
 
 function ConsSessionRedirect({ navigate }: { navigate: string }) {
@@ -35,10 +36,11 @@ export default function ConnectWalletBT({
 }: ConnectWalletBTProps) {
   const { openModal } = useWalletModal();
   const { stellarWallet, setStellarWallet } = useStellarWallet();
+  const solana = useSolanaWallet();
   const { isConnected, address } = useAccount();
   const [balance, setBalance] = useState("");
   const [symbol, setSymbol] = useState("");
-  const walletConnected = Boolean((isConnected && address) || stellarWallet.address);
+  const walletConnected = Boolean((isConnected && address) || stellarWallet.address || (solana.connected && solana.address));
 
   if (cons_session !== Boolean(navigate)) {
     throw new Error('ConnectWalletBT: provide both "cons_session={true}" and a "navigate" path, or neither.');
@@ -110,7 +112,9 @@ export default function ConnectWalletBT({
             ? `BAL ${balance} ${symbol}`
             : stellarWallet.address
               ? `BAL ${stellarWallet.balance ?? "0"} XLM`
-              : "Connect Wallet"}
+              : solana.connected && solana.address
+                ? "Solana connected"
+                : "Connect Wallet"}
       </button>
     </>
   );

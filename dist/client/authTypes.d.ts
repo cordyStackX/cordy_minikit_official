@@ -9,5 +9,15 @@ export type ConsSignedResult = {
     address: string;
     network: "testnet" | "public";
     signedXdr: string;
+} | {
+    chain: "solana";
+    address: string;
+    network: "mainnet" | "devnet" | "testnet";
+    signedMessage: string;
+    signature: string;
+    signedMessageFormat?: {
+        kind: "offchainMessage";
+        messageVersion: 1;
+    };
 };
 //# sourceMappingURL=authTypes.d.ts.map

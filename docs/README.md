@@ -1,6 +1,6 @@
 # Cordy Minikit 3.1.1 Documentation
 
-Cordy Minikit provides EVM and Stellar wallet access, server-verified wallet sign-in, asset transfers, balance reads, configurable EVM V2/V3 swaps, and configured EVM/Stellar bridge flows.
+Cordy Minikit provides EVM, Stellar, and Solana wallet access, server-verified sign-in, EVM/Stellar asset operations, and configured EVM/Stellar bridge flows. Solana wallet connection and SIWS sign-in are available; Solana balances, transfers, swaps, and bridges are not implemented yet.
 
 ## Start here
 

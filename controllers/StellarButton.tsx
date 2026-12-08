@@ -7,10 +7,11 @@ import {
   isConnected,
 } from "@stellar/freighter-api";
 import img_src from "../config/Image.json";
+import varialMark from "../assets/varial-mark.svg";
 import { UI_Comp__css } from "../css";
 import { isStellarEnvironmentConfigured } from "./loadStellarBalance";
 
-const FREIGHTER_DOWNLOAD_URL = "https://www.freighter.app/";
+const VARIAL_DOWNLOAD_URL = "https://www.freighter.app/";
 
 function isMobileDevice() {
   if (typeof navigator === "undefined") return false;
@@ -49,11 +50,11 @@ export default function StellarWalletButton({
 
       if (!connection.isConnected) {
         const message = isMobileDevice()
-          ? "Open this page in Freighter mobile or install Freighter to connect."
-          : "Freighter is not installed.";
+          ? "Open this page in Varial mobile or install the Varial wallet extension to connect."
+          : "Varial is not installed.";
 
         if (isMobileDevice() && typeof window !== "undefined") {
-          window.open(FREIGHTER_DOWNLOAD_URL, "_blank", "noopener,noreferrer");
+          window.open(VARIAL_DOWNLOAD_URL, "_blank", "noopener,noreferrer");
         }
 
         setErrorMsg(message);
@@ -85,8 +86,8 @@ export default function StellarWalletButton({
         network: networkDetails.network || "Unknown",
       });
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Freighter connection failed";
-      console.error("Freighter error:", err);
+      const message = err instanceof Error ? err.message : "Varial connection failed";
+      console.error("Varial error:", err);
       setErrorMsg(message);
       onStatusChange?.({ isPending: false, error: message });
     } finally {
@@ -96,22 +97,22 @@ export default function StellarWalletButton({
 
   return (
     <button onClick={connect} disabled={isPending}>
-      {img_src.Freighter && !imageFailed ? (
+      {varialMark && !imageFailed ? (
         <img
-          src={img_src.Freighter}
+          src={varialMark.src}
           alt=""
           aria-hidden="true"
-          title="Freighter"
+          title="Varial"
           width={18}
           height={18}
           onError={() => setImageFailed(true)}
         />
-      ) : <span className={UI_Comp__css.wallet_icon_fallback} aria-hidden="true">F</span>}
+      ) : <span className={UI_Comp__css.wallet_icon_fallback} aria-hidden="true">V</span>}
       {isPending
         ? "Connecting..."
         : address
           ? `Connected: ${address.slice(0, 6)}...`
-          : "Freighter"}
+          : <><span>Varial</span><span className={UI_Comp__css.choice_hint}>Stellar</span></>}
     </button>
   );
 }

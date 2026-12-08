@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { getConsUrl } from "./consRuntime";
 import type { ConsSessionResult } from "./cons";
 
-type SessionPayload = { success?: boolean; address?: string; chain?: "evm" | "stellar" };
+type SessionPayload = { success?: boolean; address?: string; chain?: "evm" | "stellar" | "solana" };
 
 export function useConsSession(): ConsSessionResult {
   const [session, setSession] = useState<ConsSessionResult>({ loading: true, authenticated: false });
@@ -18,7 +18,7 @@ export function useConsSession(): ConsSessionResult {
         loading: false,
         authenticated,
         ...(typeof body.address === "string" ? { address: body.address } : {}),
-        ...(body.chain === "evm" || body.chain === "stellar" ? { chain: body.chain } : {}),
+        ...(body.chain === "evm" || body.chain === "stellar" || body.chain === "solana" ? { chain: body.chain } : {}),
       });
       if (authenticated && typeof window !== "undefined") window.dispatchEvent(new Event("cordy:cons-session-active"));
     } catch {

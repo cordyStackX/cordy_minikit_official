@@ -12,7 +12,7 @@ For step-by-step client examples that show how to call each method from UI actio
 
 ## `cordy.configure({ assets })`
 
-Configure the caller-owned EVM, bridge, and Stellar registry before calling balance, transfer, swap, or bridge methods. Most apps should pass the registry to `ProvidersClientWrapper`, which configures Cordy for the app:
+Configure the caller-owned EVM, bridge, Stellar, and Solana network settings before calling balance, transfer, swap, or bridge methods. Most apps should pass the registry to `ProvidersClientWrapper`, which configures Cordy for the app:
 
 ```tsx
 <ProvidersClientWrapper assets={assets}>
@@ -37,7 +37,7 @@ You can call `cordy.cons_verify()` without importing `useConsSession()`. The hoo
 
 ## `cordy.cons_disconnect()`
 
-Posts to the configured Cordy session endpoint to clear the HTTP-only session cookie, then disconnects active EVM connectors and clears the Minikit Stellar wallet selection.
+Posts to the configured Cordy session endpoint to clear the HTTP-only session cookie, then disconnects active EVM and Solana wallets and clears the Minikit Stellar wallet selection.
 
 ```ts
 const result = await cordy.cons_disconnect();
@@ -47,7 +47,9 @@ The result has `success`, `walletDisconnected`, and an optional `error`. A serve
 
 ## Server authentication
 
-Set `cons_session={true}` on `ConnectWalletBT` to require sign-in before navigation. Cordy requests a one-time challenge and prompts the connected wallet to sign it: EVM wallets sign a SIWE (EIP-4361) message; Stellar wallets sign the server-created SEP-10 challenge transaction. The SDK sends the signed response to your server handler. On verification, the handler issues a 24-hour HTTP-only session cookie and returns the address and chain. Rejected or invalid signatures do not navigate.
+Set `cons_session={true}` on `ConnectWalletBT` to require sign-in before navigation. Cordy requests a short-lived, domain-bound challenge and prompts the connected wallet to sign it: EVM wallets sign SIWE (EIP-4361); Stellar wallets sign a SEP-10 challenge transaction; Solana wallets use Sign In With Solana (SIWS), falling back to the plain `signMessage` feature when the wallet has no `solana:signIn` support. The server verifies the Solana signature and challenge fields before issuing the 24-hour HTTP-only session cookie. Rejected or invalid signatures do not navigate.
+
+Solana wallet discovery uses Wallet Standard. Choose the Solana cluster in `assets.solanaNetwork.cluster` (`mainnet`, `devnet`, or `testnet`); it defaults to `mainnet`. Solana support in this release covers wallet connection and sign-in. Solana balance, transfer, swap, and bridge operations are not available yet.
 
 ### 1. Create the server instance
 
@@ -66,7 +68,7 @@ export const cordyServer = createCordyServer({
 });
 ```
 
-`SIGNING_SECRET` is the Stellar server signing key used to build SEP-10 challenges. `JWT_SECRET` is a random secret of at least 32 bytes used to sign short-lived challenge tokens and session cookies. Both are server-only; do not use `NEXT_PUBLIC_` names or pass them to `ProvidersClientWrapper`. EVM-only applications do not need a Stellar signing key.
+`SIGNING_SECRET` is the Stellar server signing key used to build SEP-10 challenges. It is not required for EVM-only or Solana-only sign-in. `JWT_SECRET` is a random secret of at least 32 bytes used to sign short-lived challenge tokens and session cookies. Both are server-only; do not use `NEXT_PUBLIC_` names or pass them to `ProvidersClientWrapper`.
 
 ### 2. Mount one dynamic route
 

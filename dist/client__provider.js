@@ -33,5 +33,5 @@ export default function ProvidersClientWrapper({ children, assets, consPath, }) 
         return getConfig(customChains, { walletConnectProjectId: assets?.walletConnectProjectId });
     }, [assets?.networks, assets?.walletConnectProjectId]);
     useEffect(() => setActiveWagmiConfig(walletConfig), [walletConfig]);
-    return _jsx(WalletProviders, { config: walletConfig, consPath: consPath, children: children });
+    return _jsx(WalletProviders, { config: walletConfig, consPath: consPath, solanaChain: `solana:${assets?.solanaNetwork?.cluster ?? "mainnet"}`, children: children });
 }

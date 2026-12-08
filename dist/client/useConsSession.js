@@ -12,7 +12,7 @@ export function useConsSession() {
                 loading: false,
                 authenticated,
                 ...(typeof body.address === "string" ? { address: body.address } : {}),
-                ...(body.chain === "evm" || body.chain === "stellar" ? { chain: body.chain } : {}),
+                ...(body.chain === "evm" || body.chain === "stellar" || body.chain === "solana" ? { chain: body.chain } : {}),
             });
             if (authenticated && typeof window !== "undefined")
                 window.dispatchEvent(new Event("cordy:cons-session-active"));

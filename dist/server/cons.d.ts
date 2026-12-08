@@ -1,3 +1,4 @@
+import type { SolanaSignInInput } from "@solana/wallet-standard-features";
 export type CreateCordyServerOptions = {
     signingSecret?: string;
     jwtKey?: string | Uint8Array;
@@ -6,13 +7,14 @@ export type CreateCordyServerOptions = {
 export type ConsResult = {
     success: true;
     address?: string;
-    chain?: "evm" | "stellar";
+    chain?: "evm" | "stellar" | "solana";
     nonce?: string;
     transaction?: string;
     network_passphrase?: string;
     server_account?: string;
     home_domain?: string;
     web_auth_domain?: string;
+    signInInput?: SolanaSignInInput;
     _setCookies?: string[];
 } | {
     success: false;

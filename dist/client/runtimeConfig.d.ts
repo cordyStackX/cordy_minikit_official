@@ -80,6 +80,9 @@ export type StellarNetworkConfig = {
     /** Optional Soroban contract ID used by app-specific contract integrations. */
     contractId?: string;
 };
+export type SolanaNetworkConfig = {
+    cluster?: "mainnet" | "devnet" | "testnet";
+};
 export type CordyAssetsConfig = {
     walletConnectProjectId?: string;
     networks?: EvmNetworkConfig[];
@@ -88,6 +91,7 @@ export type CordyAssetsConfig = {
     bridge?: CordyBridgeConfig;
     stellarNetwork?: StellarNetworkConfig;
     stellar?: StellarAssetConfig[];
+    solanaNetwork?: SolanaNetworkConfig;
 };
 export declare function setCordyRuntimeConfig(config: CordyAssetsConfig): void;
 export declare function getCordyRuntimeConfig(): CordyAssetsConfig | undefined;

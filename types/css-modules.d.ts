@@ -7,3 +7,8 @@ declare module '*.css' {
   const content: { [className: string]: string };
   export default content;
 }
+
+declare module '*.svg' {
+  const asset: { src: string };
+  export default asset;
+}

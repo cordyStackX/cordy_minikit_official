@@ -11,8 +11,8 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc && pnpm run copy-css",
-    "copy-css": "mkdir -p dist/css/UI_Comp && cp css/UI_Comp/styles.module.css dist/css/UI_Comp/",
+    "build": "tsc && pnpm run copy-assets",
+    "copy-assets": "mkdir -p dist/css/UI_Comp dist/assets && cp css/UI_Comp/styles.module.css dist/css/UI_Comp/ && cp assets/varial-mark.svg dist/assets/",
     "npm-release": "pnpm publish --registry=https://registry.npmjs.org/ --access public",
     "github-release": "pnpm publish --registry=https://npm.pkg.github.com/"
   },
@@ -37,9 +37,14 @@
   "dependencies": {
     "@coinbase/wallet-sdk": "4.4.0",
     "@metamask/connect-evm": "^2.1.1",
+    "@solana/kit": "8.6.0",
+    "@solana/wallet-standard-features": "1.5.0",
+    "@solana/wallet-standard-util": "1.2.0",
     "@stellar/freighter-api": "^6.0.1",
     "@stellar/stellar-sdk": "^17.4.0",
     "@tanstack/react-query": "^5.104.5",
+    "@wallet-standard/app": "1.1.1",
+    "@wallet-standard/base": "1.1.1",
     "@walletconnect/ethereum-provider": "^2.26.0",
     "ethers": "^6.17.0",
     "jose": "^6.2.15",

@@ -84,7 +84,12 @@ When `cons_session` is enabled, Cordy signs in through its server authentication
 The active wallet is selected by the last successful connection:
 
 - EVM: MetaMask, Coinbase Wallet, or WalletConnect-compatible EVM wallets.
-- Stellar: Freighter.
+- Stellar: Varial (using the compatible Freighter API).
+- Solana: installed Wallet Standard wallets. The default cluster is `mainnet`; set `solanaNetwork.cluster` to `devnet` or `testnet` when needed.
+
+Solana currently supports wallet connection and SIWS sign-in. SOL balances, transfers, swaps, and bridges will be added in a later step.
+
+Solana Wallet Standard support currently requires Node.js 22 or newer in the app build environment.
 
 `cordy.balance()` and `cordy.transfer()` use the active wallet. Connect the intended wallet and network before calling them. The RPC URL cannot switch a user's wallet network.
 
@@ -108,6 +113,7 @@ The active wallet is selected by the last successful connection:
     "horizonUrl": "https://horizon-testnet.stellar.org",
     "networkPassphrase": "Test SDF Network ; September 2015"
   },
+  "solanaNetwork": { "cluster": "devnet" },
   "evm": {
     "1": [
       {

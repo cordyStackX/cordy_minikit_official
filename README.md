@@ -1,7 +1,7 @@
 <div align="center">
   <img src="https://raw.githubusercontent.com/cordyStackX/cordy_minikit_official/21cb17b5569b79b29545da80da33d82625e26c7b/assets/cordy-logo.svg" alt="Cordy Minikit logo" width="160" />
   <h1>Cordy Minikit</h1>
-  <p>Typed Web3 toolkit for EVM and Stellar wallet access, server-verified sign-in, balances, transfers, swaps, and bridges.</p>
+  <p>Typed Web3 toolkit for EVM, Stellar, and Solana wallet access, server-verified sign-in, balances, transfers, swaps, and bridges. Solana currently supports connection and SIWS sign-in.</p>
 </div>
 
 ## Configuration highlights

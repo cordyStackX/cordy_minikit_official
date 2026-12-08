@@ -2,6 +2,9 @@ import { Keypair, Networks, StrKey, WebAuth } from "@stellar/stellar-sdk";
 import { SignJWT, jwtVerify, type JWTPayload } from "jose";
 import { SiweMessage } from "siwe";
 import { generateSiweNonce } from "viem/siwe";
+import { address as toSolanaAddress, assertOffchainMessageV1Equal, getAddressEncoder, getOffchainMessageDecoder, getOffchainMessageV1Encoder, getUtf8Encoder, signatureBytes, verifyOffchainMessageEnvelope, verifySignature, type OffchainMessageBytes } from "@solana/kit";
+import { createSignInMessageText } from "@solana/wallet-standard-util";
+import type { SolanaSignInInput } from "@solana/wallet-standard-features";
 
 export type CreateCordyServerOptions = {
   signingSecret?: string;
@@ -10,7 +13,7 @@ export type CreateCordyServerOptions = {
 };
 
 export type ConsResult =
-  | { success: true; address?: string; chain?: "evm" | "stellar"; nonce?: string; transaction?: string; network_passphrase?: string; server_account?: string; home_domain?: string; web_auth_domain?: string; _setCookies?: string[] }
+  | { success: true; address?: string; chain?: "evm" | "stellar" | "solana"; nonce?: string; transaction?: string; network_passphrase?: string; server_account?: string; home_domain?: string; web_auth_domain?: string; signInInput?: SolanaSignInInput; _setCookies?: string[] }
   | { success: false; message?: string; address?: undefined; chain?: undefined; _setCookies?: string[] };
 
 const SESSION_COOKIE = "cordy_auth_session";
@@ -96,6 +99,7 @@ export function createCordyServer(options: CreateCordyServerOptions) {
   let normalizedDomains: Set<string> | undefined;
   let domainsError: string | undefined;
   let warnedAboutRequestHost = false;
+  const consumedSolanaChallenges = new Map<string, number>();
 
   function getJwtKey(): { success: true; key: Uint8Array } | { success: false; message: string } {
     if (!jwtKeyChecked) {
@@ -191,10 +195,33 @@ export function createCordyServer(options: CreateCordyServerOptions) {
       const body = await readJson(request);
       if (!body) return fail("Request body must be a JSON object.");
       if (typeof body.account !== "string") return fail("A wallet account is required.");
-      if (body.network !== "testnet" && body.network !== "public") return fail("Network must be testnet or public.");
       const jwt = getJwtKey();
       if (!jwt.success) return jwt;
       const secure = isSecureRequest(request);
+
+      if (body.chain === "solana") {
+        if (typeof body.account !== "string" || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(body.account)) return fail("A valid Solana account is required.");
+        if (body.network !== "mainnet" && body.network !== "devnet" && body.network !== "testnet") return fail("Solana network must be mainnet, devnet, or testnet.");
+        const issuedAt = new Date();
+        const expiresAt = new Date(issuedAt.getTime() + CHALLENGE_TTL_SECONDS * 1000);
+        const nonce = generateSiweNonce();
+        const signInInput: SolanaSignInInput = {
+          domain: resolved.domain,
+          address: body.account,
+          statement: "Sign in to Cordy Minikit. This signature is free and does not submit a transaction.",
+          uri: `${secure ? "https" : "http"}://${resolved.domain}`,
+          version: "1",
+          chainId: `solana:${body.network}`,
+          nonce,
+          issuedAt: issuedAt.toISOString(),
+          expirationTime: expiresAt.toISOString(),
+        };
+        const token = await signedToken({ purpose: "challenge", chain: "solana", address: body.account, nonce, domain: resolved.domain, network: body.network, signInInput }, CHALLENGE_TTL_SECONDS, "cordy-challenge");
+        if (!token.success) return token;
+        return { success: true, chain: "solana", signInInput, _setCookies: [serializeCookie(CHALLENGE_COOKIE, token.token, CHALLENGE_TTL_SECONDS, secure)] };
+      }
+
+      if (body.network !== "testnet" && body.network !== "public") return fail("Network must be testnet or public.");
 
       if (body.chain === "evm") {
         if (!/^0x[0-9a-fA-F]{40}$/.test(body.account)) return fail("A valid EVM account is required.");
@@ -242,8 +269,36 @@ export function createCordyServer(options: CreateCordyServerOptions) {
       if (!challenge || challenge.purpose !== "challenge" || challenge.domain !== resolved.domain) return fail("The authentication challenge is missing, expired, or invalid.", clearChallenge);
 
       let address: string;
-      let chain: "evm" | "stellar";
-      if (body.chain === "evm" && challenge.chain === "evm") {
+      let chain: "evm" | "stellar" | "solana";
+      if (body.chain === "solana" && challenge.chain === "solana") {
+        if (typeof body.address !== "string" || typeof body.network !== "string" || typeof body.signedMessage !== "string" || typeof body.signature !== "string" || (body.signedMessageFormat !== undefined && typeof body.signedMessageFormat !== "object")) return fail("The Solana signature payload is incomplete.", clearChallenge);
+        const signInInput = challenge.signInInput as SolanaSignInInput | undefined;
+        if (challenge.address !== body.address || challenge.network !== body.network || !signInInput || signInInput.address !== body.address) return fail("The Solana account does not match its challenge.", clearChallenge);
+        const expiresAt = Date.parse(String(signInInput.expirationTime));
+        if (!Number.isFinite(expiresAt) || expiresAt <= Date.now() || Date.parse(String(signInInput.issuedAt)) > Date.now()) return fail("The Solana sign-in challenge is expired or not yet valid.", clearChallenge);
+        const nonceKey = String(challenge.nonce);
+        for (const [key, expiry] of consumedSolanaChallenges) if (expiry <= Date.now()) consumedSolanaChallenges.delete(key);
+        if (consumedSolanaChallenges.has(nonceKey)) return fail("The Solana sign-in challenge has already been used.", clearChallenge);
+        consumedSolanaChallenges.set(nonceKey, expiresAt);
+        const signedMessage = Uint8Array.from(Buffer.from(body.signedMessage, "base64"));
+        const signature = signatureBytes(Uint8Array.from(Buffer.from(body.signature, "base64")));
+        const expectedMessage = createSignInMessageText(signInInput as SolanaSignInInput & { domain: string; address: string });
+        if ((body.signedMessageFormat as { kind?: string; messageVersion?: number } | undefined)?.kind === "offchainMessage") {
+          const decoded = getOffchainMessageDecoder().decode(signedMessage);
+          if (decoded.version !== 1) return fail("The Solana offchain message version is unsupported.", clearChallenge);
+          const canonical = getOffchainMessageV1Encoder().encode(decoded);
+          if (canonical.length !== signedMessage.length || canonical.some((byte, index) => byte !== signedMessage[index])) return fail("The Solana offchain message is not canonically encoded.", clearChallenge);
+          assertOffchainMessageV1Equal(decoded, { version: 1, requiredSignatories: [{ address: toSolanaAddress(body.address) }], content: expectedMessage });
+          await verifyOffchainMessageEnvelope({ content: signedMessage as unknown as OffchainMessageBytes, signatures: { [body.address]: signature } });
+        } else {
+          const publicKeyBytes = getAddressEncoder().encode(toSolanaAddress(body.address));
+          const publicKey = await crypto.subtle.importKey("raw", publicKeyBytes, { name: "Ed25519" }, true, ["verify"]);
+          if (!(await verifySignature(publicKey, signature, getUtf8Encoder().encode(expectedMessage)))) return fail("The Solana sign-in signature is invalid.", clearChallenge);
+        }
+        address = body.address;
+        chain = "solana";
+      } else if (body.chain === "evm" && challenge.chain === "evm") {
+        if (body.network !== "testnet" && body.network !== "public") return fail("Network must be testnet or public.", clearChallenge);
         if (typeof body.address !== "string" || typeof body.message !== "string" || typeof body.signature !== "string" || body.network !== challenge.network) return fail("The EVM signature payload is incomplete or does not match its challenge.", clearChallenge);
         if (challenge.address !== body.address || !/^0x[0-9a-fA-F]{40}$/.test(body.address)) return fail("The EVM account does not match its challenge.", clearChallenge);
         const message = new SiweMessage(body.message);
@@ -253,6 +308,7 @@ export function createCordyServer(options: CreateCordyServerOptions) {
         address = body.address;
         chain = "evm";
       } else if (body.chain === "stellar" && challenge.chain === "stellar") {
+        if (body.network !== "testnet" && body.network !== "public") return fail("Network must be testnet or public.", clearChallenge);
         if (typeof body.address !== "string" || typeof body.signedXdr !== "string" || body.network !== challenge.network) return fail("The Stellar signature payload is incomplete or does not match its challenge.", clearChallenge);
         if (challenge.address !== body.address || !StrKey.isValidEd25519PublicKey(body.address)) return fail("The Stellar account does not match its challenge.", clearChallenge);
         const server = getSigningKeypair();
@@ -296,7 +352,7 @@ export function createCordyServer(options: CreateCordyServerOptions) {
     const verified = await verifiedToken(cookieValue(request, SESSION_COOKIE), "cordy-session");
     if (!verified.success) return fail(verified.message);
     const payload = verified.payload;
-    if (!payload || typeof payload.sub !== "string" || (payload.chain !== "evm" && payload.chain !== "stellar")) return { success: false };
+    if (!payload || typeof payload.sub !== "string" || (payload.chain !== "evm" && payload.chain !== "stellar" && payload.chain !== "solana")) return { success: false };
     return { success: true, address: payload.sub, chain: payload.chain };
   }
 
