@@ -19,6 +19,7 @@ export {
   useDisconnectWallets,
   WalletButton,
   StellarWalletButton,
+  SolanaWalletButton,
   BridgeEvmWalletModal,
   bridgeRequestNeedsEvmWallet,
   useBridgeEvmWallet

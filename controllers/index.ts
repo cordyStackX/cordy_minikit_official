@@ -13,6 +13,10 @@ export { default as getTokenBalance } from "./Get_Balance";
 export { default as Get_Account_Info } from "./Get_Account_Info";
 
 export { default as StellarWalletButton } from "./StellarButton";
+export { default as SolanaWalletButton } from "./SolanaWalletButton";
+export { signInWithSolana } from "./SolanaSignIn";
+export { useSolanaWalletController } from "./useSolanaWalletController";
+export type { SolanaWalletControllerValue } from "./useSolanaWalletController";
 
 export { default as loadStellarBalance } from "./loadStellarBalance";
 

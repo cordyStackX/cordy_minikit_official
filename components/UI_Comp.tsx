@@ -1,7 +1,7 @@
 "use client";
 
 import { UI_Comp__css } from "../css";
-import { WalletButton, getTokenBalance, StellarWalletButton, loadStellarBalance, useDisconnectWallets } from "../controllers";
+import { WalletButton, getTokenBalance, StellarWalletButton, SolanaWalletButton, signInWithSolana, loadStellarBalance, useDisconnectWallets } from "../controllers";
 import { useWalletModal, useStellarWallet } from "../wagmi__providers";
 import { useAccount } from "wagmi";
 import { useSignMessage } from "wagmi";
@@ -46,7 +46,7 @@ function CordyLogo() {
 export default function UI_Comp() {
   const { openModal, closeModal, consSession, consPath, navigate, setSignedResult, authError, setAuthError } = useWalletModal();
   const { stellarWallet, setStellarWallet } = useStellarWallet();
-  const { wallets: solanaWallets, connected: solanaConnected, address: solanaAddress, connect: connectSolanaWallet, disconnect: disconnectSolanaWallet, signIn: solanaSignIn } = useSolanaWallet();
+  const { wallets: solanaWallets, connected: solanaConnected, address: solanaAddress, disconnect: disconnectSolanaWallet, signIn: solanaSignIn } = useSolanaWallet();
   const { isConnected, address, chain } = useAccount();
   const { signMessageAsync } = useSignMessage();
   const router = useRouter();
@@ -86,24 +86,7 @@ export default function UI_Comp() {
         if (useSolana) {
           if (!solanaSignIn) throw new Error("This Solana wallet does not support Sign In With Solana.");
           const network = getCordyRuntimeConfig()?.solanaNetwork?.cluster ?? "mainnet";
-          const challengeResponse = await fetch(`${consPath}/challenge`, {
-            method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
-            body: JSON.stringify({ chain: "solana", account, network }),
-          });
-          const challenge = await challengeResponse.json();
-          if (!challengeResponse.ok || challenge?.success !== true || challenge.chain !== "solana" || typeof challenge.signInInput !== "object") {
-            throw new Error(typeof challenge?.message === "string" ? challenge.message : "Could not get Solana sign-in challenge.");
-          }
-          const signed = await solanaSignIn(challenge.signInInput);
-          if (!signed) throw new Error("This Solana wallet does not support Sign In With Solana.");
-          if (signed.account.address !== account) throw new Error("The Solana wallet signed in with a different account.");
-          const toBase64 = (bytes: Uint8Array) => btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""));
-          signedPayload = {
-            chain: "solana" as const, address: account, network,
-            signedMessage: toBase64(signed.signedMessage),
-            signature: toBase64(signed.signature),
-            ...(signed.signedMessageFormat?.kind === "offchainMessage" ? { signedMessageFormat: signed.signedMessageFormat } : {}),
-          };
+          signedPayload = await signInWithSolana({ account, network, consPath, signIn: solanaSignIn });
         } else if (useStellar) {
           const detectedNetwork = String(stellarWallet.network).toLowerCase();
           if (detectedNetwork !== "testnet" && detectedNetwork !== "public") {
@@ -309,23 +292,7 @@ export default function UI_Comp() {
                     if (network) setStellarWallet((current) => ({ ...current, network }));
                   }}
                 />}
-                {selectedRoute === "non-evm" && (solanaWallets.length ? solanaWallets.map((wallet) => (
-                  <button key={wallet.name} type="button" disabled={loading} onClick={async () => {
-                    setLoading(true);
-                    setErrorMsg(undefined);
-                    try {
-                      await connectSolanaWallet(wallet.name);
-                      window.localStorage.setItem(ACTIVE_WALLET_SESSION_KEY, "solana");
-                    } catch (error) {
-                      setErrorMsg(error instanceof Error ? error.message : "Could not connect the Solana wallet.");
-                    } finally {
-                      setLoading(false);
-                    }
-                  }}>
-                    {wallet.icon ? <img src={wallet.icon} alt="" aria-hidden="true" width={18} height={18} /> : "◎"}
-                    {wallet.name} <span className={UI_Comp__css.choice_hint}>Solana</span>
-                  </button>
-                )) : <p className={UI_Comp__css.panel_note}>No Wallet Standard compatible Solana wallets were detected.</p>)}
+                {selectedRoute === "non-evm" && (solanaWallets.length ? solanaWallets.map((wallet) => <SolanaWalletButton key={wallet.name} wallet={wallet} disabled={loading} onStatusChange={({ isPending, error }) => { setLoading(isPending); setErrorMsg(error); }} />) : <p className={UI_Comp__css.panel_note}>No Wallet Standard compatible Solana wallets were detected.</p>)}
               </div>
               <p className={UI_Comp__css.panel_note}>{selectedRoute === "non-evm" ? "Connect Stellar with Varial or Solana with a Wallet Standard wallet. Solana sign-in is a free message signature; it does not submit a transaction." : "Choose a browser extension or connect a mobile wallet with WalletConnect."}</p>
             </div>

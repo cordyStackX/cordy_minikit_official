@@ -1,0 +1,34 @@
+"use client";
+
+import { useState } from "react";
+import type { Wallet } from "@wallet-standard/base";
+import { UI_Comp__css } from "../css";
+import { useSolanaWallet } from "../wagmi__providers";
+
+export default function SolanaWalletButton({ wallet, disabled = false, onStatusChange }: {
+  wallet: Wallet;
+  disabled?: boolean;
+  onStatusChange?: (status: { isPending: boolean; error?: string }) => void;
+}) {
+  const { connect } = useSolanaWallet();
+  const [isPending, setIsPending] = useState(false);
+
+  const handleConnect = async () => {
+    setIsPending(true);
+    onStatusChange?.({ isPending: true });
+    try {
+      await connect(wallet.name);
+      onStatusChange?.({ isPending: false });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not connect the Solana wallet.";
+      onStatusChange?.({ isPending: false, error: message });
+    } finally {
+      setIsPending(false);
+    }
+  };
+
+  return <button type="button" disabled={disabled || isPending} onClick={() => void handleConnect()}>
+    {wallet.icon ? <img src={wallet.icon} alt="" aria-hidden="true" width={18} height={18} /> : "◎"}
+    {isPending ? `Connecting ${wallet.name}…` : wallet.name} <span className={UI_Comp__css.choice_hint}>Solana</span>
+  </button>;
+}

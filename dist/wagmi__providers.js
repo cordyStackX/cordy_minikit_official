@@ -1,20 +1,18 @@
 "use client";
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { WagmiProvider } from "wagmi";
 import { config } from "./config/walletConfig";
 import { UI_Comp } from "./components";
 import { getConsUrl } from "./client/consRuntime";
 import { WatchWalletChanges } from "@stellar/freighter-api";
-import { getWallets } from "@wallet-standard/app";
-import { createSignInMessageText } from "@solana/wallet-standard-util";
+import { useSolanaWalletController } from "./controllers/useSolanaWalletController";
 const WalletContext = createContext(null);
 const StellarWalletContext = createContext(null);
 const SolanaWalletContext = createContext(null);
 const queryClient = new QueryClient();
 const STELLAR_WALLET_STORAGE_KEY = "cordy_minikit_stellar_wallet";
-const SOLANA_WALLET_STORAGE_KEY = "cordy_minikit_solana_wallet";
 const ACTIVE_WALLET_SESSION_KEY = "cordy_minikit_active_wallet_session";
 const DEFAULT_CONS_PATH = "/services/cons";
 function readStellarWallet() {
@@ -45,8 +43,7 @@ export default function WalletProviders({ children, config: walletConfig = confi
     const [signedResult, setSignedResult] = useState();
     const [authError, setAuthError] = useState();
     const [stellarWallet, setStellarWallet] = useState(() => readStellarWallet());
-    const [solanaWallets, setSolanaWallets] = useState([]);
-    const [solanaSelection, setSolanaSelection] = useState(null);
+    const solanaContext = useSolanaWalletController(solanaChain);
     const clearStellarWallet = useCallback(() => {
         if (typeof window !== "undefined") {
             window.localStorage.removeItem(STELLAR_WALLET_STORAGE_KEY);
@@ -68,103 +65,6 @@ export default function WalletProviders({ children, config: walletConfig = confi
         setConsSession(false);
         setNavigate(undefined);
     }, []);
-    useEffect(() => {
-        const registry = getWallets();
-        const refresh = () => setSolanaWallets(registry.get().filter((wallet) => wallet.chains.includes(solanaChain)));
-        refresh();
-        const unregisterRegister = registry.on("register", refresh);
-        const unregisterUnregister = registry.on("unregister", refresh);
-        return () => { unregisterRegister(); unregisterUnregister(); };
-    }, [solanaChain]);
-    const connectSolana = useCallback(async (name) => {
-        const wallet = solanaWallets.find((candidate) => candidate.name === name);
-        if (!wallet)
-            throw new Error("The selected Solana wallet is no longer available.");
-        const feature = wallet.features["standard:connect"];
-        if (!feature)
-            throw new Error(`${wallet.name} does not support Wallet Standard connection.`);
-        const result = await feature.connect();
-        const account = result.accounts.find((candidate) => candidate.chains.includes(solanaChain));
-        if (!account)
-            throw new Error(`${wallet.name} returned no account for ${solanaChain}.`);
-        setSolanaSelection({ wallet, account });
-        window.localStorage.setItem(SOLANA_WALLET_STORAGE_KEY, wallet.name);
-        window.localStorage.setItem(ACTIVE_WALLET_SESSION_KEY, "solana");
-    }, [solanaChain, solanaWallets]);
-    const disconnectSolana = useCallback(async () => {
-        const selected = solanaSelection?.wallet;
-        const feature = selected?.features["standard:disconnect"];
-        if (feature)
-            await feature.disconnect();
-        setSolanaSelection(null);
-        if (typeof window !== "undefined") {
-            window.localStorage.removeItem(SOLANA_WALLET_STORAGE_KEY);
-            window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY);
-        }
-    }, [solanaSelection]);
-    const signInSolana = useCallback(async (input) => {
-        const selected = solanaSelection;
-        if (!selected)
-            return undefined;
-        const boundInput = { ...input, address: selected.account.address };
-        const signInFeature = selected.wallet.features["solana:signIn"];
-        if (signInFeature) {
-            const useOffchainMessage = signInFeature.version === "1.1.0" ? { useOffchainMessage: { messageVersion: 1 } } : {};
-            const [output] = await signInFeature.signIn({ ...boundInput, ...useOffchainMessage });
-            return output;
-        }
-        const signMessageFeature = selected.account.features.includes("solana:signMessage")
-            ? selected.wallet.features["solana:signMessage"]
-            : undefined;
-        if (!signMessageFeature)
-            return undefined;
-        const message = new TextEncoder().encode(createSignInMessageText(boundInput));
-        const [signed] = await signMessageFeature.signMessage({ account: selected.account, message });
-        return signed ? { account: selected.account, signedMessage: signed.signedMessage, signature: signed.signature } : undefined;
-    }, [solanaSelection]);
-    const solanaContext = useMemo(() => ({
-        wallets: solanaWallets,
-        connected: Boolean(solanaSelection),
-        address: solanaSelection?.account.address ?? null,
-        account: solanaSelection?.account ?? null,
-        connect: connectSolana,
-        disconnect: disconnectSolana,
-        signIn: signInSolana,
-    }), [connectSolana, disconnectSolana, signInSolana, solanaSelection, solanaWallets]);
-    useEffect(() => {
-        if (solanaSelection || typeof window === "undefined")
-            return;
-        const storedName = window.localStorage.getItem(SOLANA_WALLET_STORAGE_KEY);
-        const wallet = solanaWallets.find((candidate) => candidate.name === storedName);
-        if (!wallet)
-            return;
-        const feature = wallet.features["standard:connect"];
-        if (!feature)
-            return;
-        let active = true;
-        void feature.connect({ silent: true }).then(({ accounts }) => {
-            if (!active)
-                return;
-            const account = accounts.find((candidate) => candidate.chains.includes(solanaChain));
-            if (account)
-                setSolanaSelection({ wallet, account });
-        }).catch(() => { });
-        return () => { active = false; };
-    }, [solanaChain, solanaSelection, solanaWallets]);
-    useEffect(() => {
-        if (!solanaSelection)
-            return;
-        const events = solanaSelection.wallet.features["standard:events"];
-        if (!events)
-            return;
-        return events.on("change", (change) => {
-            const account = change.accounts?.find((candidate) => candidate.chains.includes(solanaChain));
-            if (account)
-                setSolanaSelection({ wallet: solanaSelection.wallet, account });
-            else
-                setSolanaSelection(null);
-        });
-    }, [solanaChain, solanaSelection]);
     useEffect(() => {
         const handleStellarDisconnect = () => {
             window.localStorage.removeItem(STELLAR_WALLET_STORAGE_KEY);
@@ -210,16 +110,7 @@ export default function WalletProviders({ children, config: walletConfig = confi
                             stellarWallet,
                             setStellarWallet,
                             clearStellarWallet,
-                        }, children: [children, open && _jsx(UI_Comp, {}), " ", _jsx(WalletSessionDisconnectWatcher, { consPath: consPath, enabled: consSessionEnabled }), _jsx(SolanaDisconnectWatcher, {})] }) }) }) }) }));
-}
-function SolanaDisconnectWatcher() {
-    const { disconnect } = useSolanaWallet();
-    useEffect(() => {
-        const handleDisconnect = () => { void disconnect(); };
-        window.addEventListener("cordy:disconnect-solana-wallet", handleDisconnect);
-        return () => window.removeEventListener("cordy:disconnect-solana-wallet", handleDisconnect);
-    }, [disconnect]);
-    return null;
+                        }, children: [children, open && _jsx(UI_Comp, {}), " ", _jsx(WalletSessionDisconnectWatcher, { consPath: consPath, enabled: consSessionEnabled })] }) }) }) }) }));
 }
 function WalletSessionDisconnectWatcher({ consPath, enabled }) {
     const { stellarWallet, clearStellarWallet } = useStellarWallet();
