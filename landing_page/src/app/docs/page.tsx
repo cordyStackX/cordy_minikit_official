@@ -171,6 +171,7 @@ export function WalletAccess() {
   return <ConnectWalletBT className="" cons_session={true} navigate={"/dashboard"} />;
 }`}</CodeBlock>
             <h3>Choose which wallet families to show</h3>
+            <p role="note"><strong>Unreleased feature:</strong> wallet-family switches are available in the current development version and are not included in the latest published package yet. This example will work after a release containing this feature.</p>
             <p>All families are enabled by default. Set a family to <code>false</code> on <code>ProvidersClientWrapper</code> to hide it from the connect dialog. For an EVM-only app, add this prop to the wrapper in <code>app/providers.tsx</code>:</p>
             <CodeBlock language="tsx">{`<ProvidersClientWrapper
   assets={configuredAssets}
