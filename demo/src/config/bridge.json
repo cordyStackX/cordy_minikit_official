@@ -1,0 +1,75 @@
+{
+  "routes": [
+    {
+      "id": "bot-testnet-sepolia-usdt",
+      "name": "BOT Chain Testnet ↔ Ethereum Sepolia · USDT",
+      "resourceId": "0xac589789ed8c9d2c61f17b13369864b5f181e58eba230a6ee4ec4c3e7750cd1d",
+      "internal": {
+        "networkType": "evm",
+        "chainId": 968,
+        "networkName": "BOT Chain Testnet",
+        "bridgeAddress": "0x6239404Aa276ba68486E2Fa40E90CDd36ff8ec3A",
+        "tokenAddress": "0x75edC9335175Fc0552D51D48439F229c10420fe3",
+        "assetSymbol": "USDT",
+        "minimumAmountExclusive": "10"
+      },
+      "external": {
+        "networkType": "evm",
+        "chainId": 11155111,
+        "networkName": "Ethereum Sepolia",
+        "bridgeAddress": "0xc83AE6F73e8918750b87DD001E36093A1AB7b272",
+        "tokenAddress": "0x7B1e05a39adF207a759EAf89E867dBcC1C615130",
+        "assetSymbol": "USDT"
+      }
+    },
+    {
+      "id": "bot-testnet-bsc-testnet-usdt",
+      "name": "BOT Chain Testnet ↔ BNB Smart Chain Testnet · USDT",
+      "resourceId": "0xac589789ed8c9d2c61f17b13369864b5f181e58eba230a6ee4ec4c3e7750cd1d",
+      "internal": {
+        "networkType": "evm",
+        "chainId": 968,
+        "networkName": "BOT Chain Testnet",
+        "bridgeAddress": "0x6239404Aa276ba68486E2Fa40E90CDd36ff8ec3A",
+        "tokenAddress": "0x75edC9335175Fc0552D51D48439F229c10420fe3",
+        "assetSymbol": "USDT",
+        "minimumAmountExclusive": "10"
+      },
+      "external": {
+        "networkType": "evm",
+        "chainId": 97,
+        "networkName": "BNB Smart Chain Testnet",
+        "bridgeAddress": "0xbCAA929FdB16f5a7185C96A4Ed0CC4F25ab86E40",
+        "tokenAddress": "0x5d012516D129Ab3aE7673FE32E5ABFCD9be4d086",
+        "assetSymbol": "USDT"
+      }
+    },
+    {
+      "id": "stellar-testnet-sepolia-usdc",
+      "name": "Stellar Testnet ↔ Ethereum Sepolia · USDC",
+      "protocol": "cctp",
+      "resourceId": "cctp-stellar-sepolia",
+      "internal": {
+        "networkType": "stellar",
+        "networkName": "Stellar Testnet",
+        "domain": 27,
+        "assetSymbol": "USDC",
+        "tokenAddress": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+        "tokenMessengerMinter": "CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP",
+        "messageTransmitter": "CBJ6MTCKKZG73PMDZCJMSFRD7DQEMI4FKDH7CGDSV4W6FHCRBCQAVVJY",
+        "cctpForwarder": "CA66Q2WFBND6V4UEB7RD4SAXSVIWMD6RA4X3U32ELVFGXV5PJK4T4VSZ",
+        "tokenIssuer": "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+      },
+      "external": {
+        "networkType": "evm",
+        "networkName": "Ethereum Sepolia",
+        "chainId": 11155111,
+        "domain": 0,
+        "assetSymbol": "USDC",
+        "tokenMessenger": "0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA",
+        "messageTransmitter": "0xE737e5cEBEEBa77EFE34D4aa090756590b1CE275",
+        "tokenAddress": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238"
+      }
+    }
+  ]
+}

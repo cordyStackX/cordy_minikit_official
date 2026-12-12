@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getWallets } from "@wallet-standard/app";
 import { createSignInMessageText } from "@solana/wallet-standard-util";
+import { setActiveSolanaAddress } from "../client/runtimeConfig";
 const SOLANA_WALLET_STORAGE_KEY = "cordy_minikit_solana_wallet";
 const ACTIVE_WALLET_SESSION_KEY = "cordy_minikit_active_wallet_session";
 /** Owns Wallet Standard discovery, connection state, reconnect, events, and signing. */
@@ -28,6 +29,7 @@ export function useSolanaWalletController(solanaChain) {
         if (!account)
             throw new Error(`${wallet.name} returned no account for ${solanaChain}.`);
         setSelection({ wallet, account });
+        setActiveSolanaAddress(account.address);
         window.localStorage.setItem(SOLANA_WALLET_STORAGE_KEY, wallet.name);
         window.localStorage.setItem(ACTIVE_WALLET_SESSION_KEY, "solana");
     }, [solanaChain, wallets]);
@@ -37,6 +39,7 @@ export function useSolanaWalletController(solanaChain) {
         if (feature)
             await feature.disconnect();
         setSelection(null);
+        setActiveSolanaAddress(null);
         if (typeof window !== "undefined") {
             window.localStorage.removeItem(SOLANA_WALLET_STORAGE_KEY);
             window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY);
@@ -76,8 +79,10 @@ export function useSolanaWalletController(solanaChain) {
             if (!active)
                 return;
             const account = accounts.find((candidate) => candidate.chains.includes(solanaChain));
-            if (account)
+            if (account) {
                 setSelection({ wallet, account });
+                setActiveSolanaAddress(account.address);
+            }
         }).catch(() => { });
         return () => { active = false; };
     }, [solanaChain, selection, wallets]);
@@ -89,10 +94,14 @@ export function useSolanaWalletController(solanaChain) {
             return;
         return events.on("change", (change) => {
             const account = change.accounts?.find((candidate) => candidate.chains.includes(solanaChain));
-            if (account)
+            if (account) {
                 setSelection({ wallet: selection.wallet, account });
-            else
+                setActiveSolanaAddress(account.address);
+            }
+            else {
                 setSelection(null);
+                setActiveSolanaAddress(null);
+            }
         });
     }, [selection, solanaChain]);
     useEffect(() => {

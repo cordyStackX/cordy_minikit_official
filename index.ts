@@ -31,5 +31,5 @@ export { cordy, cons_verify, cons_disconnect } from "./client";
 export type { ConsDisconnectResult, ConsSessionResult, ConsVerifyResult } from "./client";
 export { useConsSession } from "./client/useConsSession";
 
-export { configureCordyAssets, cordy_balance, cordy_configure, cordy_bridge, cordy_resumeBridge, cordy_swap, cordy_transfer } from "./client/transfer";
-export type { CordyAssetsConfig, CordyBalanceOptions, CordyBalanceResult, CordyTransferOptions, CordyTransferResult, CordySwapOptions, CordySwapResult, CordyBridgeConfig, CordyBridgeNetworkConfig, CordyBridgeOptions, CordyBridgeRouteConfig, CordyBridgeResult, CordyBridgeSide, EvmAssetConfig, EvmAssetRegistry, EvmNetworkConfig, SolanaNetworkConfig, StellarAssetConfig, StellarNetworkConfig } from "./client/transfer";
+export { configureCordyAssets, cordy_balance, cordy_configure, cordy_bridge, cordy_resumeBridge, cordy_swap, cordy_transfer, mergeCordyConfig } from "./client/transfer";
+export type { CordyAssetsConfig, CordyBalanceOptions, CordyBalanceResult, CordyTransferOptions, CordyTransferResult, CordySwapOptions, CordySwapResult, CordyBridgeConfig, CordyBridgeFileConfig, CordyBridgeNetworkConfig, CordyBridgeOptions, CordyBridgeRouteConfig, CordyBridgeResult, CordyBridgeSide, CordyConfigInput, CordyEvmConfig, CordyNonEvmConfig, CordyWalletConfig, CordyWalletFamilies, EvmAssetConfig, EvmAssetRegistry, EvmNetworkConfig, SolanaAssetConfig, SolanaNetworkConfig, StellarAssetConfig, StellarNetworkConfig } from "./client/transfer";

@@ -55,7 +55,55 @@ export default function RootLayout({
 }
 ```
 
-`ProvidersClientWrapper` configures Wagmi, WalletConnect, EVM networks, Stellar endpoints, and the asset registry from this JSON. The wrapper must be above `ConnectWalletBT` and any component that calls `cordy.balance()` or `cordy.transfer()`. No `NEXT_PUBLIC_*` wallet or network variables are required.
+`ProvidersClientWrapper` configures Wagmi, WalletConnect, EVM networks, Stellar endpoints, and the asset registry from either a unified `assets` JSON or separated config files (`config`, `evm`, `nonEvm`, and `bridge`). The wrapper must be above `ConnectWalletBT` and any component that calls `cordy.balance()` or `cordy.transfer()`. No `NEXT_PUBLIC_*` wallet or network variables are required.
+
+## Enable only the wallet families you use
+
+Pass `wallets` to `ProvidersClientWrapper` to hide wallet families you do not
+support. For example, this enables EVM only:
+
+```tsx
+<ProvidersClientWrapper
+  assets={configuredAssets}
+  wallets={{ evm: true, stellar: false, solana: false }}
+>
+  {children}
+</ProvidersClientWrapper>
+```
+
+Set any family to `false` to disable it. Omitted families stay enabled, so
+`wallets={{ solana: false }}` keeps EVM and Stellar on. All three are enabled
+by default. Disabled families are hidden from the connect dialog, and Cordy's
+balance, transfer, swap, and bridge methods reject attempts to use them. This
+is a runtime switch; it does not remove integrations from the JavaScript
+bundle. The same setting can go in `assets.json` as a top-level `wallets`
+object, or in `config.json` when using split configuration files.
+
+```json
+{
+  "wallets": {
+    "evm": true,
+    "stellar": false,
+    "solana": false
+  }
+}
+```
+
+You can also split the configuration across smaller JSON files:
+
+```tsx
+<ProvidersClientWrapper
+  config={configJson}
+  evm={evmJson}
+  nonEvm={nonEvmJson}
+  bridge={bridgeJson}
+  wallets={{ evm: true, stellar: false, solana: false }}
+>
+  {children}
+</ProvidersClientWrapper>
+```
+
+`walletTheme` selects the presentation: it defaults to `"theme-1"` (the current modal), while `"theme-2"` uses the warm bottom sheet with EVM and Non-EVM wallet-list tabs in its header.
 
 The authentication route defaults to `/services/cons`. If you mount it elsewhere, set `consPath` to the same base path. For example, `app/api/cons/[action]/route.ts` requires `<ProvidersClientWrapper assets={configuredAssets} consPath="/api/cons">`. See the [route setup example](./api.md#2-mount-one-dynamic-route).
 
@@ -113,7 +161,10 @@ Solana Wallet Standard support currently requires Node.js 22 or newer in the app
     "horizonUrl": "https://horizon-testnet.stellar.org",
     "networkPassphrase": "Test SDF Network ; September 2015"
   },
-  "solanaNetwork": { "cluster": "devnet" },
+  "solanaNetwork": {
+    "cluster": "devnet",
+    "rpcUrl": "https://api.devnet.solana.com"
+  },
   "evm": {
     "1": [
       {
@@ -131,6 +182,16 @@ Solana Wallet Standard support currently requires Node.js 22 or newer in the app
       "type": "credit",
       "code": "USDC",
       "issuer": "G..."
+    }
+  ],
+  "solana": [
+    { "symbol": "SOL", "type": "native", "decimals": 9 },
+    {
+      "symbol": "USDC",
+      "type": "spl",
+      "mint": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+      "decimals": 6,
+      "cluster": "devnet"
     }
   ]
 }

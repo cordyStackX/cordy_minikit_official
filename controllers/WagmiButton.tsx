@@ -3,6 +3,7 @@ import React, { useEffect } from "react";
 import { useConnect } from "wagmi";
 import type { Connector } from "wagmi";
 import Images from "../config/Image.json";
+import phantomIcon from "../assets/phantom.png";
 import { UI_Comp__css } from "../css";
 import { isEvmEnvironmentConfigured } from "../config/walletConfig";
 
@@ -16,9 +17,11 @@ const ALWAYS_AVAILABLE_CONNECTOR_NAMES = new Set([
 
 export default function WalletButton({
   onStatusChange,
+  onBeforeConnect,
   connectorGroup = "all",
 }: {
   onStatusChange?: (status: { isPending: boolean; error?: string }) => void;
+  onBeforeConnect?: () => void;
   connectorGroup?: "all" | "browser" | "walletconnect";
 }) {
   const { connectors, connectAsync } = useConnect();
@@ -43,6 +46,7 @@ export default function WalletButton({
           key={connector.uid}
           connector={connector}
           onClick={async () => {
+            onBeforeConnect?.();
             setIsConnecting(true);
             setErrorMsg(undefined);
             setPendingConnector(connector);
@@ -77,7 +81,9 @@ function WalletOption({
 }) {
   const [installed, setInstalled] = React.useState(true);
   const isTrustWallet = connector.name.toLowerCase().includes("trust");
-  const imageSource = (Images as Record<string, string>)[connector.name]
+  const isPhantom = connector.name.toLowerCase().includes("phantom");
+  const imageSource = (isPhantom ? phantomIcon.src : undefined)
+    || (Images as Record<string, string>)[connector.name]
     || (isTrustWallet ? (Images as Record<string, string>)["Trust Wallet"] : undefined);
   const [imageFailed, setImageFailed] = React.useState(false);
   const displayName = isTrustWallet ? "Trust Wallet" : connector.name;

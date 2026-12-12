@@ -82,17 +82,66 @@ export type StellarNetworkConfig = {
 };
 export type SolanaNetworkConfig = {
     cluster?: "mainnet" | "devnet" | "testnet";
+    rpcUrl?: string;
 };
-export type CordyAssetsConfig = {
+export type SolanaAssetConfig = {
+    symbol: string;
+    type: "native";
+    decimals?: number;
+    cluster?: "mainnet" | "devnet" | "testnet";
+} | {
+    symbol: string;
+    type: "spl";
+    mint: string;
+    decimals: number;
+    cluster?: "mainnet" | "devnet" | "testnet";
+    programId?: string;
+};
+export type CordyWalletConfig = {
     walletConnectProjectId?: string;
+    walletTemplateId?: string;
+    walletTheme?: "theme-1" | "theme-2";
+    /** Wallet families Cordy exposes and allows its client APIs to use. All are enabled by default. */
+    wallets?: Partial<CordyWalletFamilies>;
+};
+export type CordyWalletFamilies = {
+    evm: boolean;
+    solana: boolean;
+    stellar: boolean;
+};
+export declare const DEFAULT_CORDY_WALLETS: CordyWalletFamilies;
+export type CordyEvmConfig = {
     networks?: EvmNetworkConfig[];
     /** EVM assets grouped by their network chain ID. */
     evm?: EvmAssetRegistry;
-    bridge?: CordyBridgeConfig;
+};
+export type CordyNonEvmConfig = {
     stellarNetwork?: StellarNetworkConfig;
     stellar?: StellarAssetConfig[];
     solanaNetwork?: SolanaNetworkConfig;
+    solana?: SolanaAssetConfig[];
 };
+export type CordyBridgeFileConfig = CordyBridgeConfig | {
+    bridge?: CordyBridgeConfig;
+};
+export type CordyAssetsConfig = CordyWalletConfig & CordyEvmConfig & CordyNonEvmConfig & {
+    bridge?: CordyBridgeConfig;
+};
+export type CordyConfigInput = {
+    assets?: CordyAssetsConfig;
+    config?: CordyWalletConfig;
+    evm?: CordyEvmConfig;
+    nonEvm?: CordyNonEvmConfig;
+    non_evm?: CordyNonEvmConfig;
+    bridge?: CordyBridgeFileConfig;
+    wallets?: Partial<CordyWalletFamilies>;
+    walletTheme?: "theme-1" | "theme-2";
+};
+/** Merge separated config files (`config`, `evm`, `nonEvm`, `bridge`) or a unified `assets` object. */
+export declare function mergeCordyConfig(input: CordyConfigInput): CordyAssetsConfig;
+export declare function isCordyWalletEnabled(family: keyof CordyWalletFamilies): boolean;
+export declare function setActiveSolanaAddress(address: string | null): void;
+export declare function getActiveSolanaAddress(): string | null;
 export declare function setCordyRuntimeConfig(config: CordyAssetsConfig): void;
 export declare function getCordyRuntimeConfig(): CordyAssetsConfig | undefined;
 export declare function isEvmConfigReady(): boolean;

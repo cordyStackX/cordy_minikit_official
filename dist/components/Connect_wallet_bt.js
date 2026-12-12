@@ -7,6 +7,7 @@ import { getTokenBalance, loadStellarBalance } from "../controllers";
 import { useStellarWallet, useWalletModal } from "../wagmi__providers";
 import { useSolanaWallet } from "../wagmi__providers";
 import { useConsSession } from "../client/useConsSession";
+import { cordy_balance } from "../client/transfer";
 function ConsSessionRedirect({ navigate }) {
     const router = useRouter();
     const session = useConsSession();
@@ -25,6 +26,8 @@ export default function ConnectWalletBT({ className, cons_session = false, navig
     const { isConnected, address } = useAccount();
     const [balance, setBalance] = useState("");
     const [symbol, setSymbol] = useState("");
+    const [solanaBalance, setSolanaBalance] = useState("");
+    const [solanaSymbol, setSolanaSymbol] = useState("SOL");
     const walletConnected = Boolean((isConnected && address) || stellarWallet.address || (solana.connected && solana.address));
     if (cons_session !== Boolean(navigate)) {
         throw new Error('ConnectWalletBT: provide both "cons_session={true}" and a "navigate" path, or neither.');
@@ -65,6 +68,18 @@ export default function ConnectWalletBT({ className, cons_session = false, navig
         return () => { active = false; };
     }, [cons_session, setStellarWallet, stellarWallet.address]);
     useEffect(() => {
+        if (cons_session || !solana.connected || !solana.address)
+            return;
+        let active = true;
+        void cordy_balance().then((result) => {
+            if (!active || !result.success)
+                return;
+            setSolanaBalance(result.balance ?? "0");
+            setSolanaSymbol(result.asset ?? "SOL");
+        });
+        return () => { active = false; };
+    }, [cons_session, solana.address, solana.connected]);
+    useEffect(() => {
         if (cons_session || !stellarWallet.address)
             return;
         const handler = () => {
@@ -87,6 +102,6 @@ export default function ConnectWalletBT({ className, cons_session = false, navig
                         : stellarWallet.address
                             ? `BAL ${stellarWallet.balance ?? "0"} XLM`
                             : solana.connected && solana.address
-                                ? "Solana connected"
+                                ? `BAL ${solanaBalance || "0"} ${solanaSymbol}`
                                 : "Connect Wallet" })] }));
 }

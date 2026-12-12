@@ -12,6 +12,7 @@ export default function getConfig(customChains = {}, options = {}) {
     const allChains = [firstChain, ...otherChains];
     const cacheKey = JSON.stringify({
         walletConnectProjectId: options.walletConnectProjectId ?? null,
+        showWalletConnectQrModal: options.showWalletConnectQrModal ?? true,
         chains: allChains.map(({ id, name, nativeCurrency, rpcUrls, blockExplorers }) => ({
             id,
             name,
@@ -33,7 +34,7 @@ export default function getConfig(customChains = {}, options = {}) {
         chains: allChains,
         connectors: [
             metaMask(),
-            ...(options.walletConnectProjectId ? [walletConnect({ projectId: options.walletConnectProjectId })] : []),
+            ...(options.walletConnectProjectId ? [walletConnect({ projectId: options.walletConnectProjectId, showQrModal: options.showWalletConnectQrModal ?? true })] : []),
             coinbaseWallet({
                 appName: "cordy_minikit",
             }),

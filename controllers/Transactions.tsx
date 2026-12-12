@@ -25,7 +25,7 @@ export default async function CordyStackTrans(address: string, cost: number) {
     );
     const tokenAddress = defaultAsset?.contractAddress || "";
     const rpcEndpoint = defaultAsset?.rpcUrl || defaultNetwork?.rpcUrl || "";
-    const ethereum = window?.ethereum;
+    const ethereum = window?.ethereum as ConstructorParameters<typeof ethers.BrowserProvider>[0] | undefined;
     if (!ethereum) {
       console.error("Ethereum provider not found");
       return false;

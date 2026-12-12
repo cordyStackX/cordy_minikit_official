@@ -1,4 +1,42 @@
+export const DEFAULT_CORDY_WALLETS = {
+    evm: true,
+    solana: true,
+    stellar: true,
+};
+function unwrapBridgeConfig(input) {
+    if (!input)
+        return undefined;
+    if ("bridge" in input && input.bridge && typeof input.bridge === "object") {
+        return input.bridge;
+    }
+    return input;
+}
+/** Merge separated config files (`config`, `evm`, `nonEvm`, `bridge`) or a unified `assets` object. */
+export function mergeCordyConfig(input) {
+    const base = input.assets ?? {};
+    const nonEvm = input.nonEvm ?? input.non_evm;
+    const bridge = unwrapBridgeConfig(input.bridge) ?? base.bridge;
+    return {
+        ...base,
+        ...input.config,
+        ...(input.wallets !== undefined ? { wallets: input.wallets } : {}),
+        ...(input.walletTheme !== undefined ? { walletTheme: input.walletTheme } : {}),
+        ...input.evm,
+        ...nonEvm,
+        ...(bridge !== undefined ? { bridge } : {}),
+    };
+}
+export function isCordyWalletEnabled(family) {
+    return getCordyRuntimeConfig()?.wallets?.[family] ?? DEFAULT_CORDY_WALLETS[family];
+}
 let activeConfig;
+let activeSolanaAddress = null;
+export function setActiveSolanaAddress(address) {
+    activeSolanaAddress = address;
+}
+export function getActiveSolanaAddress() {
+    return activeSolanaAddress;
+}
 export function setCordyRuntimeConfig(config) {
     activeConfig = config;
 }

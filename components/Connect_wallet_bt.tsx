@@ -7,6 +7,7 @@ import { getTokenBalance, loadStellarBalance } from "../controllers";
 import { useStellarWallet, useWalletModal } from "../wagmi__providers";
 import { useSolanaWallet } from "../wagmi__providers";
 import { useConsSession } from "../client/useConsSession";
+import { cordy_balance } from "../client/transfer";
 
 function ConsSessionRedirect({ navigate }: { navigate: string }) {
   const router = useRouter();
@@ -40,6 +41,8 @@ export default function ConnectWalletBT({
   const { isConnected, address } = useAccount();
   const [balance, setBalance] = useState("");
   const [symbol, setSymbol] = useState("");
+  const [solanaBalance, setSolanaBalance] = useState("");
+  const [solanaSymbol, setSolanaSymbol] = useState("SOL");
   const walletConnected = Boolean((isConnected && address) || stellarWallet.address || (solana.connected && solana.address));
 
   if (cons_session !== Boolean(navigate)) {
@@ -82,6 +85,17 @@ export default function ConnectWalletBT({
   }, [cons_session, setStellarWallet, stellarWallet.address]);
 
   useEffect(() => {
+    if (cons_session || !solana.connected || !solana.address) return;
+    let active = true;
+    void cordy_balance().then((result) => {
+      if (!active || !result.success) return;
+      setSolanaBalance(result.balance ?? "0");
+      setSolanaSymbol(result.asset ?? "SOL");
+    });
+    return () => { active = false; };
+  }, [cons_session, solana.address, solana.connected]);
+
+  useEffect(() => {
     if (cons_session || !stellarWallet.address) return;
     const handler = () => {
       void loadStellarBalance(stellarWallet.address!).then((result) => {
@@ -113,7 +127,7 @@ export default function ConnectWalletBT({
             : stellarWallet.address
               ? `BAL ${stellarWallet.balance ?? "0"} XLM`
               : solana.connected && solana.address
-                ? "Solana connected"
+                ? `BAL ${solanaBalance || "0"} ${solanaSymbol}`
                 : "Connect Wallet"}
       </button>
     </>

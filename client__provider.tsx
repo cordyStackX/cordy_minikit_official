@@ -1,6 +1,10 @@
 'use client';
 import { ReactNode, useEffect, useMemo } from 'react';
-import { configureCordyAssets, type CordyAssetsConfig } from './client/transfer';
+import {
+  configureCordyAssets,
+  mergeCordyConfig,
+  type CordyConfigInput,
+} from './client/transfer';
 import getConfig, { config as defaultConfig, setActiveWagmiConfig } from './config/walletConfig';
 import { defineChain } from 'viem';
 import dynamic from 'next/dynamic';
@@ -14,17 +18,29 @@ const WalletProviders = dynamic(() => import('./wagmi__providers'), {
 export default function ProvidersClientWrapper({
   children,
   assets,
+  config,
+  evm,
+  nonEvm,
+  non_evm,
+  wallets,
+  walletTheme,
+  bridge,
   consPath,
-}: {
+}: CordyConfigInput & {
   children: ReactNode;
-  assets?: CordyAssetsConfig;
   consPath?: string;
 }) {
-  if (assets) configureCordyAssets({ assets });
+  const hasConfig = Boolean(assets || config || evm || nonEvm || non_evm || bridge || wallets || walletTheme);
+  const resolvedAssets = useMemo(
+    () => (hasConfig ? mergeCordyConfig({ assets, config, evm, nonEvm, non_evm, bridge, wallets, walletTheme }) : undefined),
+    [hasConfig, assets, config, evm, nonEvm, non_evm, bridge, wallets, walletTheme],
+  );
+
+  if (resolvedAssets) configureCordyAssets({ assets: resolvedAssets });
   setConsPath(consPath);
 
   const walletConfig = useMemo(() => {
-    const networks = assets?.networks ?? [];
+    const networks = resolvedAssets?.networks ?? [];
     if (networks.length === 0) return defaultConfig;
     const customChains = Object.fromEntries(networks.map((network) => [
       String(network.chainId),
@@ -38,10 +54,13 @@ export default function ProvidersClientWrapper({
           : {}),
       }),
     ]));
-    return getConfig(customChains, { walletConnectProjectId: assets?.walletConnectProjectId });
-  }, [assets?.networks, assets?.walletConnectProjectId]);
+    return getConfig(customChains, {
+      walletConnectProjectId: resolvedAssets?.walletConnectProjectId,
+      showWalletConnectQrModal: resolvedAssets?.walletTheme === "theme-2",
+    });
+  }, [resolvedAssets?.networks, resolvedAssets?.walletConnectProjectId, resolvedAssets?.walletTheme]);
 
   useEffect(() => setActiveWagmiConfig(walletConfig), [walletConfig]);
 
-  return <WalletProviders config={walletConfig} consPath={consPath} solanaChain={`solana:${assets?.solanaNetwork?.cluster ?? "mainnet"}`}>{children}</WalletProviders>;
+  return <WalletProviders config={walletConfig} consPath={consPath} solanaChain={`solana:${resolvedAssets?.solanaNetwork?.cluster ?? "mainnet"}`}>{children}</WalletProviders>;
 }

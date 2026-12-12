@@ -2,6 +2,7 @@
 
 import { configureCordyAssets, cordy_balance, cordy_bridge, cordy_swap, cordy_transfer } from "./transfer";
 import { getConsUrl } from "./consRuntime";
+import { setActiveSolanaAddress } from "./runtimeConfig";
 
 export type ConsVerifyResult = {
   success: boolean;
@@ -67,6 +68,7 @@ export async function cons_disconnect(): Promise<ConsDisconnectResult> {
     window.localStorage.removeItem(STELLAR_WALLET_STORAGE_KEY);
     window.localStorage.removeItem(SOLANA_WALLET_STORAGE_KEY);
     window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY);
+    setActiveSolanaAddress(null);
     window.dispatchEvent(new Event("cordy:disconnect-stellar-wallet"));
     window.dispatchEvent(new Event("cordy:disconnect-solana-wallet"));
     walletDisconnected = true;

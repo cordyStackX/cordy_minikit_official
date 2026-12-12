@@ -13,6 +13,26 @@ import type { CordyAssetsConfig } from "@cordystackx/cordy_minikit";
 </ProvidersClientWrapper>
 ```
 
+Or pass separated JSON files (`config.json`, `evm.json`, `non_evm.json`, `bridge.json`):
+
+```tsx
+import config from "./config.json";
+import evm from "./evm.json";
+import nonEvm from "./non_evm.json";
+import bridge from "./bridge.json";
+
+<ProvidersClientWrapper
+  config={config}
+  evm={evm}
+  nonEvm={nonEvm}
+  bridge={bridge}
+>
+  {children}
+</ProvidersClientWrapper>
+```
+
+`bridge.json` can either define `{ "routes": [...] }` directly or wrap it in `{ "bridge": { "routes": [...] } }`.
+
 ## Configuration shape
 
 ```json
@@ -48,9 +68,25 @@ import type { CordyAssetsConfig } from "@cordystackx/cordy_minikit";
   "stellar": [
     { "symbol": "XLM", "type": "native" },
     { "symbol": "USDC", "type": "credit", "code": "USDC", "issuer": "G..." }
+  ],
+  "solanaNetwork": {
+    "cluster": "devnet",
+    "rpcUrl": "https://api.devnet.solana.com"
+  },
+  "solana": [
+    { "symbol": "SOL", "type": "native", "decimals": 9 },
+    {
+      "symbol": "USDC",
+      "type": "spl",
+      "mint": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+      "decimals": 6,
+      "cluster": "devnet"
+    }
   ]
 }
 ```
+
+For Solana, `solanaNetwork.cluster` selects `"mainnet"`, `"devnet"`, or `"testnet"` (defaulting to `"mainnet"`), and `rpcUrl` provides an optional RPC endpoint. The `solana[]` array declares native `SOL` (`type: "native"`) and SPL tokens (`type: "spl"`, with `mint`, `decimals`, optional `cluster`, and optional `programId`). Solana currently supports wallet connection and SIWS sign-in; SOL and SPL balances, transfers, swaps, and bridges are not implemented yet.
 
 `walletConnectProjectId` is a public client identifier, not a secret. `networks` provides the EVM chain ID, RPC, currency, explorer, and optional swap contracts. `swapRouterAddress` configures a V2-compatible router; `swapV3` configures a V3-compatible router and QuoterV2. Its `feeTiers` list is the default set queried by V3 swaps. A `cordy.swap()` call can override this list with `options.feeTiers` to choose pools for that call; common values are `500` (0.05%), `3000` (0.30%), and `10000` (1.00%). Tiers must match pools deployed by that DEX for the selected token pair. Group each EVM token or native asset under its numeric chain ID in `evm`, for example `"1": [...]` and `"11155111": [...]`.
 

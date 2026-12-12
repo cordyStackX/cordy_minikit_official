@@ -78,20 +78,104 @@ export type StellarNetworkConfig = {
 
 export type SolanaNetworkConfig = {
   cluster?: "mainnet" | "devnet" | "testnet";
+  rpcUrl?: string;
 };
 
-export type CordyAssetsConfig = {
+export type SolanaAssetConfig =
+  | { symbol: string; type: "native"; decimals?: number; cluster?: "mainnet" | "devnet" | "testnet" }
+  | { symbol: string; type: "spl"; mint: string; decimals: number; cluster?: "mainnet" | "devnet" | "testnet"; programId?: string };
+
+export type CordyWalletConfig = {
   walletConnectProjectId?: string;
+  walletTemplateId?: string;
+  walletTheme?: "theme-1" | "theme-2";
+  /** Wallet families Cordy exposes and allows its client APIs to use. All are enabled by default. */
+  wallets?: Partial<CordyWalletFamilies>;
+};
+
+export type CordyWalletFamilies = {
+  evm: boolean;
+  solana: boolean;
+  stellar: boolean;
+};
+
+export const DEFAULT_CORDY_WALLETS: CordyWalletFamilies = {
+  evm: true,
+  solana: true,
+  stellar: true,
+};
+
+export type CordyEvmConfig = {
   networks?: EvmNetworkConfig[];
   /** EVM assets grouped by their network chain ID. */
   evm?: EvmAssetRegistry;
-  bridge?: CordyBridgeConfig;
+};
+
+export type CordyNonEvmConfig = {
   stellarNetwork?: StellarNetworkConfig;
   stellar?: StellarAssetConfig[];
   solanaNetwork?: SolanaNetworkConfig;
+  solana?: SolanaAssetConfig[];
 };
 
+export type CordyBridgeFileConfig = CordyBridgeConfig | { bridge?: CordyBridgeConfig };
+
+export type CordyAssetsConfig = CordyWalletConfig &
+  CordyEvmConfig &
+  CordyNonEvmConfig & {
+    bridge?: CordyBridgeConfig;
+  };
+
+export type CordyConfigInput = {
+  assets?: CordyAssetsConfig;
+  config?: CordyWalletConfig;
+  evm?: CordyEvmConfig;
+  nonEvm?: CordyNonEvmConfig;
+  non_evm?: CordyNonEvmConfig;
+  bridge?: CordyBridgeFileConfig;
+  wallets?: Partial<CordyWalletFamilies>;
+  walletTheme?: "theme-1" | "theme-2";
+};
+
+function unwrapBridgeConfig(input: CordyBridgeFileConfig | undefined): CordyBridgeConfig | undefined {
+  if (!input) return undefined;
+  if ("bridge" in input && input.bridge && typeof input.bridge === "object") {
+    return input.bridge;
+  }
+  return input as CordyBridgeConfig;
+}
+
+/** Merge separated config files (`config`, `evm`, `nonEvm`, `bridge`) or a unified `assets` object. */
+export function mergeCordyConfig(input: CordyConfigInput): CordyAssetsConfig {
+  const base = input.assets ?? {};
+  const nonEvm = input.nonEvm ?? input.non_evm;
+  const bridge = unwrapBridgeConfig(input.bridge) ?? base.bridge;
+
+  return {
+    ...base,
+    ...input.config,
+    ...(input.wallets !== undefined ? { wallets: input.wallets } : {}),
+    ...(input.walletTheme !== undefined ? { walletTheme: input.walletTheme } : {}),
+    ...input.evm,
+    ...nonEvm,
+    ...(bridge !== undefined ? { bridge } : {}),
+  };
+}
+
+export function isCordyWalletEnabled(family: keyof CordyWalletFamilies): boolean {
+  return getCordyRuntimeConfig()?.wallets?.[family] ?? DEFAULT_CORDY_WALLETS[family];
+}
+
 let activeConfig: CordyAssetsConfig | undefined;
+let activeSolanaAddress: string | null = null;
+
+export function setActiveSolanaAddress(address: string | null): void {
+  activeSolanaAddress = address;
+}
+
+export function getActiveSolanaAddress(): string | null {
+  return activeSolanaAddress;
+}
 
 export function setCordyRuntimeConfig(config: CordyAssetsConfig): void {
   activeConfig = config;

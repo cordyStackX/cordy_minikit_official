@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
+  <title id="title">Cordy Minikit logo</title>
+  <desc id="desc">A rounded teal C-shaped mark with connected nodes.</desc>
+  <defs>
+    <linearGradient id="cordy-gradient" x1="18" y1="18" x2="110" y2="110" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#88EEE2"/>
+      <stop offset="1" stop-color="#36BDB0"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="32" fill="#0D1219"/>
+  <path d="M92.5 38.5A43 43 0 1 0 92.5 89.5" fill="none" stroke="url(#cordy-gradient)" stroke-linecap="round" stroke-width="15"/>
+  <circle cx="94" cy="38" r="8" fill="#F8FAFC"/>
+  <circle cx="94" cy="90" r="8" fill="#F8FAFC"/>
+  <path d="M94 46v36" stroke="#F8FAFC" stroke-linecap="round" stroke-width="3" opacity=".8"/>
+</svg>

@@ -12,7 +12,7 @@
   ],
   "scripts": {
     "build": "tsc && pnpm run copy-assets",
-    "copy-assets": "mkdir -p dist/css/UI_Comp dist/assets && cp css/UI_Comp/styles.module.css dist/css/UI_Comp/ && cp assets/varial-mark.svg dist/assets/",
+    "copy-assets": "mkdir -p dist/css/UI_Comp dist/assets && cp css/UI_Comp/styles.module.css dist/css/UI_Comp/ && cp assets/varial-mark.svg assets/phantom.png dist/assets/",
     "npm-release": "pnpm publish --registry=https://registry.npmjs.org/ --access public",
     "github-release": "pnpm publish --registry=https://npm.pkg.github.com/"
   },
@@ -36,6 +36,7 @@
   "license": "MIT",
   "dependencies": {
     "@coinbase/wallet-sdk": "4.4.0",
+    "@creit.tech/stellar-wallets-kit": "^2.8.0",
     "@metamask/connect-evm": "^2.1.1",
     "@solana/kit": "8.6.0",
     "@solana/wallet-standard-features": "1.5.0",
@@ -49,6 +50,7 @@
     "ethers": "^6.17.0",
     "jose": "^6.2.15",
     "next": "^16.4.3",
+    "qrcode.react": "4.2.0",
     "react-icons": "^5.7.0",
     "server-only": "0.0.1",
     "siwe": "^3.0.0",

@@ -3,6 +3,7 @@
 import { Asset, BASE_FEE, Horizon, Memo, Operation, StrKey, TransactionBuilder } from "@stellar/stellar-sdk";
 import { getNetworkDetails, requestAccess, signTransaction as freighterSignTransaction } from "@stellar/freighter-api";
 import { BrowserProvider, Contract, formatUnits, isAddress, JsonRpcProvider, parseUnits, type Eip1193Provider } from "ethers";
+import { address as toSolanaAddress, createSolanaRpc } from "@solana/kit";
 import { getActiveWagmiConfig } from "../config/walletConfig";
 import { readTokenBalance } from "../controllers/Get_Balance";
 import loadStellarBalance from "../controllers/loadStellarBalance";
@@ -10,10 +11,11 @@ import { cctpBridge, cctpResumeStellarToEvm, disconnectCctpEvmWallets, getStella
 import tokenAbi from "../config/ERC20_ABI.json";
 import { setCordyRuntimeConfig } from "./runtimeConfig";
 import { waitForBridgeEvmWallet } from "../controllers/bridgeWalletSession";
-import { getConfiguredEvmAssets, requireConfiguredEvmNetwork } from "./runtimeConfig";
-import type { CordyAssetsConfig, CordyBridgeRouteConfig, EvmAssetConfig, EvmNetworkConfig, StellarAssetConfig } from "./runtimeConfig";
+import { getActiveSolanaAddress, getConfiguredEvmAssets, isCordyWalletEnabled, mergeCordyConfig, requireConfiguredEvmNetwork } from "./runtimeConfig";
+import type { CordyAssetsConfig, CordyBridgeFileConfig, CordyBridgeRouteConfig, CordyConfigInput, CordyEvmConfig, CordyNonEvmConfig, CordyWalletConfig, EvmAssetConfig, EvmNetworkConfig, SolanaAssetConfig, StellarAssetConfig } from "./runtimeConfig";
 
-export type { CordyAssetsConfig, CordyBridgeConfig, CordyBridgeNetworkConfig, CordyBridgeRouteConfig, EvmAssetConfig, EvmAssetRegistry, EvmNetworkConfig, SolanaNetworkConfig, StellarAssetConfig, StellarNetworkConfig } from "./runtimeConfig";
+export type { CordyAssetsConfig, CordyBridgeConfig, CordyBridgeFileConfig, CordyBridgeNetworkConfig, CordyBridgeRouteConfig, CordyConfigInput, CordyEvmConfig, CordyNonEvmConfig, CordyWalletConfig, CordyWalletFamilies, EvmAssetConfig, EvmAssetRegistry, EvmNetworkConfig, SolanaAssetConfig, SolanaNetworkConfig, StellarAssetConfig, StellarNetworkConfig } from "./runtimeConfig";
+export { mergeCordyConfig } from "./runtimeConfig";
 
 const ACTIVE_WALLET_SESSION_KEY = "cordy_minikit_active_wallet_session";
 const STELLAR_WALLET_STORAGE_KEY = "cordy_minikit_stellar_wallet";
@@ -104,11 +106,15 @@ const BOT_BRIDGE_ABI = [
 
 let configuredAssets: CordyAssetsConfig | undefined;
 
-export function configureCordyAssets({ assets }: { assets: CordyAssetsConfig }): void {
-  if (!assets || (assets.networks !== undefined && !Array.isArray(assets.networks)) ||
-    (assets.evm !== undefined && (Array.isArray(assets.evm) || typeof assets.evm !== "object")) ||
-    (assets.stellar !== undefined && !Array.isArray(assets.stellar))) {
-    throw new Error('Cordy Minikit: "networks" and "stellar" must be arrays; "evm" must be grouped by chain ID.');
+export function configureCordyAssets(input: CordyConfigInput): void {
+  const assets = mergeCordyConfig(input);
+  if (
+    (assets.networks !== undefined && !Array.isArray(assets.networks)) ||
+    (assets.evm !== undefined && (assets.evm === null || Array.isArray(assets.evm) || typeof assets.evm !== "object")) ||
+    (assets.stellar !== undefined && !Array.isArray(assets.stellar)) ||
+    (assets.solana !== undefined && !Array.isArray(assets.solana))
+  ) {
+    throw new Error('Cordy Minikit: "networks", "stellar", and "solana" must be arrays; "evm" must be grouped by chain ID.');
   }
   configuredAssets = {
     networks: (assets.networks ?? []).map((network) => ({ ...network, nativeCurrency: { ...network.nativeCurrency } })),
@@ -128,7 +134,11 @@ export function configureCordyAssets({ assets }: { assets: CordyAssetsConfig }):
     } : undefined,
     stellar: (assets.stellar ?? []).map((asset) => ({ ...asset })),
     solanaNetwork: assets.solanaNetwork ? { ...assets.solanaNetwork } : undefined,
+    solana: (assets.solana ?? []).map((asset) => ({ ...asset })),
     walletConnectProjectId: assets.walletConnectProjectId,
+    walletTemplateId: assets.walletTemplateId,
+    walletTheme: assets.walletTheme,
+    wallets: assets.wallets ? { ...assets.wallets } : undefined,
     stellarNetwork: assets.stellarNetwork ? { ...assets.stellarNetwork } : undefined,
   };
   setCordyRuntimeConfig(configuredAssets);
@@ -291,7 +301,12 @@ function getActiveWallet(): "evm" | "stellar" | "solana" {
   } catch {
     // Ignore invalid stale wallet state and report that no wallet is active below.
   }
-  throw new Error("Connect an EVM or Stellar wallet first.");
+  if (getActiveSolanaAddress()) return "solana";
+  throw new Error("Connect an EVM, Stellar, or Solana wallet first.");
+}
+
+function requireWalletFamilyEnabled(family: "evm" | "stellar" | "solana"): void {
+  if (!isCordyWalletEnabled(family)) throw new Error(`${family === "evm" ? "EVM" : family === "stellar" ? "Stellar" : "Solana"} wallets are disabled in the Cordy wallet configuration.`);
 }
 
 function resolveBridgeRoute(
@@ -578,6 +593,8 @@ export async function cordy_bridge(
     if (!destinationConfig) {
       throw new Error(`Bridge destination configuration for '${to}' is missing.`);
     }
+    if (sourceConfig.networkType === "evm" || destinationConfig.networkType === "evm") requireWalletFamilyEnabled("evm");
+    if (sourceConfig.networkType === "stellar" || destinationConfig.networkType === "stellar") requireWalletFamilyEnabled("stellar");
     // CCTP may use an EVM wallet on either side. Always release it after the
     // bridge settles, including when a wallet transaction is rejected/cancelled.
     disconnectEvmAfterCctp = route.protocol === "cctp" && (
@@ -641,6 +658,8 @@ export async function cordy_resumeBridge(): Promise<CordyBridgeResult> {
     if (!source || source.networkType !== "stellar" || !destination || destination.networkType !== "evm") {
       throw new Error("The saved recovery record does not match a Stellar-to-EVM CCTP route.");
     }
+    requireWalletFamilyEnabled("stellar");
+    requireWalletFamilyEnabled("evm");
     disconnectEvmAfterResume = true;
     const walletConfig = getActiveWagmiConfig();
     const current = walletConfig.state.current;
@@ -804,11 +823,70 @@ async function readStellarBalance(requestedSymbol?: string): Promise<CordyBalanc
   };
 }
 
+const DEFAULT_SOLANA_RPC_URLS: Record<"mainnet" | "devnet" | "testnet", string> = {
+  mainnet: "https://api.mainnet-beta.solana.com",
+  devnet: "https://api.devnet.solana.com",
+  testnet: "https://api.testnet.solana.com",
+};
+
+async function readSolanaBalance(requestedSymbol?: string): Promise<CordyBalanceResult> {
+  const cluster = configuredAssets?.solanaNetwork?.cluster ?? "mainnet";
+  const rpcUrl = configuredAssets?.solanaNetwork?.rpcUrl || DEFAULT_SOLANA_RPC_URLS[cluster];
+  const ownerAddress = getActiveSolanaAddress();
+  if (!ownerAddress) throw new Error("No Solana wallet is currently connected.");
+
+  const clusterAssets = (configuredAssets?.solana ?? []).filter(
+    (item) => !item.cluster || item.cluster === cluster,
+  );
+  let asset: SolanaAssetConfig | undefined;
+  if (requestedSymbol) {
+    const matches = clusterAssets.filter(
+      (item) => item.symbol.toLowerCase() === requestedSymbol.toLowerCase(),
+    );
+    if (matches.length > 1) {
+      throw new Error(`More than one ${requestedSymbol} asset matches Solana (${cluster}); make the JSON entries unique.`);
+    }
+    asset = matches[0] ?? (requestedSymbol.toLowerCase() === "sol"
+      ? { symbol: "SOL", type: "native", decimals: 9 }
+      : undefined);
+    if (!asset) throw new Error(`No ${requestedSymbol} asset is configured for Solana (${cluster}).`);
+  } else {
+    asset = clusterAssets[0] ?? { symbol: "SOL", type: "native", decimals: 9 };
+  }
+
+  const rpc = createSolanaRpc(rpcUrl);
+  const owner = toSolanaAddress(ownerAddress);
+  if (asset.type === "native") {
+    const response = await rpc.getBalance(owner).send();
+    return {
+      success: true,
+      network: `Solana ${cluster}`,
+      balance: formatUnits(response.value, asset.decimals ?? 9),
+      asset: asset.symbol,
+    };
+  }
+
+  const response = await rpc
+    .getTokenAccountsByOwner(owner, { mint: toSolanaAddress(asset.mint) }, { encoding: "jsonParsed" })
+    .send();
+  const rawTotal = response.value.reduce(
+    (sum, entry) => sum + BigInt(entry.account.data.parsed.info.tokenAmount.amount),
+    0n,
+  );
+  return {
+    success: true,
+    network: `Solana ${cluster}`,
+    balance: formatUnits(rawTotal, asset.decimals),
+    asset: asset.symbol,
+  };
+}
+
 /** Read the full-precision balance for the active wallet and selected asset. */
 export async function cordy_balance(options: CordyBalanceOptions = {}): Promise<CordyBalanceResult> {
   try {
     const activeWallet = getActiveWallet();
-    if (activeWallet === "solana") throw new Error("Solana balance support is not available yet.");
+    requireWalletFamilyEnabled(activeWallet);
+    if (activeWallet === "solana") return await readSolanaBalance(options.asset);
     return activeWallet === "stellar"
       ? await readStellarBalance(options.asset)
       : await readEvmBalance(options.asset);
@@ -1127,6 +1205,7 @@ export async function cordy_swap(
     swapMinimumOutputBps(tolerancePercent);
     const normalized = normalizedAmount(amount);
     const activeWallet = getActiveWallet();
+    requireWalletFamilyEnabled(activeWallet);
     if (activeWallet === "solana") throw new Error("Solana swap support is not available yet.");
     return activeWallet === "stellar"
       ? await swapStellar(normalized, from, to, tolerancePercent)
@@ -1136,8 +1215,8 @@ export async function cordy_swap(
   }
 }
 
-/** Configure a caller-owned JSON asset registry before requesting transfers. */
-export function cordy_configure(options: { assets: CordyAssetsConfig }): void {
+/** Configure a caller-owned JSON asset registry (unified or separated) before requesting transfers. */
+export function cordy_configure(options: CordyConfigInput): void {
   configureCordyAssets(options);
 }
 
@@ -1150,6 +1229,7 @@ export async function cordy_transfer(
   try {
     const normalized = normalizedAmount(amount);
     const activeWallet = getActiveWallet();
+    requireWalletFamilyEnabled(activeWallet);
     if (activeWallet === "solana") throw new Error("Solana transfer support is not available yet.");
     return activeWallet === "stellar"
       ? await transferStellar(normalized, recipient, options.asset, options.memo)

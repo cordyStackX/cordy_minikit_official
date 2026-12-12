@@ -8,7 +8,7 @@ const configCache = new Map<string, ReturnType<typeof createConfig>>();
 
 export default function getConfig(
   customChains: Record<string, Chain> = {},
-  options: { walletConnectProjectId?: string } = {},
+  options: { walletConnectProjectId?: string; showWalletConnectQrModal?: boolean } = {},
 ): ReturnType<typeof createConfig> {
   const uniqueChains = [...Object.values(customChains), mainnet, base, sepolia]
     .filter((chain, index, chains) =>
@@ -20,6 +20,7 @@ export default function getConfig(
 
   const cacheKey = JSON.stringify({
     walletConnectProjectId: options.walletConnectProjectId ?? null,
+    showWalletConnectQrModal: options.showWalletConnectQrModal ?? true,
     chains: allChains.map(({ id, name, nativeCurrency, rpcUrls, blockExplorers }) => ({
       id,
       name,
@@ -42,7 +43,7 @@ export default function getConfig(
     chains: allChains,
     connectors: [
       metaMask(),
-      ...(options.walletConnectProjectId ? [walletConnect({ projectId: options.walletConnectProjectId })] : []),
+      ...(options.walletConnectProjectId ? [walletConnect({ projectId: options.walletConnectProjectId, showQrModal: options.showWalletConnectQrModal ?? true })] : []),
       coinbaseWallet({
         appName: "cordy_minikit",
       }),

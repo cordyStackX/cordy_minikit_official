@@ -3,6 +3,7 @@ import { Fragment as _Fragment, jsx as _jsx, jsxs as _jsxs } from "react/jsx-run
 import React, { useEffect } from "react";
 import { useConnect } from "wagmi";
 import Images from "../config/Image.json";
+import phantomIcon from "../assets/phantom.png";
 import { UI_Comp__css } from "../css";
 import { isEvmEnvironmentConfigured } from "../config/walletConfig";
 const ACTIVE_WALLET_SESSION_KEY = "cordy_minikit_active_wallet_session";
@@ -12,7 +13,7 @@ const ALWAYS_AVAILABLE_CONNECTOR_NAMES = new Set([
     "Coinbase Wallet",
     "Trust Wallet",
 ]);
-export default function WalletButton({ onStatusChange, connectorGroup = "all", }) {
+export default function WalletButton({ onStatusChange, onBeforeConnect, connectorGroup = "all", }) {
     const { connectors, connectAsync } = useConnect();
     const [pendingConnector, setPendingConnector] = React.useState(null);
     const [errorMsg, setErrorMsg] = React.useState(undefined);
@@ -29,6 +30,7 @@ export default function WalletButton({ onStatusChange, connectorGroup = "all", }
         onStatusChange?.({ isPending: isConnecting, error: errorMsg });
     }, [isConnecting, errorMsg, onStatusChange]);
     return (_jsx(_Fragment, { children: visibleConnectors.map((connector) => (_jsx(WalletOption, { connector: connector, onClick: async () => {
+                onBeforeConnect?.();
                 setIsConnecting(true);
                 setErrorMsg(undefined);
                 setPendingConnector(connector);
@@ -52,7 +54,9 @@ export default function WalletButton({ onStatusChange, connectorGroup = "all", }
 function WalletOption({ connector, onClick, isPending, }) {
     const [installed, setInstalled] = React.useState(true);
     const isTrustWallet = connector.name.toLowerCase().includes("trust");
-    const imageSource = Images[connector.name]
+    const isPhantom = connector.name.toLowerCase().includes("phantom");
+    const imageSource = (isPhantom ? phantomIcon.src : undefined)
+        || Images[connector.name]
         || (isTrustWallet ? Images["Trust Wallet"] : undefined);
     const [imageFailed, setImageFailed] = React.useState(false);
     const displayName = isTrustWallet ? "Trust Wallet" : connector.name;

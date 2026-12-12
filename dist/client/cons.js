@@ -1,6 +1,7 @@
 "use client";
 import { configureCordyAssets, cordy_balance, cordy_bridge, cordy_swap, cordy_transfer } from "./transfer";
 import { getConsUrl } from "./consRuntime";
+import { setActiveSolanaAddress } from "./runtimeConfig";
 const STELLAR_WALLET_STORAGE_KEY = "cordy_minikit_stellar_wallet";
 const SOLANA_WALLET_STORAGE_KEY = "cordy_minikit_solana_wallet";
 const ACTIVE_WALLET_SESSION_KEY = "cordy_minikit_active_wallet_session";
@@ -46,6 +47,7 @@ export async function cons_disconnect() {
         window.localStorage.removeItem(STELLAR_WALLET_STORAGE_KEY);
         window.localStorage.removeItem(SOLANA_WALLET_STORAGE_KEY);
         window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY);
+        setActiveSolanaAddress(null);
         window.dispatchEvent(new Event("cordy:disconnect-stellar-wallet"));
         window.dispatchEvent(new Event("cordy:disconnect-solana-wallet"));
         walletDisconnected = true;

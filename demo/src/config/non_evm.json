@@ -1,0 +1,37 @@
+{
+  "stellarNetwork": {
+    "horizonUrl": "https://horizon-testnet.stellar.org/",
+    "sorobanRpcUrl": "https://soroban-testnet.stellar.org",
+    "contractId": "CCXI.....",
+    "networkPassphrase": "Test SDF Network ; September 2015"
+  },
+  "stellar": [
+    {
+      "symbol": "USDC",
+      "type": "credit",
+      "code": "USDC",
+      "issuer": "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+    },
+    {
+      "symbol": "XLM",
+      "type": "native"
+    }
+  ],
+  "solanaNetwork": {
+    "cluster": "devnet"
+  },
+  "solana": [
+    {
+      "symbol": "SOL",
+      "type": "native",
+      "decimals": 9
+    },
+    {
+      "symbol": "USDC",
+      "type": "spl",
+      "mint": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+      "decimals": 6,
+      "cluster": "devnet"
+    }
+  ]
+}

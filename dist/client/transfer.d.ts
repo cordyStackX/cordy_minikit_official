@@ -1,5 +1,6 @@
-import type { CordyAssetsConfig } from "./runtimeConfig";
-export type { CordyAssetsConfig, CordyBridgeConfig, CordyBridgeNetworkConfig, CordyBridgeRouteConfig, EvmAssetConfig, EvmAssetRegistry, EvmNetworkConfig, SolanaNetworkConfig, StellarAssetConfig, StellarNetworkConfig } from "./runtimeConfig";
+import type { CordyConfigInput } from "./runtimeConfig";
+export type { CordyAssetsConfig, CordyBridgeConfig, CordyBridgeFileConfig, CordyBridgeNetworkConfig, CordyBridgeRouteConfig, CordyConfigInput, CordyEvmConfig, CordyNonEvmConfig, CordyWalletConfig, CordyWalletFamilies, EvmAssetConfig, EvmAssetRegistry, EvmNetworkConfig, SolanaAssetConfig, SolanaNetworkConfig, StellarAssetConfig, StellarNetworkConfig } from "./runtimeConfig";
+export { mergeCordyConfig } from "./runtimeConfig";
 export type CordyTransferOptions = {
     /** Asset symbol from the configured JSON registry. */
     asset?: string;
@@ -64,9 +65,7 @@ export type CordyBridgeResult = {
     errorDetail?: string;
     warning?: string;
 };
-export declare function configureCordyAssets({ assets }: {
-    assets: CordyAssetsConfig;
-}): void;
+export declare function configureCordyAssets(input: CordyConfigInput): void;
 /** Bridge a configured ERC-20 asset between the configured internal and external EVM sides. */
 export declare function cordy_bridge(amount: number | string, from: CordyBridgeSide, to: CordyBridgeSide, recipient: string, options?: CordyBridgeOptions): Promise<CordyBridgeResult>;
 /** Resume destination delivery for the most recent Stellar-to-EVM CCTP burn saved in this browser. */
@@ -75,10 +74,8 @@ export declare function cordy_resumeBridge(): Promise<CordyBridgeResult>;
 export declare function cordy_balance(options?: CordyBalanceOptions): Promise<CordyBalanceResult>;
 /** Swap two configured assets using the active EVM or Stellar wallet. */
 export declare function cordy_swap(amount: number | string, from: string, to: string, tolerancePercent?: number, options?: CordySwapOptions): Promise<CordySwapResult>;
-/** Configure a caller-owned JSON asset registry before requesting transfers. */
-export declare function cordy_configure(options: {
-    assets: CordyAssetsConfig;
-}): void;
+/** Configure a caller-owned JSON asset registry (unified or separated) before requesting transfers. */
+export declare function cordy_configure(options: CordyConfigInput): void;
 /** Send a selected JSON-configured asset using Minikit's active wallet. */
 export declare function cordy_transfer(amount: number | string, recipient: string, options?: CordyTransferOptions): Promise<CordyTransferResult>;
 //# sourceMappingURL=transfer.d.ts.map

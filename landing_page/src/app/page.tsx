@@ -103,41 +103,41 @@ export default function Home() {
         <div className="section-kicker"><span /> CONFIGURATION ARCHITECTURE</div>
         <div className="architecture-heading">
           <div>
-            <h2 id="architecture-title">One configuration.<br /><span>Every integration.</span></h2>
-            <p>Define your wallet, network, asset, Stellar, and bridge settings in one typed configuration file.</p>
+            <h2 id="architecture-title">Modular configuration.<br /><span>Every integration.</span></h2>
+            <p>Split your wallet, EVM, non-EVM, and bridge settings into clean JSON files—or keep them in one typed configuration.</p>
           </div>
           <span className="architecture-badge">CONFIGURATION / OVERVIEW</span>
         </div>
-        <div className="architecture-graph architecture-config-graph" role="img" aria-label="JSON configuration map showing assets.json and its wallet, network, asset, Stellar, and bridge keys">
+        <div className="architecture-graph architecture-config-graph" role="img" aria-label="JSON configuration map showing config.json, evm.json, non_evm.json, and bridge.json">
           <div className="architecture-source">
             <span className="architecture-node-icon">◇</span>
-            <strong>assets.json</strong>
-            <small>Application configuration</small>
+            <strong>config / evm / non_evm / bridge</strong>
+            <small>Separated or unified JSON</small>
           </div>
           <div className="architecture-lanes">
             <article className="architecture-lane lane-evm">
-              <div className="lane-heading"><span className="lane-icon">01</span><div><strong>walletConnectProjectId</strong><small>Wallet infrastructure</small></div></div>
-              <code className="lane-value">"project-id"</code>
+              <div className="lane-heading"><span className="lane-icon">01</span><div><strong>config.json</strong><small>Wallet infrastructure</small></div></div>
+              <code className="lane-value">walletConnectProjectId · walletTemplateId</code>
             </article>
             <article className="architecture-lane lane-assets">
-              <div className="lane-heading"><span className="lane-icon">02</span><div><strong>networks[]</strong><small>EVM network registry</small></div></div>
+              <div className="lane-heading"><span className="lane-icon">02</span><div><strong>evm.json · networks[]</strong><small>EVM network registry</small></div></div>
               <code className="lane-value">chainId · rpcUrl · nativeCurrency</code>
             </article>
             <article className="architecture-lane lane-stellar">
-              <div className="lane-heading"><span className="lane-icon">03</span><div><strong>evm["chainId"]</strong><small>Chain-scoped assets</small></div></div>
+              <div className="lane-heading"><span className="lane-icon">03</span><div><strong>evm.json · evm[&quot;chainId&quot;]</strong><small>Chain-scoped assets</small></div></div>
               <code className="lane-value">symbol · contractAddress · decimals</code>
             </article>
             <article className="architecture-lane lane-bridge">
-              <div className="lane-heading"><span className="lane-icon">04</span><div><strong>stellarNetwork</strong><small>Stellar infrastructure</small></div></div>
-              <code className="lane-value">horizonUrl · networkPassphrase</code>
+              <div className="lane-heading"><span className="lane-icon">04</span><div><strong>non_evm.json · stellarNetwork</strong><small>Stellar infrastructure</small></div></div>
+              <code className="lane-value">horizonUrl · sorobanRpcUrl · passphrase</code>
             </article>
             <article className="architecture-lane lane-stellar">
-              <div className="lane-heading"><span className="lane-icon">05</span><div><strong>stellar[]</strong><small>Stellar asset registry</small></div></div>
-              <code className="lane-value">symbol · type · issuer</code>
+              <div className="lane-heading"><span className="lane-icon">05</span><div><strong>non_evm.json · stellar / solana</strong><small>Non-EVM assets &amp; cluster</small></div></div>
+              <code className="lane-value">stellar[] · solanaNetwork.cluster</code>
             </article>
             <article className="architecture-lane lane-bridge">
-              <div className="lane-heading"><span className="lane-icon">06</span><div><strong>bridge.routes[]</strong><small>Cross-network routes</small></div></div>
-              <code className="lane-value">source · destination · protocol</code>
+              <div className="lane-heading"><span className="lane-icon">06</span><div><strong>bridge.json · routes[]</strong><small>Cross-network routes</small></div></div>
+              <code className="lane-value">internal · external · protocol</code>
             </article>
           </div>
         </div>
