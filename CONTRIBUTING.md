@@ -16,7 +16,7 @@ We welcome contributions from the community. This document will guide you throug
 
 ## Code of Conduct
 
-This project follows a simple [Code of Conduct](CODE_OF_CONDUCT.md). By participating, you are expected to be respectful and constructive. Please report any concerns to cordovamarcgiestinlouis@gmail.com.
+This project follows the [Code of Conduct](CODE_OF_CONDUCT.md). By participating, you are expected to be respectful and constructive. Please report any concerns to cordystackx@gmail.com.
 
 ## How Can I Contribute?
 
@@ -80,8 +80,8 @@ Documentation improvements are always welcome!
 
 ### Prerequisites
 
-- Node.js >= 18.0.0
-- pnpm >= 8.0.0 (recommended) or npm
+- Node.js 22 or newer (needed for the full demo and Solana Wallet Standard support)
+- pnpm 12 (used by the repository and demo)
 - Git
 
 ### Initial Setup
@@ -117,17 +117,19 @@ Documentation improvements are always welcome!
 
 ```
 cordy_minikit/
-├── chains/          # Chain definitions
-├── components/      # React components
-├── config/          # Configuration files
-├── controllers/     # Business logic
-├── css/             # Styles
-├── docs/            # Documentation
-├── examples/        # Example code
-├── hooks/           # React hooks
-├── types/           # TypeScript types
-├── utils/           # Utility functions
-└── index.ts         # Main export
+├── client/          # Client runtime, wallet, and transaction APIs
+├── components/      # Wallet UI and React providers
+├── config/          # Shared configuration
+├── controllers/     # Chain-specific controllers
+├── css/             # Wallet UI styles
+├── demo/             # Public Next.js demo application
+├── docs/             # SDK and integration documentation
+├── landing_page/     # Project website and online docs
+├── scripts/          # Maintenance and validation scripts
+├── shared/           # Code shared across package and app
+├── types/            # Public and internal TypeScript types
+├── utils/            # Shared utilities
+└── index.ts          # Package entry point
 ```
 
 ### Building
@@ -142,6 +144,29 @@ This will:
 1. Compile TypeScript to JavaScript
 2. Generate type declarations
 3. Copy CSS files to dist/
+
+### Working on the public demo
+
+The `demo/` directory is a separate Next.js app published with this repository.
+It consumes the SDK through a local package link (`link:..`), so build the SDK
+from the repository root before starting or building the demo:
+
+```bash
+pnpm install
+pnpm run build
+pnpm --dir demo dev
+```
+
+Use `pnpm --dir demo build` to check a production build. Keep demo-specific UI
+and routes in `demo/`; SDK behavior belongs in the package directories above.
+Update `demo/README.md` when the demo's setup or run instructions change.
+
+The demo's `src/config/*.json` files contain public network and asset
+configuration. Never put private keys, signing secrets, or other credentials
+in those files or commit them. Use test networks and test assets when checking
+wallet flows; do not use real funds for contribution testing. If a change
+needs credentials, document the required environment variable names and keep
+their values in an untracked local environment file.
 
 ### Testing Your Changes
 
@@ -158,9 +183,9 @@ This will:
 
 3. **Test specific features:**
    - Wallet connection
-   - Token transfers
-   - Network switching
-   - Private key signing (backend only)
+   - Token balances and transfers on the relevant test network
+   - Network switching and unsupported-network handling
+   - The demo flow affected by your change, when applicable
 
 ### Running Examples
 
@@ -182,6 +207,7 @@ node examples/simple-send-script.js
 - [ ] Add examples if adding new features
 - [ ] Ensure code follows our coding standards
 - [ ] Run build successfully
+- [ ] If `demo/` changed, run its build and update its README when setup or usage changed
 - [ ] Update CHANGELOG.md (for significant changes)
 
 ### Submitting a Pull Request
