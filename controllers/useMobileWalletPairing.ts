@@ -99,12 +99,12 @@ export function useMobileWalletPairing(enabled: boolean) {
       // Keep Cordy's QR panel while letting the wallet kit register its session.
       const { address: account } = await module.getAddress();
       if (!account) throw new Error("The Stellar wallet approved pairing without a Stellar account.");
-      const session = (await module.getSessions()).find((candidate) =>
+      const session = (await module.getSessions()).filter((candidate) =>
         candidate.namespaces.stellar?.accounts?.some((entry) => {
           const accountParts = entry.split(":");
           return accountParts[accountParts.length - 1] === account;
         }),
-      );
+      ).pop();
       connectedTopic = session?.topic;
       if (!connectedTopic) throw new Error("The Stellar wallet session was not registered after pairing.");
       if (!active) { await module.closeSession(connectedTopic, "Cordy wallet dialog closed"); return; }
@@ -113,10 +113,15 @@ export function useMobileWalletPairing(enabled: boolean) {
         if (networkPassphrase !== expectedNetworkPassphrase || isTestnetRequest !== testnet) {
           throw new Error("The SEP-10 challenge network does not match the paired Stellar network.");
         }
-        const result = await signWithTimeout(() => module.signTransaction(xdr, { networkPassphrase, address: account }));
-        if (typeof result.signedTxXdr !== "string" || !result.signedTxXdr) throw new Error("Varial did not return a signed SEP-10 challenge.");
-        if (result.signerAddress && result.signerAddress !== account) throw new Error("Varial signed the SEP-10 challenge with a different account.");
-        return result.signedTxXdr;
+        const activeSession = (await module.getSessions()).find((candidate) => candidate.topic === connectedTopic);
+        if (!activeSession) throw new Error("The Varial WalletConnect session expired before SEP-10 signing. Reconnect and try again.");
+        const result = await signWithTimeout(() => module.signClient.request({
+          topic: activeSession.topic,
+          chainId: targetChain,
+          request: { method: "stellar_signXDR", params: { xdr } },
+        }) as Promise<{ signedXDR?: unknown }>);
+        if (typeof result?.signedXDR !== "string" || !result.signedXDR) throw new Error("Varial did not return a signed SEP-10 challenge.");
+        return result.signedXDR;
       };
       setPairingUri("");
       setAddress(account);
