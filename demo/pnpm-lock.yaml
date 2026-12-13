@@ -168,7 +168,7 @@ importers:
     dependencies:
       '@cordystackx/cordy_minikit':
         specifier: github:cordyStackX/cordy_minikit_official
-        version: https://codeload.github.com/cordyStackX/cordy_minikit_official/tar.gz/d05c890e68be4e82e70af914d158993464200890(22613e441e3ea3a2d0ca1a16854c72bf)
+        version: https://codeload.github.com/cordyStackX/cordy_minikit_official/tar.gz/edc0b99eae4d8b28744c7bf8f575d15705724354(22613e441e3ea3a2d0ca1a16854c72bf)
       '@tanstack/react-query':
         specifier: ^5.108.7
         version: 5.108.7(@types/react@19.3.3)(react@19.3.0)
@@ -322,8 +322,8 @@ packages:
   '@coinbase/wallet-sdk@4.4.0':
     resolution: {integrity: sha512-smqgHEefN+ERH+WJ5W4BpnHSKydmoyM441PkzmeKEpPVaVHYHIwt2JnHEL+2ZDIEuEvNaCqBf5xq/pBAmZ2Rhg==}
 
-  '@cordystackx/cordy_minikit@https://codeload.github.com/cordyStackX/cordy_minikit_official/tar.gz/d05c890e68be4e82e70af914d158993464200890':
-    resolution: {gitHosted: true, integrity: sha512-1C9B/tgOnBFaU9b3O1vrnyaNR4adKyz6AdB+Qqrd4wLMnqbfzTl/sfmX9X7+0yPILmPjkQpQOLHKL546F3AUZA==, tarball: https://codeload.github.com/cordyStackX/cordy_minikit_official/tar.gz/d05c890e68be4e82e70af914d158993464200890}
+  '@cordystackx/cordy_minikit@https://codeload.github.com/cordyStackX/cordy_minikit_official/tar.gz/edc0b99eae4d8b28744c7bf8f575d15705724354':
+    resolution: {gitHosted: true, integrity: sha512-ppOylZd06++fEVp5+GN04jXPUjVnNhN+uERQfWsHaKWObq4M+qmxM6a/5efQ85IQP2U0DNcKrtsk77y5GSt0JQ==, tarball: https://codeload.github.com/cordyStackX/cordy_minikit_official/tar.gz/edc0b99eae4d8b28744c7bf8f575d15705724354}
     version: 3.2.0
     peerDependencies:
       next: '>=13'
@@ -4606,7 +4606,7 @@ snapshots:
       - utf-8-validate
       - zod
 
-  '@cordystackx/cordy_minikit@https://codeload.github.com/cordyStackX/cordy_minikit_official/tar.gz/d05c890e68be4e82e70af914d158993464200890(22613e441e3ea3a2d0ca1a16854c72bf)':
+  '@cordystackx/cordy_minikit@https://codeload.github.com/cordyStackX/cordy_minikit_official/tar.gz/edc0b99eae4d8b28744c7bf8f575d15705724354(22613e441e3ea3a2d0ca1a16854c72bf)':
     dependencies:
       '@coinbase/wallet-sdk': 4.4.0(bufferutil@4.2.0)(typescript@5.9.3)(utf-8-validate@6.1.0)(zod@4.6.7)
       '@creit.tech/stellar-wallets-kit': 2.8.0(@types/react@19.3.3)(bufferutil@4.2.0)(debug@4.4.3(supports-color@7.2.0))(near-api-js@5.1.1)(react@19.3.0)(supports-color@7.2.0)(tslib@2.9.1)(typescript@5.9.3)(use-sync-external-store@1.4.0(react@19.3.0))(utf-8-validate@6.1.0)(zod@4.6.7)
