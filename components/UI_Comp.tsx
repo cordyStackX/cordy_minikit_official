@@ -331,12 +331,15 @@ export default function UI_Comp() {
     Cordy Minikit <span aria-hidden="true">·</span> v{pkg.version}
   </a>;
 
-  if ((evmEnabled && isConnected) || (stellarEnabled && stellarWallet.address) || (solanaEnabled && solanaConnected)) {
+  const mobileStellarConnected = stellarEnabled && mobilePairing.state === "paired" && Boolean(mobilePairing.address);
+  if ((evmEnabled && isConnected) || (stellarEnabled && stellarWallet.address) || mobileStellarConnected || (solanaEnabled && solanaConnected)) {
     const activeWalletKey = typeof window !== "undefined" ? window.localStorage.getItem(ACTIVE_WALLET_SESSION_KEY) : null;
     const isSolana = solanaConnected && (activeWalletKey === "solana" || (!isConnected && !stellarWallet.address));
-    const isStellar = Boolean(stellarWallet.address) && !isSolana && (activeWalletKey === "stellar" || (!isConnected && !solanaConnected));
-    const connectedAddress = isSolana ? solanaAddress : isStellar ? stellarWallet.address : address;
-    const connectedNetwork = isSolana ? `Solana ${getCordyRuntimeConfig()?.solanaNetwork?.cluster ?? "mainnet"}` : isStellar ? stellarWallet.network || "Stellar" : chain?.name || "Network unavailable";
+    const isMobileStellar = mobileStellarConnected && !stellarWallet.address && activeWalletKey === "stellar";
+    const isStellar = !isSolana && (Boolean(stellarWallet.address) && (activeWalletKey === "stellar" || (!isConnected && !solanaConnected)) || isMobileStellar);
+    const connectedAddress = isSolana ? solanaAddress : isMobileStellar ? mobilePairing.address : isStellar ? stellarWallet.address : address;
+    const configuredStellarNetwork = getCordyRuntimeConfig()?.stellarNetwork?.networkPassphrase?.toLowerCase().includes("test") ? "Stellar Testnet" : "Stellar Public";
+    const connectedNetwork = isSolana ? `Solana ${getCordyRuntimeConfig()?.solanaNetwork?.cluster ?? "mainnet"}` : isMobileStellar ? configuredStellarNetwork : isStellar ? stellarWallet.network || "Stellar" : chain?.name || "Network unavailable";
     const connectedBalance = isSolana ? "" : isStellar
       ? stellarWallet.balance ? `${stellarWallet.balance} XLM` : "Loading balance…"
       : balance ? `${Number(balance).toFixed(4)} ${symbol}` : "Loading balance…";
@@ -361,7 +364,8 @@ export default function UI_Comp() {
             {isStellar && stellarError && <p className={UI_Comp__css.error_message} role="alert">{stellarError}</p>}
           </div>
           {consSession && !authError && <p className={UI_Comp__css.loading_notice} role="status">Check your wallet and approve the sign-in request to confirm ownership. This signs a message only; it does not send a transaction.</p>}
-          <button className={UI_Comp__css.disconnect_button} type="button" onClick={async () => { if (isSolana) { await disconnectSolanaWallet(); window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY); } else if (isStellar) await disconnectStellar(); else await disconnectEVM(); }}>Disconnect wallet</button>
+          {consSession && authError && isMobileStellar && <button className={UI_Comp__css.mobile_signin_retry} type="button" onClick={() => { signingAttempt.current = null; setAuthError(undefined); setAuthRetryCount((count) => count + 1); }}>Retry SEP-10 sign-in</button>}
+          <button className={UI_Comp__css.disconnect_button} type="button" onClick={async () => { if (isSolana) { await disconnectSolanaWallet(); window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY); } else if (isMobileStellar) { window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY); setSelectedRoute(null); closeModal(); } else if (isStellar) await disconnectStellar(); else await disconnectEVM(); }}>Disconnect wallet</button>
           {footer}
         </section>
       </div>
