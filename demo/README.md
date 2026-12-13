@@ -1,36 +1,72 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Cordy Minikit Demo
 
-## Getting Started
+This Next.js app demonstrates Cordy Minikit. The repository root contains the
+SDK package, and this app depends on it through `link:..` in
+[`package.json`](./package.json).
 
-First, run the development server:
+## Run from this repository
+
+Install from the repository root, build the SDK, then run the demo:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install
+pnpm run build
+pnpm --dir demo dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The local `link:..` dependency is the recommended setup while developing the
+SDK and demo together. It uses the SDK from the same checkout, so changes are
+available after rebuilding the root package.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Deploy this repository on Vercel
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+When Vercel imports this repository, keep the demo and SDK in the same GitHub
+repository. Set **Root Directory** to `demo`. The repository checkout still
+contains the parent SDK directory, so `link:..` resolves to the SDK in that
+same commit; a separate GitHub dependency is not needed.
 
-## Learn More
+If Vercel asks whether to include files outside the Root Directory, enable that
+setting so the app can trace the linked package. Use a build command that builds
+the SDK before Next.js:
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+cd .. && pnpm run build && pnpm --dir demo build
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Keep the package dependency as `link:..` for this monorepo deployment. This
+ensures Vercel builds the SDK version committed alongside the demo.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Deploy the demo separately from the SDK repository
 
-## Deploy on Vercel
+If the demo is moved to a different repository or its build checkout does not
+contain the SDK sibling directory, change its dependency in `package.json` to a
+GitHub commit or release tag, for example:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```json
+{
+  "dependencies": {
+    "@cordystackx/cordy_minikit": "github:cordyStackX/cordy_minikit_official#<tag-or-commit>"
+  }
+}
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Then run `pnpm install` in the demo repository and commit the updated lockfile.
+Use a published release tag or a specific commit so deployments are repeatable.
+The GitHub dependency uses the package files committed at that revision and
+will not automatically include uncommitted SDK changes from another checkout.
+
+## Configuration and safety
+
+Demo configuration lives in [`src/config/`](./src/config/). These files may
+contain public network endpoints, chain IDs, and public token addresses. Never
+put private keys, signing secrets, or credentials in them. Use test networks
+and test assets when trying wallet flows.
+
+## Commands
+
+```bash
+pnpm --dir demo dev
+pnpm --dir demo build
+pnpm --dir demo start
+pnpm --dir demo lint
+```
