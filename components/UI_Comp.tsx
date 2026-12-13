@@ -343,8 +343,9 @@ export default function UI_Comp() {
     const isMobileStellar = mobileStellarConnected && !isSolana;
     const isStellar = !isSolana && (Boolean(stellarWallet.address) && (activeWalletKey === "stellar" || (!isConnected && !solanaConnected)) || isMobileStellar);
     const connectedAddress = isSolana ? solanaAddress : isMobileStellar ? mobilePairing.address : isStellar ? stellarWallet.address : address;
-    const configuredStellarNetwork = getCordyRuntimeConfig()?.stellarNetwork?.networkPassphrase?.toLowerCase().includes("test") ? "Stellar Testnet" : "Stellar Public";
-    const connectedNetwork = isSolana ? `Solana ${getCordyRuntimeConfig()?.solanaNetwork?.cluster ?? "mainnet"}` : isMobileStellar ? configuredStellarNetwork : isStellar ? stellarWallet.network || "Stellar" : chain?.name || "Network unavailable";
+    const stellarNetworkValue = isMobileStellar ? getCordyRuntimeConfig()?.stellarNetwork?.networkPassphrase : stellarWallet.network;
+    const stellarNetworkLabel = !stellarNetworkValue ? "Stellar" : String(stellarNetworkValue).toLowerCase().includes("test") ? "TESTNET" : "PUBLIC";
+    const connectedNetwork = isSolana ? `Solana ${getCordyRuntimeConfig()?.solanaNetwork?.cluster ?? "mainnet"}` : isStellar ? stellarNetworkLabel : chain?.name || "Network unavailable";
     const connectedBalance = isSolana ? "" : isStellar
       ? stellarWallet.balance ? `${stellarWallet.balance} XLM` : "Loading balance…"
       : balance ? `${Number(balance).toFixed(4)} ${symbol}` : "Loading balance…";
