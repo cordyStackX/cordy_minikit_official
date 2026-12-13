@@ -70,10 +70,10 @@ export default function UI_Comp() {
     const activeRoute = selectedRoute ?? (themeTwo ? enabledWalletRoutes[0]?.id ?? null : null);
     const mobilePairing = useMobileWalletPairing(!themeTwo && activeRoute === "non-evm" && stellarEnabled);
     useEffect(() => {
-        const activeWallet = typeof window !== "undefined" ? window.localStorage.getItem(ACTIVE_WALLET_SESSION_KEY) : null;
-        if (!themeTwo && activeRoute === "non-evm" && mobilePairing.state === "paired" && activeWallet !== "solana" && !consSession) {
+        if (!themeTwo && activeRoute === "non-evm" && mobilePairing.state === "paired") {
             window.localStorage.setItem(ACTIVE_WALLET_SESSION_KEY, "stellar");
-            openModal({ consSession: true, navigate });
+            if (!consSession)
+                openModal({ consSession: true, navigate });
         }
     }, [activeRoute, consSession, mobilePairing.state, navigate, openModal, solanaConnected, themeTwo]);
     const stopWalletConnect = () => {
@@ -151,7 +151,7 @@ export default function UI_Comp() {
             return;
         }
         const activeWallet = typeof window !== "undefined" ? window.localStorage.getItem(ACTIVE_WALLET_SESSION_KEY) : null;
-        const stellarQrPreferred = selectedRoute === "non-evm" && activeWallet !== "solana" && mobilePairing.state === "paired";
+        const stellarQrPreferred = selectedRoute === "non-evm" && mobilePairing.state === "paired";
         const stellarPreferred = (selectedRoute === "non-evm" && activeWallet !== "solana") || activeWallet === "stellar" || stellarQrPreferred;
         const solanaPreferred = selectedRoute === "non-evm" && activeWallet === "solana" || activeWallet === "solana";
         if (stellarPreferred && !stellarEnabled || solanaPreferred && !solanaEnabled || !stellarPreferred && !solanaPreferred && !evmEnabled)
