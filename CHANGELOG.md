@@ -17,6 +17,7 @@
 - A newly paired Varial Mobile wallet now takes precedence over a stale active Solana selection, so SEP-10 sign-in uses the paired Stellar address.
 - Varial QR pairing now selects the latest active WalletConnect session for SEP-10 signing, avoiding stale account-to-session mappings retained by Stellar Wallets Kit after reconnects.
 - A paired Varial session now starts SEP-10 sign-in only once automatically, preventing successful sign-in from reopening the modal and prompting the same account repeatedly.
+- Cancelled wallet sign-in attempts now ignore late signature timeouts and responses instead of surfacing delayed errors afterward.
 - Grouped Stellar and Solana wallet choices together in the Non-EVM panel, with the Varial mobile QR alongside them. Removed Solana QR pairing because its MobileConnect flow only shares an address and cannot sign SIWS.
 - Extended `cordy.balance()` to use the active Solana wallet for native and configured SPL assets.
 - Updated package exports, setup/environment docs, and the landing-page documentation for wallet-family configuration and wallet themes.

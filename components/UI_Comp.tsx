@@ -71,6 +71,7 @@ export default function UI_Comp() {
   const [selectedRoute, setSelectedRoute] = useState<WalletRoute | null>(null);
   const { disconnectEVM, disconnectStellar } = useDisconnectWallets();
   const signingAttempt = useRef<string | null>(null);
+  const signingAttemptGeneration = useRef(0);
   const mobileAutoSignInAddress = useRef<string | null>(null);
   const walletConnectAttempt = useRef<WalletConnectAttempt | null>(null);
   const [walletConnectUri, setWalletConnectUri] = useState<string | undefined>();
@@ -176,6 +177,7 @@ export default function UI_Comp() {
   useEffect(() => {
     if (!consSession) {
       signingAttempt.current = null;
+      signingAttemptGeneration.current += 1;
       return;
     }
 
@@ -194,6 +196,8 @@ export default function UI_Comp() {
     const attemptKey = `${useStellar ? "stellar" : useSolana ? "solana" : "evm"}:${account}`;
     if (signingAttempt.current === attemptKey) return;
     signingAttempt.current = attemptKey;
+    const attemptGeneration = ++signingAttemptGeneration.current;
+    const isAttemptCurrent = () => signingAttemptGeneration.current === attemptGeneration && signingAttempt.current === attemptKey;
     setAuthError(undefined);
 
     void (async () => {
@@ -203,6 +207,7 @@ export default function UI_Comp() {
           if (!solanaSignIn) throw new Error("This Solana wallet does not support Sign In With Solana.");
           const network = getCordyRuntimeConfig()?.solanaNetwork?.cluster ?? "mainnet";
           signedPayload = await signInWithSolana({ account, network, consPath, signIn: solanaSignIn });
+          if (!isAttemptCurrent()) return;
         } else if (useStellar) {
           const configuredPassphrase = getCordyRuntimeConfig()?.stellarNetwork?.networkPassphrase;
           const detectedNetwork = stellarQrPreferred
@@ -217,7 +222,9 @@ export default function UI_Comp() {
             method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
             body: JSON.stringify({ chain: "stellar", account, network: networkName }),
           });
+          if (!isAttemptCurrent()) return;
           const challenge = await challengeResponse.json();
+          if (!isAttemptCurrent()) return;
           if (!challengeResponse.ok || challenge?.success !== true || challenge.chain !== "stellar") {
             throw new Error(typeof challenge?.message === "string" ? challenge.message : "Could not get Stellar authentication challenge.");
           }
@@ -234,10 +241,12 @@ export default function UI_Comp() {
             signedXdr = await mobilePairing.signStellarChallenge(challenge.transaction, challenge.network_passphrase);
           } else {
             const result = await freighterSignTransaction(challenge.transaction, { networkPassphrase: challenge.network_passphrase, address: account });
+            if (!isAttemptCurrent()) return;
             if (result.error) throw new Error(result.error.message || "The Stellar challenge could not be signed.");
             if (!result.signedTxXdr || result.signerAddress !== account) throw new Error("The Stellar wallet returned a signature for a different account.");
             signedXdr = result.signedTxXdr;
           }
+          if (!isAttemptCurrent()) return;
           signedPayload = { chain: "stellar" as const, address: account, network: networkName, signedXdr };
         } else {
           const network: "testnet" | "public" = evmChain!.testnet ? "testnet" : "public";
@@ -245,7 +254,9 @@ export default function UI_Comp() {
             method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
             body: JSON.stringify({ chain: "evm", account, network }),
           });
+          if (!isAttemptCurrent()) return;
           const challenge = await challengeResponse.json();
+          if (!isAttemptCurrent()) return;
           if (!challengeResponse.ok || challenge?.success !== true || challenge.chain !== "evm" || typeof challenge.nonce !== "string") {
             throw new Error(typeof challenge?.message === "string" ? challenge.message : "Could not get EVM authentication challenge.");
           }
@@ -261,14 +272,18 @@ export default function UI_Comp() {
             expirationTime: new Date(Date.now() + 5 * 60 * 1000),
           });
           const signature = await signMessageAsync({ message });
+          if (!isAttemptCurrent()) return;
           signedPayload = { chain: "evm" as const, address: evmAddress!, network, signature, message };
         }
 
+        if (!isAttemptCurrent()) return;
         setSignedResult(signedPayload);
         const verifyResponse = await fetch(`${consPath}/verify`, {
           method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(signedPayload),
         });
+        if (!isAttemptCurrent()) return;
         const verifyBody = await verifyResponse.json().catch(() => ({}));
+        if (!isAttemptCurrent()) return;
         if (verifyResponse.ok && verifyBody?.success === true) {
           window.dispatchEvent(new Event("cordy:cons-session-authenticated"));
           closeModal();
@@ -277,6 +292,7 @@ export default function UI_Comp() {
         }
         throw new Error(typeof verifyBody?.message === "string" ? verifyBody.message : "Signature verification failed.");
       } catch (error) {
+        if (!isAttemptCurrent()) return;
         const message = error instanceof Error ? error.message : "Authentication signing failed.";
         const stellarAttempt = attemptKey.startsWith("stellar:");
         const solanaAttempt = attemptKey.startsWith("solana:");

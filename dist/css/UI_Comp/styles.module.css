@@ -96,8 +96,9 @@
 .mobile_pairing_qr { display: block; width: 100%; height: 100%; object-fit: contain; }
 .mobile_pairing_qr_placeholder { display: grid; width: 100%; height: 100%; place-items: center; color: #647080; font-size: 0.72rem; }
 .mobile_pairing_qr_paired { color: #e6edf3; font-weight: 600; }
-.mobile_pairing_overlay { position: absolute; inset: 0; display: grid; place-content: center; gap: 0.5rem; color: #18212b; background: rgba(255, 255, 255, 0.24); pointer-events: none; }
-.mobile_pairing_overlay .spinner { width: 2.25rem; height: 2.25rem; border-width: 3px; border-color: rgba(24, 33, 43, 0.2); border-top-color: var(--accent_wagmi_34535); }
+.mobile_pairing_overlay { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 0.65rem; color: #f0f6fc; background: rgba(13, 17, 23, 0.92); pointer-events: none; }
+.mobile_pairing_overlay .spinner { width: 2.25rem; height: 2.25rem; border-width: 3px; border-color: rgba(240, 246, 252, 0.24); border-top-color: var(--accent_wagmi_34535); }
+.mobile_pairing_overlay small { color: #f0f6fc; font-size: 0.78rem; font-weight: 600; line-height: 1.4; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
 .mobile_pairing_success { color: var(--accent_wagmi_34535); background: rgba(13, 17, 23, 0.74); }
 .mobile_pairing_success > span { font-size: 2rem; font-weight: 700; }
 .mobile_pairing_success small { color: #fff; font: 600 0.72rem/1.2 ui-monospace, monospace; }

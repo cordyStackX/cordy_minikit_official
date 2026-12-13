@@ -1,16 +1,16 @@
 {
   "stellarNetwork": {
-    "horizonUrl": "https://horizon.stellar.org/",
-    "sorobanRpcUrl": "https://mainnet.sorobanrpc.com",
-    "contractId": "YOUR_MAINNET_CONTRACT_ID",
-    "networkPassphrase": "Public Global Stellar Network ; September 2015"
+    "horizonUrl": "https://horizon-testnet.stellar.org/",
+    "sorobanRpcUrl": "https://soroban-testnet.stellar.org",
+    "contractId": "CCXI.....",
+    "networkPassphrase": "Test SDF Network ; September 2015"
   },
   "stellar": [
     {
       "symbol": "USDC",
       "type": "credit",
       "code": "USDC",
-      "issuer": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN"
+      "issuer": "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
     },
     {
       "symbol": "XLM",
