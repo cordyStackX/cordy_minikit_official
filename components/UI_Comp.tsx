@@ -332,10 +332,10 @@ export default function UI_Comp() {
   </a>;
 
   const mobileStellarConnected = stellarEnabled && mobilePairing.state === "paired" && Boolean(mobilePairing.address);
-  if ((evmEnabled && isConnected) || (stellarEnabled && stellarWallet.address) || mobileStellarConnected || (solanaEnabled && solanaConnected)) {
+  if ((evmEnabled && isConnected && address) || (stellarEnabled && stellarWallet.address) || mobileStellarConnected || (solanaEnabled && solanaConnected)) {
     const activeWalletKey = typeof window !== "undefined" ? window.localStorage.getItem(ACTIVE_WALLET_SESSION_KEY) : null;
     const isSolana = solanaConnected && (activeWalletKey === "solana" || (!isConnected && !stellarWallet.address));
-    const isMobileStellar = mobileStellarConnected && !stellarWallet.address && activeWalletKey === "stellar";
+    const isMobileStellar = mobileStellarConnected && !isSolana;
     const isStellar = !isSolana && (Boolean(stellarWallet.address) && (activeWalletKey === "stellar" || (!isConnected && !solanaConnected)) || isMobileStellar);
     const connectedAddress = isSolana ? solanaAddress : isMobileStellar ? mobilePairing.address : isStellar ? stellarWallet.address : address;
     const configuredStellarNetwork = getCordyRuntimeConfig()?.stellarNetwork?.networkPassphrase?.toLowerCase().includes("test") ? "Stellar Testnet" : "Stellar Public";
