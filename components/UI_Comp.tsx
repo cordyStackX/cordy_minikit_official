@@ -71,6 +71,7 @@ export default function UI_Comp() {
   const [selectedRoute, setSelectedRoute] = useState<WalletRoute | null>(null);
   const { disconnectEVM, disconnectStellar } = useDisconnectWallets();
   const signingAttempt = useRef<string | null>(null);
+  const mobileAutoSignInAddress = useRef<string | null>(null);
   const walletConnectAttempt = useRef<WalletConnectAttempt | null>(null);
   const [walletConnectUri, setWalletConnectUri] = useState<string | undefined>();
   const [walletConnectStatus, setWalletConnectStatus] = useState<"idle" | "starting" | "waiting" | "error" | "cancelled">("idle");
@@ -95,11 +96,15 @@ export default function UI_Comp() {
   const mobilePairing = useMobileWalletPairing(!themeTwo && activeRoute === "non-evm" && stellarEnabled);
 
   useEffect(() => {
-    if (!themeTwo && activeRoute === "non-evm" && mobilePairing.state === "paired") {
-      window.localStorage.setItem(ACTIVE_WALLET_SESSION_KEY, "stellar");
-      if (!consSession) openModal({ consSession: true, navigate });
+    if (themeTwo || activeRoute !== "non-evm" || mobilePairing.state !== "paired" || !mobilePairing.address) {
+      mobileAutoSignInAddress.current = null;
+      return;
     }
-  }, [activeRoute, consSession, mobilePairing.state, navigate, openModal, solanaConnected, themeTwo]);
+    window.localStorage.setItem(ACTIVE_WALLET_SESSION_KEY, "stellar");
+    if (mobileAutoSignInAddress.current === mobilePairing.address) return;
+    mobileAutoSignInAddress.current = mobilePairing.address;
+    if (!consSession) openModal({ consSession: true, navigate });
+  }, [activeRoute, consSession, mobilePairing.address, mobilePairing.state, navigate, openModal, themeTwo]);
 
   const stopWalletConnect = () => {
     const attempt = walletConnectAttempt.current;
