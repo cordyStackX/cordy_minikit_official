@@ -62,12 +62,9 @@ export function useMobileWalletPairing(enabled) {
                 },
             });
             let connectedTopic;
-            let pendingPairingTopic;
             dispose = () => {
                 if (connectedTopic)
-                    void module.signClient.disconnect({ topic: connectedTopic, reason: { code: 6000, message: "Pairing closed" } }).catch(() => undefined);
-                else if (pendingPairingTopic)
-                    void module.signClient.core.pairing.disconnect({ topic: pendingPairingTopic }).catch(() => undefined);
+                    void module.closeSession(connectedTopic, "Cordy wallet dialog closed").catch(() => undefined);
                 module.modal.close();
             };
             const openCustomQr = ({ uri }) => {
@@ -88,30 +85,19 @@ export function useMobileWalletPairing(enabled) {
             if (!(await module.isAvailable()))
                 throw new Error("Stellar WalletConnect could not initialize.");
             module.modal.open = openCustomQr;
-            const existingPairings = new Set(module.signClient.core.pairing.getPairings().map((pairing) => pairing.topic));
-            const connection = await module.signClient.connect({
-                requiredNamespaces: {
-                    stellar: { methods: ["stellar_signXDR"], chains: [targetChain], events: [] },
-                },
-                optionalNamespaces: {
-                    stellar: {
-                        methods: ["stellar_signAndSubmitXDR", "stellar_signAuthEntry", "stellar_signMessage"],
-                        chains: [targetChain],
-                        events: [],
-                    },
-                },
-            });
-            pendingPairingTopic = module.signClient.core.pairing.getPairings().find((pairing) => !existingPairings.has(pairing.topic))?.topic;
-            if (connection.uri)
-                openCustomQr({ uri: connection.uri });
-            const session = await connection.approval();
-            connectedTopic = session.topic;
-            const accountParts = session.namespaces.stellar?.accounts?.[0]?.split(":");
-            const account = accountParts?.[accountParts.length - 1];
+            // Keep Cordy's QR panel while letting the wallet kit register its session.
+            const { address: account } = await module.getAddress();
             if (!account)
                 throw new Error("The Stellar wallet approved pairing without a Stellar account.");
+            const session = (await module.getSessions()).find((candidate) => candidate.namespaces.stellar?.accounts?.some((entry) => {
+                const accountParts = entry.split(":");
+                return accountParts[accountParts.length - 1] === account;
+            }));
+            connectedTopic = session?.topic;
+            if (!connectedTopic)
+                throw new Error("The Stellar wallet session was not registered after pairing.");
             if (!active) {
-                await module.signClient.disconnect({ topic: session.topic, reason: { code: 6000, message: "Pairing closed" } });
+                await module.closeSession(connectedTopic, "Cordy wallet dialog closed");
                 return;
             }
             stellarChallengeSigner.current = async (xdr, networkPassphrase) => {
@@ -119,14 +105,12 @@ export function useMobileWalletPairing(enabled) {
                 if (networkPassphrase !== expectedNetworkPassphrase || isTestnetRequest !== testnet) {
                     throw new Error("The SEP-10 challenge network does not match the paired Stellar network.");
                 }
-                const result = await module.signClient.request({
-                    topic: session.topic,
-                    chainId: targetChain,
-                    request: { method: "stellar_signXDR", params: { xdr } },
-                });
-                if (typeof result?.signedXDR !== "string")
+                const result = await module.signTransaction(xdr, { networkPassphrase, address: account });
+                if (typeof result.signedTxXdr !== "string" || !result.signedTxXdr)
                     throw new Error("Varial did not return a signed SEP-10 challenge.");
-                return result.signedXDR;
+                if (result.signerAddress && result.signerAddress !== account)
+                    throw new Error("Varial signed the SEP-10 challenge with a different account.");
+                return result.signedTxXdr;
             };
             setPairingUri("");
             setAddress(account);
