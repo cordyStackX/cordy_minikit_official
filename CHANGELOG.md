@@ -14,6 +14,7 @@
 ### Changed
 
 - Expanded the wallet chooser to show only enabled wallet families and the configured Stellar/Solana options.
+- A newly paired Varial Mobile wallet now takes precedence over a stale active Solana selection, so SEP-10 sign-in uses the paired Stellar address.
 - Grouped Stellar and Solana wallet choices together in the Non-EVM panel, with the Varial mobile QR alongside them. Removed Solana QR pairing because its MobileConnect flow only shares an address and cannot sign SIWS.
 - Extended `cordy.balance()` to use the active Solana wallet for native and configured SPL assets.
 - Updated package exports, setup/environment docs, and the landing-page documentation for wallet-family configuration and wallet themes.
