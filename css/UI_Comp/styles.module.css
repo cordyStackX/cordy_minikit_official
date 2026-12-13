@@ -91,7 +91,7 @@
 .mobile_pairing_identity > div { display: flex; min-width: 0; flex-direction: column; gap: 0.15rem; }
 .mobile_pairing_identity strong { color: var(--foreground_wagmi_34535); font-size: 0.78rem; font-weight: 650; }
 .mobile_pairing_identity span:not(.mobile_pairing_mark) { color: var(--text-secondary_wagmi_34535); font-size: 0.68rem; }
-.mobile_pairing_mark { display: grid; width: 2rem; height: 2rem; flex: 0 0 auto; place-items: center; border: 1px solid var(--panel-border_wagmi_34535); border-radius: 8px; color: var(--accent_wagmi_34535); background: var(--foreground_wagmi_11111); font-size: 0.8rem; font-weight: 700; }
+.mobile_pairing_mark { display: block; width: 2rem; height: 2rem; flex: 0 0 auto; border: 0; border-radius: 0; background: transparent; object-fit: contain; }
 .mobile_qr_preview { position: relative; display: grid; width: min(100%, 292px); flex: 0 0 auto; aspect-ratio: 1; place-items: center; overflow: hidden; padding: 0.55rem; border-radius: 9px; background: #fff; }
 .mobile_pairing_qr { display: block; width: 100%; height: 100%; object-fit: contain; }
 .mobile_pairing_qr_placeholder { display: grid; width: 100%; height: 100%; place-items: center; color: #647080; font-size: 0.72rem; }

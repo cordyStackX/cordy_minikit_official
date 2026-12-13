@@ -6,8 +6,7 @@ import {
   getNetworkDetails,
   isConnected,
 } from "@stellar/freighter-api";
-import img_src from "../config/Image.json";
-import varialMark from "../assets/varial-mark.svg";
+import Images from "../config/Image.json";
 import { UI_Comp__css } from "../css";
 import { isStellarEnvironmentConfigured } from "./loadStellarBalance";
 
@@ -97,9 +96,9 @@ export default function StellarWalletButton({
 
   return (
     <button onClick={connect} disabled={isPending}>
-      {varialMark && !imageFailed ? (
+      {Images.Varial && !imageFailed ? (
         <img
-          src={varialMark.src}
+          src={Images.Varial}
           alt=""
           aria-hidden="true"
           title="Varial"

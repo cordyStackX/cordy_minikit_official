@@ -1,11 +1,15 @@
 "use client";
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { useState } from "react";
+import Images from "../config/Image.json";
 import { UI_Comp__css } from "../css";
 import { useSolanaWallet } from "../wagmi__providers";
 export default function SolanaWalletButton({ wallet, disabled = false, onStatusChange }) {
     const { connect } = useSolanaWallet();
     const [isPending, setIsPending] = useState(false);
+    const walletIcon = wallet.name.toLowerCase().includes("phantom")
+        ? Images.Phantom
+        : wallet.icon;
     const handleConnect = async () => {
         setIsPending(true);
         onStatusChange?.({ isPending: true });
@@ -21,5 +25,5 @@ export default function SolanaWalletButton({ wallet, disabled = false, onStatusC
             setIsPending(false);
         }
     };
-    return _jsxs("button", { type: "button", disabled: disabled || isPending, onClick: () => void handleConnect(), children: [wallet.icon ? _jsx("img", { src: wallet.icon, alt: "", "aria-hidden": "true", width: 18, height: 18 }) : "◎", isPending ? `Connecting ${wallet.name}…` : wallet.name, " ", _jsx("span", { className: UI_Comp__css.choice_hint, children: "Solana" })] });
+    return _jsxs("button", { type: "button", disabled: disabled || isPending, onClick: () => void handleConnect(), children: [walletIcon ? _jsx("img", { src: walletIcon, alt: "", "aria-hidden": "true", width: 18, height: 18 }) : "◎", isPending ? `Connecting ${wallet.name}…` : wallet.name, " ", _jsx("span", { className: UI_Comp__css.choice_hint, children: "Solana" })] });
 }

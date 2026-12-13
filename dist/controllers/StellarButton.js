@@ -2,7 +2,7 @@
 import { Fragment as _Fragment, jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { useState } from "react";
 import { requestAccess, getNetworkDetails, isConnected, } from "@stellar/freighter-api";
-import varialMark from "../assets/varial-mark.svg";
+import Images from "../config/Image.json";
 import { UI_Comp__css } from "../css";
 import { isStellarEnvironmentConfigured } from "./loadStellarBalance";
 const VARIAL_DOWNLOAD_URL = "https://www.freighter.app/";
@@ -65,7 +65,7 @@ export default function StellarWalletButton({ onConnect, onStatusChange, }) {
             setIsPending(false);
         }
     };
-    return (_jsxs("button", { onClick: connect, disabled: isPending, children: [varialMark && !imageFailed ? (_jsx("img", { src: varialMark.src, alt: "", "aria-hidden": "true", title: "Varial", width: 18, height: 18, onError: () => setImageFailed(true) })) : _jsx("span", { className: UI_Comp__css.wallet_icon_fallback, "aria-hidden": "true", children: "V" }), isPending
+    return (_jsxs("button", { onClick: connect, disabled: isPending, children: [Images.Varial && !imageFailed ? (_jsx("img", { src: Images.Varial, alt: "", "aria-hidden": "true", title: "Varial", width: 18, height: 18, onError: () => setImageFailed(true) })) : _jsx("span", { className: UI_Comp__css.wallet_icon_fallback, "aria-hidden": "true", children: "V" }), isPending
                 ? "Connecting..."
                 : address
                     ? `Connected: ${address.slice(0, 6)}...`

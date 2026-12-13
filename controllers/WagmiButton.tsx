@@ -3,7 +3,6 @@ import React, { useEffect } from "react";
 import { useConnect } from "wagmi";
 import type { Connector } from "wagmi";
 import Images from "../config/Image.json";
-import phantomIcon from "../assets/phantom.png";
 import { UI_Comp__css } from "../css";
 import { isEvmEnvironmentConfigured } from "../config/walletConfig";
 
@@ -82,7 +81,7 @@ function WalletOption({
   const [installed, setInstalled] = React.useState(true);
   const isTrustWallet = connector.name.toLowerCase().includes("trust");
   const isPhantom = connector.name.toLowerCase().includes("phantom");
-  const imageSource = (isPhantom ? phantomIcon.src : undefined)
+  const imageSource = (isPhantom ? (Images as Record<string, string>).Phantom : undefined)
     || (Images as Record<string, string>)[connector.name]
     || (isTrustWallet ? (Images as Record<string, string>)["Trust Wallet"] : undefined);
   const [imageFailed, setImageFailed] = React.useState(false);

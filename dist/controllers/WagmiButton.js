@@ -3,7 +3,6 @@ import { Fragment as _Fragment, jsx as _jsx, jsxs as _jsxs } from "react/jsx-run
 import React, { useEffect } from "react";
 import { useConnect } from "wagmi";
 import Images from "../config/Image.json";
-import phantomIcon from "../assets/phantom.png";
 import { UI_Comp__css } from "../css";
 import { isEvmEnvironmentConfigured } from "../config/walletConfig";
 const ACTIVE_WALLET_SESSION_KEY = "cordy_minikit_active_wallet_session";
@@ -55,7 +54,7 @@ function WalletOption({ connector, onClick, isPending, }) {
     const [installed, setInstalled] = React.useState(true);
     const isTrustWallet = connector.name.toLowerCase().includes("trust");
     const isPhantom = connector.name.toLowerCase().includes("phantom");
-    const imageSource = (isPhantom ? phantomIcon.src : undefined)
+    const imageSource = (isPhantom ? Images.Phantom : undefined)
         || Images[connector.name]
         || (isTrustWallet ? Images["Trust Wallet"] : undefined);
     const [imageFailed, setImageFailed] = React.useState(false);

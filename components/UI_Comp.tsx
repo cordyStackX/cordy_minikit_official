@@ -18,6 +18,7 @@ import type { Connector } from "wagmi";
 import { isEvmEnvironmentConfigured } from "../config/walletConfig";
 import pkg from "../package.json";
 import links from "../config/links.json";
+import Images from "../config/Image.json";
 const ACTIVE_WALLET_SESSION_KEY = "cordy_minikit_active_wallet_session";
 
 type WalletRoute = "evm" | "non-evm";
@@ -482,7 +483,7 @@ export default function UI_Comp() {
               </aside>}
               {!themeTwo && activeRoute === "non-evm" && stellarEnabled && <aside className={UI_Comp__css.mobile_pairing_panel} aria-label="Stellar mobile pairing">
                   <div className={UI_Comp__css.mobile_pairing_identity}>
-                    <span className={UI_Comp__css.mobile_pairing_mark} aria-hidden="true">V</span>
+                    <img className={UI_Comp__css.mobile_pairing_mark} src={Images.Varial} alt="" aria-hidden="true" />
                     <div><strong>Varial Mobile</strong><span>{mobilePairing.state === "paired" ? "Wallet paired" : "Scan to connect from your phone"}</span></div>
                   </div>
                   <div className={UI_Comp__css.mobile_qr_preview} aria-label="Stellar mobile wallet pairing QR code">
