@@ -1,6 +1,13 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getCordyRuntimeConfig } from "../client/runtimeConfig";
+const STELLAR_SIGNATURE_TIMEOUT_MS = 90000;
+function signWithTimeout(sign) {
+    return new Promise((resolve, reject) => {
+        const timeout = window.setTimeout(() => reject(new Error("Varial did not return the signed SEP-10 challenge within 90 seconds. Reopen the QR pairing and try again.")), STELLAR_SIGNATURE_TIMEOUT_MS);
+        sign().then((value) => { window.clearTimeout(timeout); resolve(value); }, (error) => { window.clearTimeout(timeout); reject(error); });
+    });
+}
 export function useMobileWalletPairing(enabled) {
     const [state, setState] = useState("idle");
     const [qrImage, setQrImage] = useState();
@@ -105,7 +112,7 @@ export function useMobileWalletPairing(enabled) {
                 if (networkPassphrase !== expectedNetworkPassphrase || isTestnetRequest !== testnet) {
                     throw new Error("The SEP-10 challenge network does not match the paired Stellar network.");
                 }
-                const result = await module.signTransaction(xdr, { networkPassphrase, address: account });
+                const result = await signWithTimeout(() => module.signTransaction(xdr, { networkPassphrase, address: account }));
                 if (typeof result.signedTxXdr !== "string" || !result.signedTxXdr)
                     throw new Error("Varial did not return a signed SEP-10 challenge.");
                 if (result.signerAddress && result.signerAddress !== account)

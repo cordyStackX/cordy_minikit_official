@@ -6,6 +6,18 @@ import { getCordyRuntimeConfig } from "../client/runtimeConfig";
 export type MobilePairingState = "idle" | "starting" | "waiting" | "paired" | "error";
 type StellarChallengeSigner = (xdr: string, networkPassphrase: string) => Promise<string>;
 
+const STELLAR_SIGNATURE_TIMEOUT_MS = 90_000;
+
+function signWithTimeout<T>(sign: () => Promise<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timeout = window.setTimeout(() => reject(new Error("Varial did not return the signed SEP-10 challenge within 90 seconds. Reopen the QR pairing and try again.")), STELLAR_SIGNATURE_TIMEOUT_MS);
+    sign().then(
+      (value) => { window.clearTimeout(timeout); resolve(value); },
+      (error: unknown) => { window.clearTimeout(timeout); reject(error); },
+    );
+  });
+}
+
 export function useMobileWalletPairing(enabled: boolean) {
   const [state, setState] = useState<MobilePairingState>("idle");
   const [qrImage, setQrImage] = useState<string>();
@@ -101,7 +113,7 @@ export function useMobileWalletPairing(enabled: boolean) {
         if (networkPassphrase !== expectedNetworkPassphrase || isTestnetRequest !== testnet) {
           throw new Error("The SEP-10 challenge network does not match the paired Stellar network.");
         }
-        const result = await module.signTransaction(xdr, { networkPassphrase, address: account });
+        const result = await signWithTimeout(() => module.signTransaction(xdr, { networkPassphrase, address: account }));
         if (typeof result.signedTxXdr !== "string" || !result.signedTxXdr) throw new Error("Varial did not return a signed SEP-10 challenge.");
         if (result.signerAddress && result.signerAddress !== account) throw new Error("Varial signed the SEP-10 challenge with a different account.");
         return result.signedTxXdr;
