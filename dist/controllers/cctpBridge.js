@@ -1,6 +1,6 @@
 import { BrowserProvider, Contract, isAddress, isError, parseUnits } from "ethers";
 import { Address, Contract as StellarContract, nativeToScVal, rpc, StrKey, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
-import { getNetworkDetails, requestAccess, signTransaction as freighterSignTransaction } from "@stellar/freighter-api";
+import { getNetworkDetails, requestAccess, signTransaction as freighterSignTransaction } from "@stellar/varial-sdk";
 import { getCordyRuntimeConfig } from "../client/runtimeConfig";
 import { getActiveWagmiConfig } from "../config/walletConfig";
 export async function disconnectCctpEvmWallets() {

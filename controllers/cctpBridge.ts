@@ -1,6 +1,6 @@
 import { BrowserProvider, Contract, isAddress, isError, parseUnits, type Eip1193Provider, type TransactionReceipt } from "ethers";
 import { Address, Contract as StellarContract, nativeToScVal, rpc, StrKey, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
-import { getNetworkDetails, requestAccess, signTransaction as freighterSignTransaction } from "@stellar/freighter-api";
+import { getNetworkDetails, requestAccess, signTransaction as freighterSignTransaction } from "@stellar/varial-sdk";
 import type {
   CordyBridgeRouteConfig,
 } from "../client/runtimeConfig";

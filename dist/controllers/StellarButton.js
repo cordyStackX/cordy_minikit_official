@@ -1,7 +1,7 @@
 "use client";
 import { Fragment as _Fragment, jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { useState } from "react";
-import { requestAccess, getNetworkDetails, isConnected, } from "@stellar/freighter-api";
+import { requestAccess, getNetworkDetails, isConnected, } from "@stellar/varial-sdk";
 import Images from "../config/Image.json";
 import { UI_Comp__css } from "../css";
 import { isStellarEnvironmentConfigured } from "./loadStellarBalance";
@@ -11,7 +11,7 @@ function isMobileDevice() {
         return false;
     return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 }
-export default function StellarWalletButton({ onConnect, onStatusChange, }) {
+export default function StellarWalletButton({ onConnect, onStatusChange, disabled = false, }) {
     const [address, setAddress] = useState(null);
     const [isPending, setIsPending] = useState(false);
     const [errorMsg, setErrorMsg] = useState();
@@ -65,9 +65,7 @@ export default function StellarWalletButton({ onConnect, onStatusChange, }) {
             setIsPending(false);
         }
     };
-    return (_jsxs("button", { onClick: connect, disabled: isPending, children: [Images.Varial && !imageFailed ? (_jsx("img", { src: Images.Varial, alt: "", "aria-hidden": "true", title: "Varial", width: 18, height: 18, onError: () => setImageFailed(true) })) : _jsx("span", { className: UI_Comp__css.wallet_icon_fallback, "aria-hidden": "true", children: "V" }), isPending
-                ? "Connecting..."
-                : address
-                    ? `Connected: ${address.slice(0, 6)}...`
-                    : _jsxs(_Fragment, { children: [_jsx("span", { children: "Varial" }), _jsx("span", { className: UI_Comp__css.choice_hint, children: "Stellar" })] })] }));
+    return (_jsxs("button", { onClick: connect, disabled: disabled || isPending, "aria-busy": isPending, children: [Images.Varial && !imageFailed ? (_jsx("img", { src: Images.Varial, alt: "", "aria-hidden": "true", title: "Varial", width: 18, height: 18, onError: () => setImageFailed(true) })) : _jsx("span", { className: UI_Comp__css.wallet_icon_fallback, "aria-hidden": "true", children: "V" }), isPending || !address
+                ? _jsxs(_Fragment, { children: [_jsx("span", { children: "Varial" }), _jsx("span", { className: UI_Comp__css.choice_hint, children: "Stellar" })] })
+                : `Connected: ${address.slice(0, 6)}...`] }));
 }

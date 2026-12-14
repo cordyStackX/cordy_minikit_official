@@ -14,10 +14,15 @@
 
 ### Changed
 
+- Phantom now remains visible in the Solana wallet list when it is not detected; selecting it opens Phantom's official download page.
 - Expanded the wallet chooser to show only enabled wallet families and the configured Stellar/Solana options.
 - A newly paired Varial Mobile wallet now takes precedence over a stale active Solana selection, so SEP-10 sign-in uses the paired Stellar address.
 - Varial QR pairing now selects the latest active WalletConnect session for SEP-10 signing, avoiding stale account-to-session mappings retained by Stellar Wallets Kit after reconnects.
 - A paired Varial session now starts SEP-10 sign-in only once automatically, preventing successful sign-in from reopening the modal and prompting the same account repeatedly.
+- Stellar swaps now use the paired Varial Mobile WalletConnect session when it is the active Stellar signer, matching the mobile transfer flow.
+- `cordy.cons_disconnect()` now asks Varial to revoke the active browser extension authorization before clearing Cordy's wallet session.
+- `cordy.cons_disconnect()` now awaits the active Solana wallet's Wallet Standard disconnect before clearing its local session.
+- Wallet names remain visible while EVM, Stellar, or Solana connections are pending; other wallet choices in the same panel are disabled until the attempt finishes.
 - Successful sign-in no longer closes the paired Varial WalletConnect session; Stellar `cordy.transfer()` uses that session to sign and submits the signed transaction through Horizon.
 - `cordy.balance()` now reads the paired Varial account through Horizon without prompting for a browser extension connection.
 - Varial SEP-10 now makes one sign-only request per pairing, has no timeout or retry control, and returns to the wallet chooser on failure.

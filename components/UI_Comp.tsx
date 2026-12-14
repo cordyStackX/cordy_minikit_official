@@ -6,7 +6,7 @@ import { useWalletModal, useStellarWallet } from "../wagmi__providers";
 import { useAccount, useConnect, useConfig } from "wagmi";
 import { useSignMessage } from "wagmi";
 import { useRouter } from "next/navigation";
-import { signTransaction as freighterSignTransaction } from "@stellar/freighter-api";
+import { signTransaction as freighterSignTransaction } from "@stellar/varial-sdk";
 import { WebAuth } from "@stellar/stellar-sdk";
 import { createSiweMessage } from "viem/siwe";
 import { useState, useEffect, useRef } from "react";
@@ -57,6 +57,7 @@ export default function UI_Comp() {
   const { openModal, closeModal, consSession, consPath, navigate, setSignedResult, authError, setAuthError } = useWalletModal();
   const { stellarWallet, setStellarWallet } = useStellarWallet();
   const { wallets: solanaWallets, connected: solanaConnected, address: solanaAddress, disconnect: disconnectSolanaWallet, signIn: solanaSignIn } = useSolanaWallet();
+  const phantomWallet = solanaWallets.find((wallet) => wallet.name.toLowerCase().includes("phantom"));
   const { isConnected, address, chain } = useAccount();
   const { connectAsync, connectors } = useConnect();
   const { signMessageAsync } = useSignMessage();
@@ -468,11 +469,13 @@ export default function UI_Comp() {
                   <div className={UI_Comp__css.wallet_options}>
                     <WalletButton
                       connectorGroup="browser"
+                      disabled={loading}
                       onBeforeConnect={stopWalletConnect}
                       onStatusChange={({ isPending, error }: { isPending: boolean; error?: string }) => { setLoading(isPending); setErrorMsg(error); }}
                     />
                     {themeTwo && <WalletButton
                       connectorGroup="walletconnect"
+                      disabled={loading}
                       onStatusChange={({ isPending, error }: { isPending: boolean; error?: string }) => { setLoading(isPending); setErrorMsg(error); }}
                     />}
                   </div>
@@ -482,6 +485,7 @@ export default function UI_Comp() {
                     <p className={UI_Comp__css.panel_label}>STELLAR WALLETS</p>
                     <div className={UI_Comp__css.wallet_options}>
                       <StellarWalletButton
+                        disabled={loading || stellarLoading}
                         onConnect={(accountId) => {
                           window.localStorage.setItem(ACTIVE_WALLET_SESSION_KEY, "stellar");
                           window.localStorage.setItem("cordy_minikit_stellar_wallet_source", "extension");
@@ -506,7 +510,13 @@ export default function UI_Comp() {
                   {solanaEnabled && <section className={UI_Comp__css.wallet_group}>
                     <p className={UI_Comp__css.panel_label}>SOLANA WALLETS</p>
                     <div className={UI_Comp__css.wallet_options}>
-                      {solanaWallets.length ? solanaWallets.map((wallet) => <SolanaWalletButton key={wallet.name} wallet={wallet} disabled={loading} onStatusChange={({ isPending, error }) => { setLoading(isPending); setErrorMsg(error); }} />) : <p className={UI_Comp__css.panel_note}>No Wallet Standard compatible Solana wallets were detected.</p>}
+                      {phantomWallet
+                        ? <SolanaWalletButton wallet={phantomWallet} disabled={loading || stellarLoading} onStatusChange={({ isPending, error }) => { setLoading(isPending); setErrorMsg(error); }} />
+                        : <a className={UI_Comp__css.wallet_install_link} href={links.Phantom_Download} target="_blank" rel="noreferrer">
+                            <img src={Images.Phantom} alt="" aria-hidden="true" width={18} height={18} />
+                            Phantom <span className={UI_Comp__css.choice_hint}>Solana</span>
+                          </a>}
+                      {solanaWallets.filter((wallet) => !wallet.name.toLowerCase().includes("phantom")).map((wallet) => <SolanaWalletButton key={wallet.name} wallet={wallet} disabled={loading || stellarLoading} onStatusChange={({ isPending, error }) => { setLoading(isPending); setErrorMsg(error); }} />)}
                     </div>
                     <p className={UI_Comp__css.panel_note}>{!themeTwo ? "On iPhone, open Cordy in Phantom’s in-app browser to connect and sign in." : "Solana sign-in uses a free message signature; it does not submit a transaction."}</p>
                   </section>}

@@ -1,7 +1,7 @@
 "use client";
 import { ethers, parseUnits } from 'ethers';
 import { Horizon, Asset, BASE_FEE, Memo, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
-import { getNetworkDetails, requestAccess, signTransaction as freighterSignTransaction } from "@stellar/freighter-api";
+import { getNetworkDetails, requestAccess, signTransaction as freighterSignTransaction } from "@stellar/varial-sdk";
 import tokenAbi from '../config/ERC20_ABI.json';
 import { getConfiguredEvmAssets, getCordyRuntimeConfig } from '../client/runtimeConfig';
 /** @deprecated Use `cordy.transfer(amount, recipient, { asset })` instead. */

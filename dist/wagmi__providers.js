@@ -6,7 +6,7 @@ import { WagmiProvider } from "wagmi";
 import { config } from "./config/walletConfig";
 import { UI_Comp } from "./components";
 import { getConsUrl } from "./client/consRuntime";
-import { WatchWalletChanges } from "@stellar/freighter-api";
+import { WatchWalletChanges } from "@stellar/varial-sdk";
 import { useSolanaWalletController } from "./controllers/useSolanaWalletController";
 const WalletContext = createContext(null);
 const StellarWalletContext = createContext(null);

@@ -12,7 +12,7 @@ const ALWAYS_AVAILABLE_CONNECTOR_NAMES = new Set([
     "Coinbase Wallet",
     "Trust Wallet",
 ]);
-export default function WalletButton({ onStatusChange, onBeforeConnect, connectorGroup = "all", }) {
+export default function WalletButton({ onStatusChange, onBeforeConnect, connectorGroup = "all", disabled = false, }) {
     const { connectors, connectAsync } = useConnect();
     const [pendingConnector, setPendingConnector] = React.useState(null);
     const [errorMsg, setErrorMsg] = React.useState(undefined);
@@ -28,7 +28,7 @@ export default function WalletButton({ onStatusChange, onBeforeConnect, connecto
     useEffect(() => {
         onStatusChange?.({ isPending: isConnecting, error: errorMsg });
     }, [isConnecting, errorMsg, onStatusChange]);
-    return (_jsx(_Fragment, { children: visibleConnectors.map((connector) => (_jsx(WalletOption, { connector: connector, onClick: async () => {
+    return (_jsx(_Fragment, { children: visibleConnectors.map((connector) => (_jsx(WalletOption, { connector: connector, disabled: disabled || isConnecting, onClick: async () => {
                 onBeforeConnect?.();
                 setIsConnecting(true);
                 setErrorMsg(undefined);
@@ -50,7 +50,7 @@ export default function WalletButton({ onStatusChange, onBeforeConnect, connecto
                 }
             }, isPending: pendingConnector?.uid === connector.uid && isConnecting }, connector.uid))) }));
 }
-function WalletOption({ connector, onClick, isPending, }) {
+function WalletOption({ connector, disabled, onClick, isPending, }) {
     const [installed, setInstalled] = React.useState(true);
     const isTrustWallet = connector.name.toLowerCase().includes("trust");
     const isPhantom = connector.name.toLowerCase().includes("phantom");
@@ -74,7 +74,7 @@ function WalletOption({ connector, onClick, isPending, }) {
             }
         })();
     }, [connector, isTrustWallet]);
-    return (_jsxs("button", { type: "button", disabled: !installed || isPending, onClick: onClick, children: [imageSource && !imageFailed
+    return (_jsxs("button", { type: "button", disabled: !installed || disabled || isPending, "aria-busy": isPending, onClick: onClick, children: [imageSource && !imageFailed
                 ? _jsx("img", { src: imageSource, alt: "", "aria-hidden": "true", title: displayName, width: 23, height: 23, onError: () => setImageFailed(true) })
-                : _jsx("span", { className: UI_Comp__css.wallet_icon_fallback, "aria-hidden": "true", children: fallbackInitial }), isPending ? "Connecting…" : isTrustWallet ? "Trust Wallet" : connector.name === "WalletConnect" ? "WalletConnect" : !installed ? `${connector.name} (Not installed)` : connector.name] }));
+                : _jsx("span", { className: UI_Comp__css.wallet_icon_fallback, "aria-hidden": "true", children: fallbackInitial }), isTrustWallet ? "Trust Wallet" : connector.name === "WalletConnect" ? "WalletConnect" : !installed ? `${connector.name} (Not installed)` : connector.name] }));
 }

@@ -9,6 +9,8 @@ export type SolanaWalletControllerValue = {
     disconnect: () => Promise<void>;
     signIn: (input: SolanaSignInInput) => Promise<SolanaSignInOutput | undefined>;
 };
+/** Disconnect the stored Wallet Standard wallet during SDK logout. */
+export declare function disconnectActiveSolanaWallet(): Promise<void>;
 /** Owns Wallet Standard discovery, connection state, reconnect, events, and signing. */
 export declare function useSolanaWalletController(solanaChain: `solana:${"mainnet" | "devnet" | "testnet"}`): SolanaWalletControllerValue;
 //# sourceMappingURL=useSolanaWalletController.d.ts.map

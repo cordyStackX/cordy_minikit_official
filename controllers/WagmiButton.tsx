@@ -18,10 +18,12 @@ export default function WalletButton({
   onStatusChange,
   onBeforeConnect,
   connectorGroup = "all",
+  disabled = false,
 }: {
   onStatusChange?: (status: { isPending: boolean; error?: string }) => void;
   onBeforeConnect?: () => void;
   connectorGroup?: "all" | "browser" | "walletconnect";
+  disabled?: boolean;
 }) {
   const { connectors, connectAsync } = useConnect();
   const [pendingConnector, setPendingConnector] = React.useState<Connector | null>(null);
@@ -44,6 +46,7 @@ export default function WalletButton({
         <WalletOption
           key={connector.uid}
           connector={connector}
+          disabled={disabled || isConnecting}
           onClick={async () => {
             onBeforeConnect?.();
             setIsConnecting(true);
@@ -71,10 +74,12 @@ export default function WalletButton({
 
 function WalletOption({
   connector,
+  disabled,
   onClick,
   isPending,
 }: {
   connector: Connector;
+  disabled: boolean;
   onClick: () => void;
   isPending: boolean;
 }) {
@@ -103,11 +108,11 @@ function WalletOption({
   }, [connector, isTrustWallet]);
 
   return (
-    <button type="button" disabled={!installed || isPending} onClick={onClick}>
+    <button type="button" disabled={!installed || disabled || isPending} aria-busy={isPending} onClick={onClick}>
       {imageSource && !imageFailed
         ? <img src={imageSource} alt="" aria-hidden="true" title={displayName} width={23} height={23} onError={() => setImageFailed(true)} />
         : <span className={UI_Comp__css.wallet_icon_fallback} aria-hidden="true">{fallbackInitial}</span>}
-      {isPending ? "Connecting…" : isTrustWallet ? "Trust Wallet" : connector.name === "WalletConnect" ? "WalletConnect" : !installed ? `${connector.name} (Not installed)` : connector.name}
+      {isTrustWallet ? "Trust Wallet" : connector.name === "WalletConnect" ? "WalletConnect" : !installed ? `${connector.name} (Not installed)` : connector.name}
     </button>
   );
 }

@@ -20,6 +20,9 @@ const DEMO_BRIDGE_ROUTES = (bridgeJson as CordyBridgeConfig).routes ?? [];
 export default function Dashboard() {
   const router = useRouter();
   const authSession = useConsSession();
+  const isEvmWallet = authSession.chain === "evm";
+  const isStellarWallet = authSession.chain === "stellar";
+  const isSolanaWallet = authSession.chain === "solana";
   const [amount, setAmount] = useState("1");
   const [recipient, setRecipient] = useState("");
   const [asset, setAsset] = useState("");
@@ -58,12 +61,15 @@ export default function Dashboard() {
   }
 
   async function runSwap() {
+    if (isSolanaWallet) {
+      setResult({ title: "Solana swap", data: { success: false, error: "Solana swap support is not available yet." } });
+      return;
+    }
     setBusy(true);
     try {
-      const swap = await cordy.swap(amount, swapFrom, swapTo, 0.5, {
-        version: swapVersion,
-        feeTiers: swapFeeTiers,
-      });
+      const swap = isEvmWallet
+        ? await cordy.swap(amount, swapFrom, swapTo, 0.5, { version: swapVersion, feeTiers: swapFeeTiers })
+        : await cordy.swap(amount, swapFrom, swapTo, 0.5);
       const networkLabel = swap.network === "stellar" ? "Stellar" : "EVM";
       setResult({ title: `${networkLabel} swap · ${swapFrom} → ${swapTo}`, data: swap });
     } finally {
@@ -185,7 +191,7 @@ console.log(result.network, result.balance, result.asset);`}</pre>
           </div>
           <span className="demo-tag">Wallet confirmation required</span>
         </div>
-        <p className="demo-help">Enter configured asset symbols. For EVM, choose V2, V3, or auto to compare both configured routes. Select which V3 pool fees to quote; slippage remains 0.5%. Stellar continues to use its Horizon path-payment route.</p>
+        <p className="demo-help">Enter configured asset symbols. EVM swaps can choose V2, V3, or auto and select V3 pool fees. Stellar uses a Horizon path payment. Solana swaps are not available yet.</p>
         <div className="demo-form-grid">
           <label>
             Amount to swap
@@ -199,16 +205,16 @@ console.log(result.network, result.balance, result.asset);`}</pre>
             To asset symbol
             <input value={swapTo} onChange={(event) => setSwapTo(event.target.value)} placeholder="BOT" />
           </label>
-          <label>
-            EVM router version
-            <select value={swapVersion} onChange={(event) => setSwapVersion(event.target.value as "auto" | "v2" | "v3")}>
-              <option value="auto">Auto · best configured quote</option>
-              <option value="v2">V2</option>
-              <option value="v3">V3</option>
-            </select>
-          </label>
+          {isEvmWallet && <label>
+              EVM router version
+              <select value={swapVersion} onChange={(event) => setSwapVersion(event.target.value as "auto" | "v2" | "v3")}>
+                <option value="auto">Auto · best configured quote</option>
+                <option value="v2">V2</option>
+                <option value="v3">V3</option>
+              </select>
+            </label>}
         </div>
-        <fieldset className="demo-fee-tier-fieldset" disabled={swapVersion === "v2"}>
+        {isEvmWallet && <fieldset className="demo-fee-tier-fieldset" disabled={swapVersion === "v2"}>
           <legend>V3 pool fee tiers</legend>
           <div className="demo-fee-tier-options">
             {DEMO_V3_FEE_TIERS.map((tier) => (
@@ -225,15 +231,23 @@ console.log(result.network, result.balance, result.asset);`}</pre>
             ))}
           </div>
           <p className="demo-help">These are pool fees, not slippage. Only selected tiers are quoted. A pool with that fee must exist for this token pair.</p>
-        </fieldset>
-        <button className="demo-primary-button" type="button" onClick={() => void runSwap()} disabled={busy || (swapVersion !== "v2" && swapFeeTiers.length === 0)}>
-          {busy ? "Preparing swap…" : `Swap ${swapFrom || "…"} to ${swapTo || "…"}`}
+        </fieldset>}
+        {isSolanaWallet && <p className="demo-help">Solana swap support is not available yet.</p>}
+        <button className="demo-primary-button" type="button" onClick={() => void runSwap()} disabled={busy || !authSession.chain || isSolanaWallet || (isEvmWallet && swapVersion !== "v2" && swapFeeTiers.length === 0)}>
+          {busy ? "Preparing swap…" : isSolanaWallet ? "Solana swaps unavailable" : `Swap ${swapFrom || "…"} to ${swapTo || "…"}`}
         </button>
-        <pre className="demo-code">{`const result = await cordy.swap("${amount || "1"}", "${swapFrom}", "${swapTo}", 0.5, {
-  version: "${swapVersion}",
-  feeTiers: [${swapFeeTiers.join(", ")}],
-});`}</pre>
-        <p className="demo-help">Each EVM network needs its own compatible routers, QuoterV2, fee tiers, token addresses, and liquidity. Auto picks the best configured V2/V3 quote. Stellar asks Horizon for a strict-send path and matching trustlines.</p>
+        <pre className="demo-code">{isEvmWallet
+          ? `const result = await cordy.swap("${amount || "1"}", "${swapFrom}", "${swapTo}", 0.5, {\n  version: "${swapVersion}",\n  feeTiers: [${swapFeeTiers.join(", ")}],\n});`
+          : isStellarWallet
+            ? `const result = await cordy.swap("${amount || "1"}", "${swapFrom}", "${swapTo}", 0.5);`
+            : "// Connect an EVM or Stellar wallet to swap."}</pre>
+        <p className="demo-help">{isEvmWallet
+          ? "Each EVM network needs compatible routers, QuoterV2, fee tiers, token addresses, and liquidity. Auto picks the best configured V2/V3 quote."
+          : isStellarWallet
+            ? "Stellar asks Horizon for a strict-send path and matching trustlines. EVM router versions and V3 pool fees do not apply."
+            : isSolanaWallet
+              ? "Solana swaps are not implemented yet."
+              : "Connect a wallet to see swap options for its network."}</p>
       </section>
 
       <section className="demo-api-card">

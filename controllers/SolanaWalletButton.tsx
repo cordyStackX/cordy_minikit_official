@@ -31,8 +31,8 @@ export default function SolanaWalletButton({ wallet, disabled = false, onStatusC
     }
   };
 
-  return <button type="button" disabled={disabled || isPending} onClick={() => void handleConnect()}>
+  return <button type="button" disabled={disabled || isPending} aria-busy={isPending} onClick={() => void handleConnect()}>
     {walletIcon ? <img src={walletIcon} alt="" aria-hidden="true" width={18} height={18} /> : "◎"}
-    {isPending ? `Connecting ${wallet.name}…` : wallet.name} <span className={UI_Comp__css.choice_hint}>Solana</span>
+    {wallet.name} <span className={UI_Comp__css.choice_hint}>Solana</span>
   </button>;
 }

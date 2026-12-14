@@ -21,6 +21,20 @@ type SolanaSelection = { wallet: Wallet; account: WalletAccount };
 const SOLANA_WALLET_STORAGE_KEY = "cordy_minikit_solana_wallet";
 const ACTIVE_WALLET_SESSION_KEY = "cordy_minikit_active_wallet_session";
 
+async function disconnectWallet(wallet?: Wallet) {
+  const feature = wallet?.features["standard:disconnect"] as { disconnect: () => Promise<void> } | undefined;
+  if (feature) await feature.disconnect();
+}
+
+/** Disconnect the stored Wallet Standard wallet during SDK logout. */
+export async function disconnectActiveSolanaWallet(): Promise<void> {
+  if (typeof window === "undefined") return;
+  const storedName = window.localStorage.getItem(SOLANA_WALLET_STORAGE_KEY);
+  if (!storedName) return;
+  const wallet = getWallets().get().find((candidate) => candidate.name === storedName);
+  await disconnectWallet(wallet);
+}
+
 /** Owns Wallet Standard discovery, connection state, reconnect, events, and signing. */
 export function useSolanaWalletController(solanaChain: `solana:${"mainnet" | "devnet" | "testnet"}`): SolanaWalletControllerValue {
   const [wallets, setWallets] = useState<readonly Wallet[]>([]);
@@ -51,13 +65,15 @@ export function useSolanaWalletController(solanaChain: `solana:${"mainnet" | "de
 
   const disconnect = useCallback(async () => {
     const selected = selection?.wallet;
-    const feature = selected?.features["standard:disconnect"] as { disconnect: () => Promise<void> } | undefined;
-    if (feature) await feature.disconnect();
-    setSelection(null);
-    setActiveSolanaAddress(null);
-    if (typeof window !== "undefined") {
-      window.localStorage.removeItem(SOLANA_WALLET_STORAGE_KEY);
-      window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY);
+    try {
+      await disconnectWallet(selected);
+    } finally {
+      setSelection(null);
+      setActiveSolanaAddress(null);
+      if (typeof window !== "undefined") {
+        window.localStorage.removeItem(SOLANA_WALLET_STORAGE_KEY);
+        window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY);
+      }
     }
   }, [selection]);
 
@@ -116,10 +132,13 @@ export function useSolanaWalletController(solanaChain: `solana:${"mainnet" | "de
   }, [selection, solanaChain]);
 
   useEffect(() => {
-    const handleDisconnect = () => { void disconnect(); };
+    const handleDisconnect = () => {
+      setSelection(null);
+      setActiveSolanaAddress(null);
+    };
     window.addEventListener("cordy:disconnect-solana-wallet", handleDisconnect);
     return () => window.removeEventListener("cordy:disconnect-solana-wallet", handleDisconnect);
-  }, [disconnect]);
+  }, []);
 
   return useMemo(() => ({
     wallets,

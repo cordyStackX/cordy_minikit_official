@@ -1,5 +1,5 @@
 import { Horizon } from "@stellar/stellar-sdk";
-import { getNetworkDetails } from "@stellar/freighter-api";
+import { getNetworkDetails } from "@stellar/varial-sdk";
 import { getCordyRuntimeConfig, isStellarConfigReady } from "../client/runtimeConfig";
 export function isStellarEnvironmentConfigured() {
     return isStellarConfigReady();

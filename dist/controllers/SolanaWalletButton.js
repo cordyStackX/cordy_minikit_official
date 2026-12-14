@@ -25,5 +25,5 @@ export default function SolanaWalletButton({ wallet, disabled = false, onStatusC
             setIsPending(false);
         }
     };
-    return _jsxs("button", { type: "button", disabled: disabled || isPending, onClick: () => void handleConnect(), children: [walletIcon ? _jsx("img", { src: walletIcon, alt: "", "aria-hidden": "true", width: 18, height: 18 }) : "◎", isPending ? `Connecting ${wallet.name}…` : wallet.name, " ", _jsx("span", { className: UI_Comp__css.choice_hint, children: "Solana" })] });
+    return _jsxs("button", { type: "button", disabled: disabled || isPending, "aria-busy": isPending, onClick: () => void handleConnect(), children: [walletIcon ? _jsx("img", { src: walletIcon, alt: "", "aria-hidden": "true", width: 18, height: 18 }) : "◎", wallet.name, " ", _jsx("span", { className: UI_Comp__css.choice_hint, children: "Solana" })] });
 }

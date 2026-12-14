@@ -5,7 +5,7 @@ import {
   requestAccess,
   getNetworkDetails,
   isConnected,
-} from "@stellar/freighter-api";
+} from "@stellar/varial-sdk";
 import Images from "../config/Image.json";
 import { UI_Comp__css } from "../css";
 import { isStellarEnvironmentConfigured } from "./loadStellarBalance";
@@ -21,8 +21,10 @@ function isMobileDevice() {
 export default function StellarWalletButton({
   onConnect,
   onStatusChange,
+  disabled = false,
 }: {
   onConnect?: (address: string) => void;
+  disabled?: boolean;
   onStatusChange?: (status: {
     isPending: boolean;
     error?: string;
@@ -95,7 +97,7 @@ export default function StellarWalletButton({
   };
 
   return (
-    <button onClick={connect} disabled={isPending}>
+    <button onClick={connect} disabled={disabled || isPending} aria-busy={isPending}>
       {Images.Varial && !imageFailed ? (
         <img
           src={Images.Varial}
@@ -107,11 +109,9 @@ export default function StellarWalletButton({
           onError={() => setImageFailed(true)}
         />
       ) : <span className={UI_Comp__css.wallet_icon_fallback} aria-hidden="true">V</span>}
-      {isPending
-        ? "Connecting..."
-        : address
-          ? `Connected: ${address.slice(0, 6)}...`
-          : <><span>Varial</span><span className={UI_Comp__css.choice_hint}>Stellar</span></>}
+      {isPending || !address
+        ? <><span>Varial</span><span className={UI_Comp__css.choice_hint}>Stellar</span></>
+        : `Connected: ${address.slice(0, 6)}...`}
     </button>
   );
 }

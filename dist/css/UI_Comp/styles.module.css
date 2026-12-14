@@ -140,10 +140,10 @@
 .wallet_panel { width: 100%; padding: 0.85rem; border: 1px solid var(--panel-border_wagmi_34535); border-radius: 11px; background: #0d1117; }
 .panel_label { margin: 0 0 0.7rem; color: #8b949e; font-size: 0.63rem; font-weight: 700; letter-spacing: 0.1em; }
 .wallet_options { flex-direction: column; gap: 0.4rem; }
-.wallet_options button { display: flex; width: 100%; min-height: 2.75rem; align-items: center; justify-content: flex-start; gap: 0.65rem; margin: 0; padding: 0.55rem 0.7rem; border: 1px solid #30363d; border-radius: 8px; color: #e6edf3; background: #161b22; box-shadow: none; cursor: pointer; font: inherit; font-size: 0.79rem; font-weight: 550; text-align: left; transition: border-color 140ms ease, background 140ms ease; }
-.wallet_options button:hover:not(:disabled) { border-color: #58a6ff; background: #1c2430; filter: none; }
+.wallet_options button, .wallet_install_link { display: flex; width: 100%; min-height: 2.75rem; align-items: center; justify-content: flex-start; gap: 0.65rem; margin: 0; padding: 0.55rem 0.7rem; border: 1px solid #30363d; border-radius: 8px; color: #e6edf3; background: #161b22; box-shadow: none; cursor: pointer; font: inherit; font-size: 0.79rem; font-weight: 550; text-align: left; text-decoration: none; transition: border-color 140ms ease, background 140ms ease; }
+.wallet_options button:hover:not(:disabled), .wallet_install_link:hover { border-color: #58a6ff; background: #1c2430; filter: none; }
 .wallet_options button:disabled { cursor: not-allowed; opacity: 0.45; }
-.wallet_options button img { width: 1.2rem; height: 1.2rem; object-fit: contain; }
+.wallet_options button img, .wallet_install_link img { width: 1.2rem; height: 1.2rem; object-fit: contain; }
 .panel_note { margin: 0.7rem 0 0; color: #6e7681; font-size: 0.68rem; line-height: 1.5; }
 
 .loading_notice { width: 100%; align-items: center; gap: 0.6rem; margin: 0.7rem 0; padding: 0.65rem 0.75rem; border: 1px solid rgba(88, 166, 255, 0.25); border-radius: 8px; color: #c9d1d9; background: rgba(56, 139, 253, 0.08); font-size: 0.76rem; }

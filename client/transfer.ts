@@ -1,7 +1,7 @@
 "use client";
 
 import { Asset, BASE_FEE, Horizon, Memo, Operation, StrKey, TransactionBuilder } from "@stellar/stellar-sdk";
-import { getNetworkDetails, requestAccess, signTransaction as freighterSignTransaction } from "@stellar/freighter-api";
+import { getNetworkDetails, requestAccess, signTransaction as freighterSignTransaction } from "@stellar/varial-sdk";
 import { BrowserProvider, Contract, formatUnits, isAddress, JsonRpcProvider, parseUnits, type Eip1193Provider } from "ethers";
 import { address as toSolanaAddress, createSolanaRpc } from "@solana/kit";
 import { getActiveWagmiConfig } from "../config/walletConfig";
@@ -1160,12 +1160,13 @@ async function swapStellar(amount: string, fromSymbol: string, toSymbol: string,
   if (fromSymbol.toLowerCase() === toSymbol.toLowerCase()) throw new Error("Choose two different assets to swap.");
   if (!/^\d+(\.\d{1,7})?$/.test(amount)) throw new Error("Stellar swap amounts support up to 7 decimal places.");
 
-  const access = await requestAccess();
-  const source = access.address;
+  const { mobileWallet, mobileAddress, mobileSelected } = await getMobileStellarWalletSelection();
+  const access = mobileSelected ? undefined : await requestAccess();
+  const source = mobileSelected ? mobileAddress : access?.address;
   if (!source) throw new Error("Could not access the connected Stellar wallet.");
-  const networkDetails = await getNetworkDetails();
-  const passphrase = networkDetails.networkPassphrase || stellarConfig.networkPassphrase;
-  if (passphrase !== stellarConfig.networkPassphrase) throw new Error(`Stellar network mismatch. Expected ${stellarConfig.networkPassphrase}, got ${passphrase}.`);
+  const networkDetails = mobileSelected ? undefined : await getNetworkDetails();
+  const passphrase = networkDetails?.networkPassphrase || stellarConfig.networkPassphrase;
+  if (networkDetails?.networkPassphrase && passphrase !== stellarConfig.networkPassphrase) throw new Error(`Stellar network mismatch. Expected ${stellarConfig.networkPassphrase}, got ${passphrase}.`);
   const fromAsset = resolveConfiguredStellarSwapAsset(fromSymbol, passphrase);
   const toAsset = resolveConfiguredStellarSwapAsset(toSymbol, passphrase);
   const stellarFrom = stellarAssetFromConfig(fromAsset);
@@ -1190,9 +1191,11 @@ async function swapStellar(amount: string, fromSymbol: string, toSymbol: string,
     }))
     .setTimeout(180)
     .build();
-  const signed = await freighterSignTransaction(transaction.toXDR(), { networkPassphrase: passphrase, address: source });
-  if (signed.error || !signed.signedTxXdr) throw new Error(signed.error?.message || "Stellar wallet signing was rejected.");
-  const receipt = await server.submitTransaction(TransactionBuilder.fromXDR(signed.signedTxXdr, passphrase));
+  const signedTxXdr = mobileSelected
+    ? await mobileWallet.signWithPairedStellarMobileWallet(transaction.toXDR(), passphrase, source)
+    : (await freighterSignTransaction(transaction.toXDR(), { networkPassphrase: passphrase, address: source })).signedTxXdr;
+  if (!signedTxXdr) throw new Error("Stellar wallet signing was rejected.");
+  const receipt = await server.submitTransaction(TransactionBuilder.fromXDR(signedTxXdr, passphrase));
   if (!receipt.successful || !receipt.hash) throw new Error("The Stellar swap did not complete successfully.");
   return {
     success: true,

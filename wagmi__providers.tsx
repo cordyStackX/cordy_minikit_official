@@ -6,7 +6,7 @@ import { config } from "./config/walletConfig";
 import { UI_Comp } from "./components";
 import type { ConsSignedResult } from "./client/authTypes";
 import { getConsUrl } from "./client/consRuntime";
-import { WatchWalletChanges } from "@stellar/freighter-api";
+import { WatchWalletChanges } from "@stellar/varial-sdk";
 import { useSolanaWalletController, type SolanaWalletControllerValue } from "./controllers/useSolanaWalletController";
 
 type WalletContextType = {
