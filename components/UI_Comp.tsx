@@ -63,7 +63,6 @@ export default function UI_Comp() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | undefined>();
-  const [authRetryCount, setAuthRetryCount] = useState(0);
   const [balance, setBalance] = useState("");
   const [symbol, setSymbol] = useState("");
   const [stellarLoading, setStellarLoading] = useState(false);
@@ -73,6 +72,7 @@ export default function UI_Comp() {
   const signingAttempt = useRef<string | null>(null);
   const signingAttemptGeneration = useRef(0);
   const mobileAutoSignInAddress = useRef<string | null>(null);
+  const mobileSep10AttemptAddress = useRef<string | null>(null);
   const walletConnectAttempt = useRef<WalletConnectAttempt | null>(null);
   const [walletConnectUri, setWalletConnectUri] = useState<string | undefined>();
   const [walletConnectStatus, setWalletConnectStatus] = useState<"idle" | "starting" | "waiting" | "error" | "cancelled">("idle");
@@ -99,6 +99,7 @@ export default function UI_Comp() {
   useEffect(() => {
     if (themeTwo || activeRoute !== "non-evm" || mobilePairing.state !== "paired" || !mobilePairing.address) {
       mobileAutoSignInAddress.current = null;
+      mobileSep10AttemptAddress.current = null;
       return;
     }
     window.localStorage.setItem(ACTIVE_WALLET_SESSION_KEY, "stellar");
@@ -106,6 +107,14 @@ export default function UI_Comp() {
     mobileAutoSignInAddress.current = mobilePairing.address;
     if (!consSession) openModal({ consSession: true, navigate });
   }, [activeRoute, consSession, mobilePairing.address, mobilePairing.state, navigate, openModal, themeTwo]);
+
+  useEffect(() => {
+    if (themeTwo || activeRoute !== "non-evm" || mobilePairing.state !== "error") return;
+    window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY);
+    setSelectedRoute(null);
+    openModal({ consSession: false, navigate });
+    setAuthError(mobilePairing.error || "Varial mobile pairing failed.");
+  }, [activeRoute, mobilePairing.error, mobilePairing.state, navigate, openModal, setAuthError, themeTwo]);
 
   const stopWalletConnect = () => {
     const attempt = walletConnectAttempt.current;
@@ -194,7 +203,9 @@ export default function UI_Comp() {
     if ((!useStellar && !useSolana && (!isConnected || !evmAddress || !evmChain)) || (useStellar && !stellarQrPreferred && !stellarWallet.network)) return;
     const account = useStellar ? stellarAddress! : useSolana ? solanaAddress! : evmAddress!;
     const attemptKey = `${useStellar ? "stellar" : useSolana ? "solana" : "evm"}:${account}`;
+    if (stellarQrPreferred && mobileSep10AttemptAddress.current === account) return;
     if (signingAttempt.current === attemptKey) return;
+    if (stellarQrPreferred) mobileSep10AttemptAddress.current = account;
     signingAttempt.current = attemptKey;
     const attemptGeneration = ++signingAttemptGeneration.current;
     const isAttemptCurrent = () => signingAttemptGeneration.current === attemptGeneration && signingAttempt.current === attemptKey;
@@ -297,9 +308,13 @@ export default function UI_Comp() {
         const stellarAttempt = attemptKey.startsWith("stellar:");
         const solanaAttempt = attemptKey.startsWith("solana:");
         if (stellarAttempt && stellarQrPreferred) {
-          setAuthError(message.toLowerCase().includes("reject") || message.toLowerCase().includes("denied")
-            ? "You rejected the SEP-10 signature. Retry when you are ready."
-            : `Could not complete Stellar QR sign-in: ${message}`);
+          const finalMessage = message.toLowerCase().includes("reject") || message.toLowerCase().includes("denied")
+            ? "You rejected the SEP-10 signature. The Varial wallet was disconnected."
+            : `Could not complete Stellar QR sign-in: ${message}`;
+          window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY);
+          setSelectedRoute(null);
+          openModal({ consSession: false, navigate });
+          setAuthError(finalMessage);
           signingAttempt.current = null;
           return;
         }
@@ -311,7 +326,7 @@ export default function UI_Comp() {
         signingAttempt.current = null;
       }
     })();
-  }, [address, authRetryCount, chain, closeModal, consPath, consSession, disconnectEVM, disconnectStellar, disconnectSolanaWallet, evmEnabled, isConnected, mobilePairing.address, mobilePairing.signStellarChallenge, mobilePairing.state, navigate, openModal, router, selectedRoute, setAuthError, setSignedResult, signMessageAsync, solanaAddress, solanaConnected, solanaEnabled, solanaSignIn, stellarEnabled, stellarWallet.address, stellarWallet.network]);
+  }, [address, chain, closeModal, consPath, consSession, disconnectEVM, disconnectStellar, disconnectSolanaWallet, evmEnabled, isConnected, mobilePairing.address, mobilePairing.signStellarChallenge, mobilePairing.state, navigate, openModal, router, selectedRoute, setAuthError, setSignedResult, signMessageAsync, solanaAddress, solanaConnected, solanaEnabled, solanaSignIn, stellarEnabled, stellarWallet.address, stellarWallet.network]);
 
   useEffect(() => {
     if (!consSession && evmEnabled && isConnected && address) void Get_Balance();
@@ -386,7 +401,6 @@ export default function UI_Comp() {
             {isStellar && stellarError && <p className={UI_Comp__css.error_message} role="alert">{stellarError}</p>}
           </div>
           {consSession && !authError && <p className={UI_Comp__css.loading_notice} role="status">Check your wallet and approve the sign-in request to confirm ownership. This signs a message only; it does not send a transaction.</p>}
-          {consSession && authError && isMobileStellar && <button className={UI_Comp__css.mobile_signin_retry} type="button" onClick={() => { signingAttempt.current = null; setAuthError(undefined); setAuthRetryCount((count) => count + 1); }}>Retry SEP-10 sign-in</button>}
           <button className={UI_Comp__css.disconnect_button} type="button" onClick={async () => { if (isSolana) { await disconnectSolanaWallet(); window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY); } else if (isMobileStellar) { window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY); setSelectedRoute(null); closeModal(); } else if (isStellar) await disconnectStellar(); else await disconnectEVM(); }}>Disconnect wallet</button>
           {footer}
         </section>
@@ -515,12 +529,8 @@ export default function UI_Comp() {
                     {mobilePairing.pairingUri ? <QRCodeSVG value={mobilePairing.pairingUri} size={320} level="M" marginSize={2} bgColor="#ffffff" fgColor="#010409" className={UI_Comp__css.mobile_pairing_qr} aria-label="Stellar pairing QR code" /> : mobilePairing.qrImage ? <img src={mobilePairing.qrImage} alt="Stellar pairing QR code" className={UI_Comp__css.mobile_pairing_qr} /> : <div className={`${UI_Comp__css.mobile_pairing_qr_placeholder} ${mobilePairing.state === "paired" ? UI_Comp__css.mobile_pairing_qr_paired : ""}`}>{mobilePairing.state === "error" ? "QR unavailable" : mobilePairing.state === "paired" ? "Address shared" : ""}</div>}
                     {mobilePairing.state === "starting" && <div className={UI_Comp__css.mobile_pairing_overlay} role="status" aria-label="Preparing wallet pairing"><span className={UI_Comp__css.spinner} /><small>Preparing secure pairing…</small></div>}
                     {mobilePairing.state === "paired" && <div className={`${UI_Comp__css.mobile_pairing_overlay} ${UI_Comp__css.mobile_pairing_success}`} role="status"><span aria-hidden="true">✓</span><small>{mobilePairing.address?.slice(0, 6)}…{mobilePairing.address?.slice(-5)}</small></div>}
-                    {mobilePairing.state === "error" && <button type="button" className={UI_Comp__css.walletconnect_retry} onClick={mobilePairing.retry} aria-label="Retry Stellar mobile pairing" title={mobilePairing.error || "Retry pairing"}>
-                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4.9 9A7.5 7.5 0 0 1 18 6l2 2M4 17v-5h5m10.1 3A7.5 7.5 0 0 1 6 18l-2-2" /></svg>
-                    </button>}
                   </div>
                   <p className={UI_Comp__css.mobile_pairing_note}>{mobilePairing.state === "error" ? mobilePairing.error : mobilePairing.state === "paired" ? "Wallet paired. Approve the SEP-10 sign-in request on Varial Mobile." : mobilePairing.state === "waiting" ? "QR ready. Scan with Varial Mobile; Cordy will then request SEP-10 sign-in." : "Preparing a Varial Mobile pairing QR."}</p>
-                  {consSession && authError && mobilePairing.state === "paired" && <button type="button" className={UI_Comp__css.mobile_signin_retry} onClick={() => { signingAttempt.current = null; setAuthError(undefined); setAuthRetryCount((count) => count + 1); }}>Retry SEP-10 sign-in</button>}
               </aside>}
             </div>
           </>

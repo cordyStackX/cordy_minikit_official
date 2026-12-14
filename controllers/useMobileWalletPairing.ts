@@ -6,27 +6,13 @@ import { getCordyRuntimeConfig } from "../client/runtimeConfig";
 export type MobilePairingState = "idle" | "starting" | "waiting" | "paired" | "error";
 type StellarChallengeSigner = (xdr: string, networkPassphrase: string) => Promise<string>;
 
-const STELLAR_SIGNATURE_TIMEOUT_MS = 90_000;
-
-function signWithTimeout<T>(sign: () => Promise<T>): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timeout = window.setTimeout(() => reject(new Error("Varial did not return the signed SEP-10 challenge within 90 seconds. Reopen the QR pairing and try again.")), STELLAR_SIGNATURE_TIMEOUT_MS);
-    sign().then(
-      (value) => { window.clearTimeout(timeout); resolve(value); },
-      (error: unknown) => { window.clearTimeout(timeout); reject(error); },
-    );
-  });
-}
-
 export function useMobileWalletPairing(enabled: boolean) {
   const [state, setState] = useState<MobilePairingState>("idle");
   const [qrImage, setQrImage] = useState<string>();
   const [pairingUri, setPairingUri] = useState<string>();
   const [address, setAddress] = useState<string>();
   const [error, setError] = useState<string>();
-  const [retryCount, setRetryCount] = useState(0);
   const stellarChallengeSigner = useRef<StellarChallengeSigner | null>(null);
-  const retry = useCallback(() => setRetryCount((value) => value + 1), []);
   const signStellarChallenge = useCallback(async (xdr: string, networkPassphrase: string) => {
     const signer = stellarChallengeSigner.current;
     if (!signer) throw new Error("The Stellar mobile wallet session is not ready to sign.");
@@ -114,12 +100,13 @@ export function useMobileWalletPairing(enabled: boolean) {
           throw new Error("The SEP-10 challenge network does not match the paired Stellar network.");
         }
         const activeSession = (await module.getSessions()).find((candidate) => candidate.topic === connectedTopic);
-        if (!activeSession) throw new Error("The Varial WalletConnect session expired before SEP-10 signing. Reconnect and try again.");
-        const result = await signWithTimeout(() => module.signClient.request({
+        if (!activeSession) throw new Error("The Varial WalletConnect session expired before SEP-10 signing.");
+        const result = await module.signClient.request({
           topic: activeSession.topic,
           chainId: targetChain,
           request: { method: "stellar_signXDR", params: { xdr } },
-        }) as Promise<{ signedXDR?: unknown }>);
+        }) as { signedXDR?: unknown };
+        console.log("Varial SEP-10 stellar_signXDR response:", result);
         if (typeof result?.signedXDR !== "string" || !result.signedXDR) throw new Error("Varial did not return a signed SEP-10 challenge.");
         return result.signedXDR;
       };
@@ -140,6 +127,6 @@ export function useMobileWalletPairing(enabled: boolean) {
       dispose?.();
       if (imageUrl) URL.revokeObjectURL(imageUrl);
     };
-  }, [enabled, retryCount]);
-  return { state, qrImage, pairingUri, address, error, retry, signStellarChallenge };
+  }, [enabled]);
+  return { state, qrImage, pairingUri, address, error, signStellarChallenge };
 }
