@@ -5,7 +5,6 @@ export declare function useMobileWalletPairing(enabled: boolean): {
     pairingUri: string | undefined;
     address: string | undefined;
     error: string | undefined;
-    retry: () => void;
     signStellarChallenge: (xdr: string, networkPassphrase: string) => Promise<string>;
 };
 //# sourceMappingURL=useMobileWalletPairing.d.ts.map
