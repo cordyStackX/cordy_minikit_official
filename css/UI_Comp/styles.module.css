@@ -370,7 +370,8 @@
 
 @media (max-width: 540px) {
   .container { align-items: center; padding: max(0.45rem, env(safe-area-inset-top)) 0.45rem max(0.45rem, env(safe-area-inset-bottom)); }
-  .mobile_pairing_panel { display: none; }
+  .mobile_pairing_panel,
+  .walletconnect_panel { display: none; }
   .connector { max-height: min(90dvh, 680px); padding: 0.9rem; border-radius: 14px; }
   .evm_connector { max-height: min(94dvh, 900px); }
   .non_evm_connector { max-height: min(94dvh, 900px); }
