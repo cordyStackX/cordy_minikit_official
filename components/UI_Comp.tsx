@@ -157,6 +157,7 @@ export default function UI_Comp() {
     };
     walletConnectAttempt.current = attempt;
     connector.emitter.on("message", attempt.onMessage);
+    console.log("[evm] WalletConnect connect requested; wagmi initializes its Core here if needed");
     void connectAsync({ connector }).then(() => {
       connector.emitter.off("message", attempt.onMessage);
       if (attempt.cancelled) return;

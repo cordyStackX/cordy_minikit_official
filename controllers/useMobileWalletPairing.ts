@@ -3,6 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getCordyRuntimeConfig } from "../client/runtimeConfig";
 
+type StellarWalletConnectSdk = typeof import("@creit.tech/stellar-wallets-kit/modules/wallet-connect");
+let stellarWalletConnectModule: InstanceType<StellarWalletConnectSdk["WalletConnectModule"]> | null = null;
+let stellarWalletConnectProjectId: string | null = null;
+
 export type MobilePairingState = "idle" | "starting" | "waiting" | "paired" | "error";
 type StellarChallengeSigner = (xdr: string, networkPassphrase: string) => Promise<string>;
 
@@ -43,8 +47,9 @@ export function useMobileWalletPairing(enabled: boolean) {
     setState("starting");
     const start = async () => {
       const config = getCordyRuntimeConfig();
-      const projectId = config?.walletConnectProjectId;
-      if (!projectId) throw new Error("Add walletConnectProjectId to the Cordy config to enable mobile pairing.");
+      const projectId = config?.stellarWalletConnectProjectId;
+      if (!projectId) throw new Error("Add a separate stellarWalletConnectProjectId to the Cordy config to enable Stellar mobile pairing.");
+      if (projectId === config?.walletConnectProjectId) throw new Error("Use a separate WalletConnect project ID for Stellar and EVM.");
       const [{ WalletConnectModule, WalletConnectTargetChain }] = await Promise.all([
         import("@creit.tech/stellar-wallets-kit/modules/wallet-connect"),
       ]);
@@ -52,16 +57,26 @@ export function useMobileWalletPairing(enabled: boolean) {
       const targetChain = testnet ? WalletConnectTargetChain.TESTNET : WalletConnectTargetChain.PUBLIC;
       const expectedNetworkPassphrase = config?.stellarNetwork?.networkPassphrase;
       if (!expectedNetworkPassphrase) throw new Error("Configure stellarNetwork.networkPassphrase before using Stellar QR sign-in.");
-      const module = new WalletConnectModule({
-        projectId,
-        allowedChains: [targetChain],
-        metadata: {
-          name: "Cordy Minikit",
-          description: "Connect a Stellar wallet to Cordy Minikit",
-          url: window.location.origin,
-          icons: [],
-        },
-      });
+      if (stellarWalletConnectModule && stellarWalletConnectProjectId !== projectId) {
+        throw new Error("Stellar WalletConnect was already initialized with a different project ID. Reload after updating the Cordy config.");
+      }
+      if (!stellarWalletConnectModule) {
+        console.log("[stellar] creating WalletConnectModule and isolated Core");
+        stellarWalletConnectModule = new WalletConnectModule({
+          projectId,
+          allowedChains: [targetChain],
+          metadata: {
+            name: "Cordy Minikit",
+            description: "Connect a Stellar wallet to Cordy Minikit",
+            url: window.location.origin,
+            icons: [],
+          },
+          signClientOptions: { projectId, customStoragePrefix: "cordy-stellar-walletconnect" },
+        });
+        stellarWalletConnectProjectId = projectId;
+      }
+      const module = stellarWalletConnectModule;
+      module.wcParams.allowedChains = [targetChain];
       let connectedTopic: string | undefined;
       dispose = () => {
         if (connectedTopic) void module.closeSession(connectedTopic, "Cordy wallet dialog closed").catch(() => undefined);
@@ -101,12 +116,13 @@ export function useMobileWalletPairing(enabled: boolean) {
         }
         const activeSession = (await module.getSessions()).find((candidate) => candidate.topic === connectedTopic);
         if (!activeSession) throw new Error("The Varial WalletConnect session expired before SEP-10 signing.");
+        console.log("[sep10] sending stellar_signXDR");
         const result = await module.signClient.request({
           topic: activeSession.topic,
           chainId: targetChain,
           request: { method: "stellar_signXDR", params: { xdr } },
         }) as { signedXDR?: unknown };
-        console.log("Varial SEP-10 stellar_signXDR response:", result);
+        console.log("[sep10] got response", result);
         if (typeof result?.signedXDR !== "string" || !result.signedXDR) throw new Error("Varial did not return a signed SEP-10 challenge.");
         return result.signedXDR;
       };

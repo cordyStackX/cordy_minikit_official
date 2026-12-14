@@ -37,7 +37,8 @@ import bridge from "./bridge.json";
 
 ```json
 {
-  "walletConnectProjectId": "your-public-project-id",
+  "walletConnectProjectId": "your-evm-walletconnect-project-id",
+  "stellarWalletConnectProjectId": "your-stellar-walletconnect-project-id",
   "networks": [
     {
       "chainId": 1,
@@ -89,6 +90,10 @@ import bridge from "./bridge.json";
 For Solana, `solanaNetwork.cluster` selects `"mainnet"`, `"devnet"`, or `"testnet"` (defaulting to `"mainnet"`), and `rpcUrl` provides an optional RPC endpoint. The `solana[]` array declares native `SOL` (`type: "native"`) and SPL tokens (`type: "spl"`, with `mint`, `decimals`, optional `cluster`, and optional `programId`). Solana currently supports wallet connection and SIWS sign-in; SOL and SPL balances, transfers, swaps, and bridges are not implemented yet.
 
 `walletConnectProjectId` is a public client identifier, not a secret. `networks` provides the EVM chain ID, RPC, currency, explorer, and optional swap contracts. `swapRouterAddress` configures a V2-compatible router; `swapV3` configures a V3-compatible router and QuoterV2. Its `feeTiers` list is the default set queried by V3 swaps. A `cordy.swap()` call can override this list with `options.feeTiers` to choose pools for that call; common values are `500` (0.05%), `3000` (0.30%), and `10000` (1.00%). Tiers must match pools deployed by that DEX for the selected token pair. Group each EVM token or native asset under its numeric chain ID in `evm`, for example `"1": [...]` and `"11155111": [...]`.
+
+Use separate WalletConnect dashboard project IDs for `walletConnectProjectId`
+(EVM) and `stellarWalletConnectProjectId` (Stellar/Varial). The Stellar module
+also uses a dedicated storage prefix to keep cached pairing state isolated.
 
 Native EVM currencies come only from `networks[].nativeCurrency`. Do not
 repeat ETH, BOT, or another native currency in `evm`; use `evm` for ERC-20

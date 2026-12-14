@@ -145,7 +145,8 @@ Solana Wallet Standard support currently requires Node.js 22 or newer in the app
 
 ```json
 {
-  "walletConnectProjectId": "your-public-project-id",
+  "walletConnectProjectId": "your-evm-walletconnect-project-id",
+  "stellarWalletConnectProjectId": "your-stellar-walletconnect-project-id",
   "networks": [
     {
       "chainId": 677,
@@ -198,6 +199,10 @@ Solana Wallet Standard support currently requires Node.js 22 or newer in the app
 ```
 
 Group EVM assets under their numeric chain ID. Add another chain as another key, such as `"11155111": [...]`. Use the exact contract address for the target chain. A wallet balance in another network or another token contract is not interchangeable.
+
+Create separate WalletConnect project IDs for EVM and Stellar: use
+`walletConnectProjectId` for EVM and `stellarWalletConnectProjectId` for
+Stellar/Varial.
 
 Native EVM currencies are defined by `networks[].nativeCurrency`; do not
 repeat BOT, ETH, or another native currency in `evm`. Keep only ERC-20

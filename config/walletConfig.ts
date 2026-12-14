@@ -50,6 +50,7 @@ export default function getConfig(
     ],
     transports,
   });
+  if (options.walletConnectProjectId) console.log("[evm] WalletConnect connector configured; wagmi initializes its Core on connect");
   configCache.set(cacheKey, nextConfig);
   return nextConfig;
 }

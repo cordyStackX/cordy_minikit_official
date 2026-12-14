@@ -136,6 +136,7 @@ export function configureCordyAssets(input: CordyConfigInput): void {
     solanaNetwork: assets.solanaNetwork ? { ...assets.solanaNetwork } : undefined,
     solana: (assets.solana ?? []).map((asset) => ({ ...asset })),
     walletConnectProjectId: assets.walletConnectProjectId,
+    stellarWalletConnectProjectId: assets.stellarWalletConnectProjectId,
     walletTemplateId: assets.walletTemplateId,
     walletTheme: assets.walletTheme,
     wallets: assets.wallets ? { ...assets.wallets } : undefined,
