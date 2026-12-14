@@ -509,16 +509,18 @@ export default function UI_Comp() {
                 </>}
               </div>
               {!themeTwo && activeRoute === "evm" && <aside className={UI_Comp__css.walletconnect_panel} aria-label="WalletConnect pairing" aria-live="polite">
-                <p className={UI_Comp__css.walletconnect_title}>WalletConnect</p>
-                <div className={UI_Comp__css.walletconnect_qr_frame}>
-                  {walletConnectUri ? <QRCodeSVG value={walletConnectUri} size={320} level="M" marginSize={2} bgColor="#ffffff" fgColor="#010409" className={UI_Comp__css.walletconnect_qr} aria-label="WalletConnect pairing QR code" /> : <div className={UI_Comp__css.walletconnect_qr_placeholder}>
-                    {walletConnectStatus === "starting" ? <span className={UI_Comp__css.spinner} aria-label="Preparing QR code" /> : <span>{walletConnectStatus === "error" ? "QR unavailable" : "Preparing pairing…"}</span>}
-                  </div>}
+                <div className={UI_Comp__css.mobile_pairing_identity}>
+                  <img className={UI_Comp__css.mobile_pairing_mark} src={Images.WalletConnect} alt="WalletConnect" />
+                  <div><strong>WalletConnect</strong><span>{walletConnectStatus === "error" ? "Pairing unavailable" : "Scan to connect from your phone"}</span></div>
+                </div>
+                <div className={UI_Comp__css.mobile_qr_preview} aria-label="WalletConnect pairing QR code">
+                  {walletConnectUri ? <QRCodeSVG value={walletConnectUri} size={320} level="M" marginSize={2} bgColor="#ffffff" fgColor="#010409" className={UI_Comp__css.mobile_pairing_qr} aria-label="WalletConnect pairing QR code" /> : <div className={UI_Comp__css.mobile_pairing_qr_placeholder}>{walletConnectStatus === "error" ? "QR unavailable" : ""}</div>}
+                  {walletConnectStatus === "starting" && <div className={UI_Comp__css.mobile_pairing_overlay} role="status" aria-label="Preparing WalletConnect pairing"><span className={UI_Comp__css.spinner} /><small>Preparing secure pairing…</small></div>}
                   {(walletConnectStatus === "error" || walletConnectStatus === "cancelled") && <button type="button" className={UI_Comp__css.walletconnect_retry} onClick={startWalletConnect} aria-label="Retry WalletConnect pairing" title={walletConnectError || "Retry pairing"}>
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4.9 9A7.5 7.5 0 0 1 18 6l2 2M4 17v-5h5m10.1 3A7.5 7.5 0 0 1 6 18l-2-2" /></svg>
                   </button>}
                 </div>
-                <p className={UI_Comp__css.walletconnect_note}>Scan with a compatible wallet, then approve the connection.</p>
+                <p className={UI_Comp__css.mobile_pairing_note}>{walletConnectStatus === "error" ? walletConnectError : walletConnectStatus === "cancelled" ? "Pairing cancelled." : walletConnectStatus === "waiting" ? "Scan with a compatible wallet, then approve the connection." : "Preparing a WalletConnect pairing QR."}</p>
               </aside>}
               {!themeTwo && activeRoute === "non-evm" && stellarEnabled && <aside className={UI_Comp__css.mobile_pairing_panel} aria-label="Stellar mobile pairing">
                   <div className={UI_Comp__css.mobile_pairing_identity}>
