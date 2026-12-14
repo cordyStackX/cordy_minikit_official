@@ -188,8 +188,10 @@ export function WalletAccess() {
             <h3><code>config.json</code></h3>
             <CodeBlock language="json">{`{
   "walletConnectProjectId": "your-public-project-id",
-  "walletTemplateId": ""
-}`}</CodeBlock>
+  "stellarWalletConnectProjectId": "your-public-project-id",
+  "walletTheme": ""
+}
+`}</CodeBlock>
             <h3><code>evm.json</code></h3>
             <CodeBlock language="json">{`{
   "networks": [

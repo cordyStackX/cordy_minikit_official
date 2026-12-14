@@ -9,6 +9,7 @@
 - Added composable provider configuration for unified assets or separate wallet, EVM, Non-EVM, and bridge config objects.
 - Added Theme 2, a bottom-anchored wallet sheet with EVM and Non-EVM navigation that follows the existing light/dark palette.
 - Added Theme 1 Stellar mobile QR pairing through WalletConnect. After Varial pairs, Cordy automatically requests a SEP-10 challenge signature and verifies the signed XDR on the server.
+- Reused one lazily initialized Stellar WalletConnect module while keeping Stellar and EVM WalletConnect sessions isolated with a separate `stellarWalletConnectProjectId` and Stellar storage prefix.
 - Added a Theme 1 WalletConnect QR panel. Selecting EVM starts pairing and displays a locally rendered QR with pending, retry, and scan-instruction states; Theme 2 keeps the WalletConnect modal.
 
 ### Changed
@@ -17,7 +18,9 @@
 - A newly paired Varial Mobile wallet now takes precedence over a stale active Solana selection, so SEP-10 sign-in uses the paired Stellar address.
 - Varial QR pairing now selects the latest active WalletConnect session for SEP-10 signing, avoiding stale account-to-session mappings retained by Stellar Wallets Kit after reconnects.
 - A paired Varial session now starts SEP-10 sign-in only once automatically, preventing successful sign-in from reopening the modal and prompting the same account repeatedly.
+- Successful sign-in no longer closes the paired Varial WalletConnect session; Stellar `cordy.transfer()` uses that session to sign and submits the signed transaction through Horizon.
 - Varial SEP-10 now makes one sign-only request per pairing, has no timeout or retry control, and returns to the wallet chooser on failure.
+- Added console diagnostics for EVM WalletConnect setup, Stellar module initialization, and the start and response of `stellar_signXDR` requests.
 - Grouped Stellar and Solana wallet choices together in the Non-EVM panel, with the Varial mobile QR alongside them. Removed Solana QR pairing because its MobileConnect flow only shares an address and cannot sign SIWS.
 - Extended `cordy.balance()` to use the active Solana wallet for native and configured SPL assets.
 - Updated package exports, setup/environment docs, and the landing-page documentation for wallet-family configuration and wallet themes.
@@ -26,7 +29,8 @@
 
 - Solana transfer and swap support are not implemented; Solana bridging remains out of scope.
 - WalletConnect signing requires the connected EVM chain to be configured in Cordy. BOT Chain testnet sign-in could not be verified during this work because `https://rpc.bohr.life` returned HTTP 503 when checked.
-- Stellar QR sign-in uses the connected WalletConnect session to sign Cordy's existing SEP-10 challenge, then submits the signed XDR to the existing server-side verifier. A real Varial Mobile signing round-trip still needs device testing.
+- Stellar QR sign-in uses the connected WalletConnect session to sign Cordy's existing SEP-10 challenge, then sends the signed XDR to the existing server-side verifier. Varial Mobile signing and the authenticated Stellar dashboard session were confirmed on the deployed demo.
+- Apps that enable both EVM and Stellar WalletConnect must configure different project IDs with `walletConnectProjectId` and `stellarWalletConnectProjectId`.
 - Solana mobile QR pairing is not included because the available MobileConnect flow only returns an address; use a browser wallet or Phantom's in-app browser for SIWS sign-in.
 - Pulsar tracking integration remains planned.
 
@@ -34,6 +38,7 @@
 
 - Root `pnpm run build` passed after the wallet UI and Stellar SEP-10 changes.
 - `demo` `pnpm run build` passed; static generation emitted a non-fatal `indexedDB is not defined` warning.
+- TypeScript check and `git diff --check` passed after WalletConnect module isolation and diagnostic logging.
 
 ## [3.1.5] - 2026-11-30
 

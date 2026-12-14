@@ -1,20 +1,55 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { getCordyRuntimeConfig } from "../client/runtimeConfig";
 let stellarWalletConnectModule = null;
 let stellarWalletConnectProjectId = null;
+let pairedStellarMobileSession = null;
+const MOBILE_STELLAR_SOURCE_KEY = "cordy_minikit_stellar_wallet_source";
+export function getPairedStellarMobileAddress() {
+    return pairedStellarMobileSession?.address ?? null;
+}
+export async function signWithPairedStellarMobileWallet(xdr, networkPassphrase, address, requestLabel = "stellar") {
+    const paired = pairedStellarMobileSession;
+    if (!paired || paired.address !== address)
+        return null;
+    if (paired.networkPassphrase !== networkPassphrase)
+        throw new Error("The Stellar transaction network does not match the paired Varial wallet.");
+    const session = (await paired.module.getSessions()).find((candidate) => candidate.topic === paired.topic);
+    if (!session)
+        throw new Error("The paired Varial WalletConnect session is no longer active. Reconnect the wallet.");
+    console.log(`[${requestLabel}] sending stellar_signXDR`);
+    const response = await paired.module.signClient.request({
+        topic: session.topic,
+        chainId: paired.targetChain,
+        request: { method: "stellar_signXDR", params: { xdr } },
+    });
+    console.log(requestLabel === "sep10" ? "[sep10] got response" : "[stellar] got stellar_signXDR response", response);
+    if (typeof response?.signedXDR !== "string" || !response.signedXDR)
+        throw new Error("Varial did not return a signed Stellar transaction.");
+    return response.signedXDR;
+}
+export async function disconnectPairedStellarMobileWallet() {
+    const paired = pairedStellarMobileSession;
+    pairedStellarMobileSession = null;
+    if (typeof window !== "undefined")
+        window.localStorage.removeItem(MOBILE_STELLAR_SOURCE_KEY);
+    if (paired)
+        await paired.module.closeSession(paired.topic, "Cordy wallet disconnected").catch(() => undefined);
+}
 export function useMobileWalletPairing(enabled) {
     const [state, setState] = useState("idle");
     const [qrImage, setQrImage] = useState();
     const [pairingUri, setPairingUri] = useState();
     const [address, setAddress] = useState();
     const [error, setError] = useState();
-    const stellarChallengeSigner = useRef(null);
     const signStellarChallenge = useCallback(async (xdr, networkPassphrase) => {
-        const signer = stellarChallengeSigner.current;
-        if (!signer)
+        const paired = pairedStellarMobileSession;
+        if (!paired)
             throw new Error("The Stellar mobile wallet session is not ready to sign.");
-        return signer(xdr, networkPassphrase);
+        const signedXDR = await signWithPairedStellarMobileWallet(xdr, networkPassphrase, paired.address, "sep10");
+        if (!signedXDR)
+            throw new Error("The Stellar mobile wallet session is not ready to sign.");
+        return signedXDR;
     }, []);
     useEffect(() => {
         let active = true;
@@ -32,7 +67,6 @@ export function useMobileWalletPairing(enabled) {
         setPairingUri(undefined);
         setAddress(undefined);
         setError(undefined);
-        stellarChallengeSigner.current = null;
         if (!enabled) {
             setState("idle");
             return () => { active = false; };
@@ -75,8 +109,6 @@ export function useMobileWalletPairing(enabled) {
             module.wcParams.allowedChains = [targetChain];
             let connectedTopic;
             dispose = () => {
-                if (connectedTopic)
-                    void module.closeSession(connectedTopic, "Cordy wallet dialog closed").catch(() => undefined);
                 module.modal.close();
             };
             const openCustomQr = ({ uri }) => {
@@ -98,7 +130,10 @@ export function useMobileWalletPairing(enabled) {
                 throw new Error("Stellar WalletConnect could not initialize.");
             module.modal.open = openCustomQr;
             // Keep Cordy's QR panel while letting the wallet kit register its session.
-            const { address: account } = await module.getAddress();
+            const existingSession = (await module.getSessions()).filter((candidate) => candidate.namespaces.stellar?.accounts?.some((entry) => entry.startsWith(`${targetChain}:`))).pop();
+            const existingAccount = existingSession?.namespaces.stellar?.accounts?.[0]?.split(":");
+            const accountFromSession = existingAccount?.[existingAccount.length - 1];
+            const account = accountFromSession || (await module.getAddress()).address;
             if (!account)
                 throw new Error("The Stellar wallet approved pairing without a Stellar account.");
             const session = (await module.getSessions()).filter((candidate) => candidate.namespaces.stellar?.accounts?.some((entry) => {
@@ -109,28 +144,12 @@ export function useMobileWalletPairing(enabled) {
             if (!connectedTopic)
                 throw new Error("The Stellar wallet session was not registered after pairing.");
             if (!active) {
-                await module.closeSession(connectedTopic, "Cordy wallet dialog closed");
+                if (!existingSession)
+                    await module.closeSession(connectedTopic, "Cordy wallet dialog closed");
                 return;
             }
-            stellarChallengeSigner.current = async (xdr, networkPassphrase) => {
-                const isTestnetRequest = networkPassphrase.toLowerCase().includes("test");
-                if (networkPassphrase !== expectedNetworkPassphrase || isTestnetRequest !== testnet) {
-                    throw new Error("The SEP-10 challenge network does not match the paired Stellar network.");
-                }
-                const activeSession = (await module.getSessions()).find((candidate) => candidate.topic === connectedTopic);
-                if (!activeSession)
-                    throw new Error("The Varial WalletConnect session expired before SEP-10 signing.");
-                console.log("[sep10] sending stellar_signXDR");
-                const result = await module.signClient.request({
-                    topic: activeSession.topic,
-                    chainId: targetChain,
-                    request: { method: "stellar_signXDR", params: { xdr } },
-                });
-                console.log("[sep10] got response", result);
-                if (typeof result?.signedXDR !== "string" || !result.signedXDR)
-                    throw new Error("Varial did not return a signed SEP-10 challenge.");
-                return result.signedXDR;
-            };
+            pairedStellarMobileSession = { module, topic: connectedTopic, address: account, networkPassphrase: expectedNetworkPassphrase, targetChain };
+            window.localStorage.setItem(MOBILE_STELLAR_SOURCE_KEY, "walletconnect");
             setPairingUri("");
             setAddress(account);
             setState("paired");
@@ -143,7 +162,6 @@ export function useMobileWalletPairing(enabled) {
         });
         return () => {
             active = false;
-            stellarChallengeSigner.current = null;
             dispose?.();
             if (imageUrl)
                 URL.revokeObjectURL(imageUrl);

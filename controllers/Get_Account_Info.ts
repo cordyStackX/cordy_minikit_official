@@ -74,6 +74,7 @@ export default function useWalletStatus() {
                                                                                                                     
         if (typeof window !== "undefined") {                                                                       
           window.localStorage.setItem(ACTIVE_WALLET_SESSION_KEY, "stellar");                                       
+          window.localStorage.setItem("cordy_minikit_stellar_wallet_source", "extension");
         }                                                                                                          
                                                                                                                     
         return true;                                                                                               

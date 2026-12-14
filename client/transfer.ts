@@ -19,6 +19,7 @@ export { mergeCordyConfig } from "./runtimeConfig";
 
 const ACTIVE_WALLET_SESSION_KEY = "cordy_minikit_active_wallet_session";
 const STELLAR_WALLET_STORAGE_KEY = "cordy_minikit_stellar_wallet";
+const MOBILE_STELLAR_SOURCE_KEY = "cordy_minikit_stellar_wallet_source";
 
 export type CordyTransferOptions = {
   /** Asset symbol from the configured JSON registry. */
@@ -137,7 +138,6 @@ export function configureCordyAssets(input: CordyConfigInput): void {
     solana: (assets.solana ?? []).map((asset) => ({ ...asset })),
     walletConnectProjectId: assets.walletConnectProjectId,
     stellarWalletConnectProjectId: assets.stellarWalletConnectProjectId,
-    walletTemplateId: assets.walletTemplateId,
     walletTheme: assets.walletTheme,
     wallets: assets.wallets ? { ...assets.wallets } : undefined,
     stellarNetwork: assets.stellarNetwork ? { ...assets.stellarNetwork } : undefined,
@@ -905,13 +905,17 @@ async function transferStellar(amount: string, recipient: string, requestedSymbo
   if (!/^\d+(\.\d{1,7})?$/.test(amount)) throw new Error("Stellar amounts support up to 7 decimal places.");
   const symbol = requestedSymbol || "XLM";
 
-  const access = await requestAccess();
-  const sourceAddress = access.address;
+  const mobileWallet = await import("../controllers/useMobileWalletPairing");
+  const mobileAddress = mobileWallet.getPairedStellarMobileAddress();
+  const mobileSelected = window.localStorage.getItem(MOBILE_STELLAR_SOURCE_KEY) === "walletconnect";
+  if (mobileSelected && !mobileAddress) throw new Error("The paired Varial session is unavailable. Reopen the Non-EVM wallet panel and reconnect Varial Mobile.");
+  const access = mobileSelected ? undefined : await requestAccess();
+  const sourceAddress = mobileSelected ? mobileAddress : access?.address;
   if (!sourceAddress) throw new Error("Could not access the connected Stellar wallet.");
 
-  const networkDetails = await getNetworkDetails();
-  const networkPassphrase = networkDetails.networkPassphrase || stellarConfig.networkPassphrase;
-  if (networkDetails.networkPassphrase && networkDetails.networkPassphrase !== stellarConfig.networkPassphrase) {
+  const networkDetails = mobileSelected ? undefined : await getNetworkDetails();
+  const networkPassphrase = networkDetails?.networkPassphrase || stellarConfig.networkPassphrase;
+  if (networkDetails?.networkPassphrase && networkDetails.networkPassphrase !== stellarConfig.networkPassphrase) {
     throw new Error(`Stellar network mismatch. Expected ${stellarConfig.networkPassphrase}, got ${networkDetails.networkPassphrase}.`);
   }
   const candidates = (configuredAssets?.stellar ?? []).filter(
@@ -954,11 +958,10 @@ async function transferStellar(amount: string, recipient: string, requestedSymbo
   }
 
   const unsignedTx = builder.build();
-  const { signedTxXdr, error } = await freighterSignTransaction(unsignedTx.toXDR(), {
-    networkPassphrase,
-    address: sourceAddress,
-  });
-  if (error || !signedTxXdr) throw new Error(error?.message || "Stellar wallet signing was rejected.");
+  const signedTxXdr = mobileSelected
+    ? await mobileWallet.signWithPairedStellarMobileWallet(unsignedTx.toXDR(), networkPassphrase, sourceAddress)
+    : (await freighterSignTransaction(unsignedTx.toXDR(), { networkPassphrase, address: sourceAddress })).signedTxXdr;
+  if (!signedTxXdr) throw new Error("Stellar wallet signing was rejected.");
 
   const signedTx = TransactionBuilder.fromXDR(signedTxXdr, networkPassphrase);
   const receipt = await server.submitTransaction(signedTx);

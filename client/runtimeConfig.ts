@@ -89,7 +89,6 @@ export type CordyWalletConfig = {
   walletConnectProjectId?: string;
   /** Separate WalletConnect project for Stellar/Varial sessions. */
   stellarWalletConnectProjectId?: string;
-  walletTemplateId?: string;
   walletTheme?: "theme-1" | "theme-2";
   /** Wallet families Cordy exposes and allows its client APIs to use. All are enabled by default. */
   wallets?: Partial<CordyWalletFamilies>;

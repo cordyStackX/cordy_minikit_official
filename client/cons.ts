@@ -62,6 +62,8 @@ export async function cons_disconnect(): Promise<ConsDisconnectResult> {
   try {
     const { disconnect } = await import("wagmi/actions");
     const { getActiveWagmiConfig } = await import("../config/walletConfig");
+    const { disconnectPairedStellarMobileWallet } = await import("../controllers/useMobileWalletPairing");
+    await disconnectPairedStellarMobileWallet();
     const config = getActiveWagmiConfig();
     const connections = Array.from(config.state.connections.values());
     for (const connection of connections) await disconnect(config, { connector: connection.connector });

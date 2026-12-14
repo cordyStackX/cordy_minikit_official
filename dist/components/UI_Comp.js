@@ -12,7 +12,7 @@ import { createSiweMessage } from "viem/siwe";
 import { useState, useEffect, useRef } from "react";
 import { getCordyRuntimeConfig, isCordyWalletEnabled } from "../client/runtimeConfig";
 import { useSolanaWallet } from "../wagmi__providers";
-import { useMobileWalletPairing } from "../controllers/useMobileWalletPairing";
+import { disconnectPairedStellarMobileWallet, useMobileWalletPairing } from "../controllers/useMobileWalletPairing";
 import { QRCodeSVG } from "qrcode.react";
 import { isEvmEnvironmentConfigured } from "../config/walletConfig";
 import pkg from "../package.json";
@@ -313,6 +313,7 @@ export default function UI_Comp() {
                 const stellarAttempt = attemptKey.startsWith("stellar:");
                 const solanaAttempt = attemptKey.startsWith("solana:");
                 if (stellarAttempt && stellarQrPreferred) {
+                    await disconnectPairedStellarMobileWallet().catch(() => undefined);
                     const finalMessage = message.toLowerCase().includes("reject") || message.toLowerCase().includes("denied")
                         ? "You rejected the SEP-10 signature. The Varial wallet was disconnected."
                         : `Could not complete Stellar QR sign-in: ${message}`;
@@ -392,6 +393,7 @@ export default function UI_Comp() {
                             window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY);
                         }
                         else if (isMobileStellar) {
+                            await disconnectPairedStellarMobileWallet().catch(() => undefined);
                             window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY);
                             setSelectedRoute(null);
                             closeModal();
@@ -412,6 +414,7 @@ export default function UI_Comp() {
                                 stopWalletConnect();
                         }, children: [_jsx("span", { className: `${UI_Comp__css.choice_icon} ${route.id === "non-evm" ? UI_Comp__css.stellar_choice_icon : ""}`, "aria-hidden": "true", children: route.icon }), _jsxs("span", { className: UI_Comp__css.choice_copy, children: [_jsx("span", { className: UI_Comp__css.choice_title, children: route.title }), _jsx("span", { className: UI_Comp__css.choice_subtitle, children: route.subtitle })] }), _jsx("span", { className: UI_Comp__css.choice_hint, children: route.hint }), _jsx("svg", { className: UI_Comp__css.choice_chevron, "aria-hidden": "true", viewBox: "0 0 16 16", fill: "none", children: _jsx("path", { d: "m6 3 5 5-5 5", stroke: "currentColor", strokeWidth: "1.5", strokeLinecap: "round", strokeLinejoin: "round" }) })] }, route.id))) })) : activeRoute ? (_jsxs(_Fragment, { children: [!themeTwo && _jsxs("button", { type: "button", className: UI_Comp__css.back_button, onClick: () => { stopWalletConnect(); setSelectedRoute(null); setErrorMsg(undefined); setStellarError(undefined); }, children: [_jsx("svg", { "aria-hidden": "true", viewBox: "0 0 16 16", fill: "none", children: _jsx("path", { d: "M10 3 5 8l5 5M5 8h8", stroke: "currentColor", strokeWidth: "1.5", strokeLinecap: "round", strokeLinejoin: "round" }) }), "All connection options"] }), _jsxs("div", { className: !themeTwo && activeRoute === "evm" ? UI_Comp__css.evm_wallet_layout : !themeTwo && activeRoute === "non-evm" ? UI_Comp__css.non_evm_wallet_layout : undefined, children: [_jsx("div", { className: UI_Comp__css.wallet_panel, id: "wallet-family-options", role: themeTwo ? "tabpanel" : undefined, children: activeRoute === "evm" ? _jsxs(_Fragment, { children: [_jsx("p", { className: UI_Comp__css.panel_label, children: "AVAILABLE WALLETS" }), _jsxs("div", { className: UI_Comp__css.wallet_options, children: [_jsx(WalletButton, { connectorGroup: "browser", onBeforeConnect: stopWalletConnect, onStatusChange: ({ isPending, error }) => { setLoading(isPending); setErrorMsg(error); } }), themeTwo && _jsx(WalletButton, { connectorGroup: "walletconnect", onStatusChange: ({ isPending, error }) => { setLoading(isPending); setErrorMsg(error); } })] }), _jsx("p", { className: UI_Comp__css.panel_note, children: "Choose a browser wallet, or scan the WalletConnect QR code." })] }) : _jsxs(_Fragment, { children: [stellarEnabled && _jsxs("section", { className: UI_Comp__css.wallet_group, children: [_jsx("p", { className: UI_Comp__css.panel_label, children: "STELLAR WALLETS" }), _jsx("div", { className: UI_Comp__css.wallet_options, children: _jsx(StellarWalletButton, { onConnect: (accountId) => {
                                                                 window.localStorage.setItem(ACTIVE_WALLET_SESSION_KEY, "stellar");
+                                                                window.localStorage.setItem("cordy_minikit_stellar_wallet_source", "extension");
                                                                 setStellarWallet((current) => ({ ...current, address: accountId }));
                                                                 if (!consSession)
                                                                     void handleLoadStellarBalance(accountId);
@@ -420,6 +423,7 @@ export default function UI_Comp() {
                                                                 setStellarError(error);
                                                                 if (accountId) {
                                                                     window.localStorage.setItem(ACTIVE_WALLET_SESSION_KEY, "stellar");
+                                                                    window.localStorage.setItem("cordy_minikit_stellar_wallet_source", "extension");
                                                                     setStellarWallet((current) => ({ ...current, address: accountId }));
                                                                     if (!consSession)
                                                                         void handleLoadStellarBalance(accountId);

@@ -32,6 +32,8 @@ export default function useDisconnectWallets() {
   const disconnectStellar = async (): Promise<boolean> => {                                                        
     try {                                                                                                          
       if (consSession || consSessionEnabled) await requestConsDisconnect(consPath);
+      const { disconnectPairedStellarMobileWallet } = await import("./useMobileWalletPairing");
+      await disconnectPairedStellarMobileWallet();
       clearStellarWallet();                                                                                        
       clearSession();                                                                                              
       closeModal();                                                                                                
@@ -46,6 +48,8 @@ export default function useDisconnectWallets() {
     try {                                                                                                          
       if (consSession || consSessionEnabled) await requestConsDisconnect(consPath);
       await disconnectAsync();                                                                                     
+      const { disconnectPairedStellarMobileWallet } = await import("./useMobileWalletPairing");
+      await disconnectPairedStellarMobileWallet();
       clearStellarWallet();                                                                                        
       clearSession();                                                                                              
       closeModal();                                                                                                

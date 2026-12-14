@@ -12,7 +12,7 @@ import { createSiweMessage } from "viem/siwe";
 import { useState, useEffect, useRef } from "react";
 import { getCordyRuntimeConfig, isCordyWalletEnabled } from "../client/runtimeConfig";
 import { useSolanaWallet } from "../wagmi__providers";
-import { useMobileWalletPairing } from "../controllers/useMobileWalletPairing";
+import { disconnectPairedStellarMobileWallet, useMobileWalletPairing } from "../controllers/useMobileWalletPairing";
 import { QRCodeSVG } from "qrcode.react";
 import type { Connector } from "wagmi";
 import { isEvmEnvironmentConfigured } from "../config/walletConfig";
@@ -309,6 +309,7 @@ export default function UI_Comp() {
         const stellarAttempt = attemptKey.startsWith("stellar:");
         const solanaAttempt = attemptKey.startsWith("solana:");
         if (stellarAttempt && stellarQrPreferred) {
+          await disconnectPairedStellarMobileWallet().catch(() => undefined);
           const finalMessage = message.toLowerCase().includes("reject") || message.toLowerCase().includes("denied")
             ? "You rejected the SEP-10 signature. The Varial wallet was disconnected."
             : `Could not complete Stellar QR sign-in: ${message}`;
@@ -402,7 +403,7 @@ export default function UI_Comp() {
             {isStellar && stellarError && <p className={UI_Comp__css.error_message} role="alert">{stellarError}</p>}
           </div>
           {consSession && !authError && <p className={UI_Comp__css.loading_notice} role="status">Check your wallet and approve the sign-in request to confirm ownership. This signs a message only; it does not send a transaction.</p>}
-          <button className={UI_Comp__css.disconnect_button} type="button" onClick={async () => { if (isSolana) { await disconnectSolanaWallet(); window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY); } else if (isMobileStellar) { window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY); setSelectedRoute(null); closeModal(); } else if (isStellar) await disconnectStellar(); else await disconnectEVM(); }}>Disconnect wallet</button>
+          <button className={UI_Comp__css.disconnect_button} type="button" onClick={async () => { if (isSolana) { await disconnectSolanaWallet(); window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY); } else if (isMobileStellar) { await disconnectPairedStellarMobileWallet().catch(() => undefined); window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY); setSelectedRoute(null); closeModal(); } else if (isStellar) await disconnectStellar(); else await disconnectEVM(); }}>Disconnect wallet</button>
           {footer}
         </section>
       </div>
@@ -483,6 +484,7 @@ export default function UI_Comp() {
                       <StellarWalletButton
                         onConnect={(accountId) => {
                           window.localStorage.setItem(ACTIVE_WALLET_SESSION_KEY, "stellar");
+                          window.localStorage.setItem("cordy_minikit_stellar_wallet_source", "extension");
                           setStellarWallet((current) => ({ ...current, address: accountId }));
                           if (!consSession) void handleLoadStellarBalance(accountId);
                         }}
@@ -491,6 +493,7 @@ export default function UI_Comp() {
                           setStellarError(error);
                           if (accountId) {
                             window.localStorage.setItem(ACTIVE_WALLET_SESSION_KEY, "stellar");
+                            window.localStorage.setItem("cordy_minikit_stellar_wallet_source", "extension");
                             setStellarWallet((current) => ({ ...current, address: accountId }));
                             if (!consSession) void handleLoadStellarBalance(accountId);
                           }

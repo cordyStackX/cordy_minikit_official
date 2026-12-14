@@ -117,7 +117,7 @@ export default function Home() {
           <div className="architecture-lanes">
             <article className="architecture-lane lane-evm">
               <div className="lane-heading"><span className="lane-icon">01</span><div><strong>config.json</strong><small>Wallet infrastructure</small></div></div>
-              <code className="lane-value">walletConnectProjectId · walletTemplateId</code>
+              <code className="lane-value">walletConnectProjectId · stellarWalletConnectProjectId</code>
             </article>
             <article className="architecture-lane lane-assets">
               <div className="lane-heading"><span className="lane-icon">02</span><div><strong>evm.json · networks[]</strong><small>EVM network registry</small></div></div>
