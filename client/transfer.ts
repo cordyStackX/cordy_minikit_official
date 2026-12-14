@@ -153,6 +153,16 @@ function requireStellarNetwork() {
   return network;
 }
 
+async function getMobileStellarWalletSelection() {
+  const mobileWallet = await import("../controllers/useMobileWalletPairing");
+  const mobileAddress = mobileWallet.getPairedStellarMobileAddress();
+  const mobileSelected = window.localStorage.getItem(MOBILE_STELLAR_SOURCE_KEY) === "walletconnect";
+  if (mobileSelected && !mobileAddress) {
+    throw new Error("The paired Varial session is unavailable. Reopen the Non-EVM wallet panel and reconnect Varial Mobile.");
+  }
+  return { mobileWallet, mobileAddress, mobileSelected };
+}
+
 function normalizedAmount(amount: number | string): string {
   const value = String(amount).trim();
   if (!/^\d+(\.\d+)?$/.test(value) || !Number.isFinite(Number(value)) || Number(value) <= 0) {
@@ -805,8 +815,9 @@ async function readEvmBalance(requestedSymbol?: string): Promise<CordyBalanceRes
 async function readStellarBalance(requestedSymbol?: string): Promise<CordyBalanceResult> {
   const symbol = requestedSymbol || "XLM";
   const stellarConfig = requireStellarNetwork();
-  const access = await requestAccess();
-  const address = access.address;
+  const { mobileAddress, mobileSelected } = await getMobileStellarWalletSelection();
+  const access = mobileSelected ? undefined : await requestAccess();
+  const address = mobileSelected ? mobileAddress : access?.address;
   if (!address) throw new Error("Could not access the connected Stellar wallet.");
 
   const balance = await loadStellarBalance(address, {
@@ -905,10 +916,7 @@ async function transferStellar(amount: string, recipient: string, requestedSymbo
   if (!/^\d+(\.\d{1,7})?$/.test(amount)) throw new Error("Stellar amounts support up to 7 decimal places.");
   const symbol = requestedSymbol || "XLM";
 
-  const mobileWallet = await import("../controllers/useMobileWalletPairing");
-  const mobileAddress = mobileWallet.getPairedStellarMobileAddress();
-  const mobileSelected = window.localStorage.getItem(MOBILE_STELLAR_SOURCE_KEY) === "walletconnect";
-  if (mobileSelected && !mobileAddress) throw new Error("The paired Varial session is unavailable. Reopen the Non-EVM wallet panel and reconnect Varial Mobile.");
+  const { mobileWallet, mobileAddress, mobileSelected } = await getMobileStellarWalletSelection();
   const access = mobileSelected ? undefined : await requestAccess();
   const sourceAddress = mobileSelected ? mobileAddress : access?.address;
   if (!sourceAddress) throw new Error("Could not access the connected Stellar wallet.");

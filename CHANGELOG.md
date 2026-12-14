@@ -19,6 +19,7 @@
 - Varial QR pairing now selects the latest active WalletConnect session for SEP-10 signing, avoiding stale account-to-session mappings retained by Stellar Wallets Kit after reconnects.
 - A paired Varial session now starts SEP-10 sign-in only once automatically, preventing successful sign-in from reopening the modal and prompting the same account repeatedly.
 - Successful sign-in no longer closes the paired Varial WalletConnect session; Stellar `cordy.transfer()` uses that session to sign and submits the signed transaction through Horizon.
+- `cordy.balance()` now reads the paired Varial account through Horizon without prompting for a browser extension connection.
 - Varial SEP-10 now makes one sign-only request per pairing, has no timeout or retry control, and returns to the wallet chooser on failure.
 - Added console diagnostics for EVM WalletConnect setup, Stellar module initialization, and the start and response of `stellar_signXDR` requests.
 - Grouped Stellar and Solana wallet choices together in the Non-EVM panel, with the Varial mobile QR alongside them. Removed Solana QR pairing because its MobileConnect flow only shares an address and cannot sign SIWS.
