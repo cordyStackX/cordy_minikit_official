@@ -175,7 +175,7 @@ function evmAddressBytes32(value) {
         throw new Error("CCTP EVM recipients must be valid EVM addresses.");
     return xdr.ScVal.scvBytes(Buffer.from(value.slice(2).padStart(64, "0"), "hex"));
 }
-async function submitStellarSorobanTransaction(server, contractId, method, args, networkPassphrase, sourceAddress, onSubmitted) {
+async function submitStellarSorobanTransaction(server, contractId, method, args, networkPassphrase, sourceAddress, mobileSelected, onSubmitted) {
     const account = await server.getAccount(sourceAddress);
     const transaction = new TransactionBuilder(account, {
         fee: "10000000",
@@ -189,14 +189,20 @@ async function submitStellarSorobanTransaction(server, contractId, method, args,
         throw new Error(`Stellar Soroban simulation failed: ${JSON.stringify(simulation)}`);
     }
     const prepared = rpc.assembleTransaction(transaction, simulation).build();
-    const signed = await freighterSignTransaction(prepared.toXDR(), {
-        networkPassphrase,
-        address: sourceAddress,
-    });
-    if (signed.error || !signed.signedTxXdr) {
-        throw new Error(signed.error?.message || "Stellar wallet signing was rejected.");
+    let signedTxXdr;
+    if (mobileSelected) {
+        const { signWithPairedStellarMobileWallet } = await import("./useMobileWalletPairing");
+        signedTxXdr = await signWithPairedStellarMobileWallet(prepared.toXDR(), networkPassphrase, sourceAddress);
     }
-    const result = await server.sendTransaction(TransactionBuilder.fromXDR(signed.signedTxXdr, networkPassphrase));
+    else {
+        const signed = await freighterSignTransaction(prepared.toXDR(), { networkPassphrase, address: sourceAddress });
+        if (signed.error)
+            throw new Error(signed.error.message || "Stellar wallet signing was rejected.");
+        signedTxXdr = signed.signedTxXdr;
+    }
+    if (!signedTxXdr)
+        throw new Error("Stellar wallet signing was rejected.");
+    const result = await server.sendTransaction(TransactionBuilder.fromXDR(signedTxXdr, networkPassphrase));
     if (result.status === "ERROR")
         throw new Error(`Stellar transaction submission failed: ${JSON.stringify(result)}`);
     onSubmitted?.(result.hash);
@@ -316,12 +322,17 @@ async function bridgeStellarToEvm(amount, from, to, recipient, route) {
             };
         }
     }
-    const access = await requestAccess();
-    const sourceAddress = access.address;
+    const mobileSelected = window.localStorage.getItem("cordy_minikit_stellar_wallet_source") === "walletconnect";
+    const mobileWallet = mobileSelected ? await import("./useMobileWalletPairing") : undefined;
+    const mobileAddress = mobileWallet?.getPairedStellarMobileAddress();
+    if (mobileSelected && !mobileAddress)
+        throw new Error("The paired Varial session is unavailable. Reopen the Non-EVM wallet panel and reconnect Varial Mobile.");
+    const access = mobileSelected ? undefined : await requestAccess();
+    const sourceAddress = mobileSelected ? mobileAddress : access?.address;
     if (!sourceAddress)
         throw new Error("No Stellar wallet account is available.");
-    const network = await getNetworkDetails();
-    const networkPassphrase = network.networkPassphrase || stellarConfig.networkPassphrase;
+    const network = mobileSelected ? undefined : await getNetworkDetails();
+    const networkPassphrase = network?.networkPassphrase || stellarConfig.networkPassphrase;
     if (networkPassphrase !== stellarConfig.networkPassphrase) {
         throw new Error(`Stellar network mismatch. Expected ${stellarConfig.networkPassphrase}.`);
     }
@@ -337,7 +348,7 @@ async function bridgeStellarToEvm(amount, from, to, recipient, route) {
             messenger,
             nativeToScVal(amountIn, { type: "i128" }),
             nativeToScVal(latestLedger.sequence + 100000, { type: "u32" }),
-        ], networkPassphrase, sourceAddress);
+        ], networkPassphrase, sourceAddress, mobileSelected);
     }
     catch (error) {
         if (error instanceof StellarTransactionPendingError) {
@@ -357,7 +368,7 @@ async function bridgeStellarToEvm(amount, from, to, recipient, route) {
             xdr.ScVal.scvBytes(Buffer.alloc(32)),
             nativeToScVal(0n, { type: "i128" }),
             nativeToScVal(2000, { type: "u32" }),
-        ], networkPassphrase, sourceAddress, (hash) => {
+        ], networkPassphrase, sourceAddress, mobileSelected, (hash) => {
             try {
                 saveStellarCctpRecoveryRecord(recoveryForBurn(hash));
             }

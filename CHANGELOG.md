@@ -1,5 +1,9 @@
 ## [3.2.0] - In Progress
 
+### Fixed
+
+- Stellar-origin bridge transactions now use the paired Varial Mobile wallet to sign standard Stellar bridge deposits and Stellar CCTP approvals/burns when mobile pairing is active.
+
 ### Cordy Minikit × Pulsar and Solana
 
 - Added Solana Wallet Standard discovery and wallet connection for the configured cluster (`mainnet`, `devnet`, or `testnet`).

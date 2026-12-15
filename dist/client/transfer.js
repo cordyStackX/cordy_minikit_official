@@ -378,13 +378,14 @@ async function bridgeStellar(amount, from, to, recipient, options = {}) {
     if (!/^\d+(\.\d{1,7})?$/.test(amount))
         throw new Error("Stellar amounts support up to 7 decimal places.");
     const stellarConfig = requireStellarNetwork();
-    const access = await requestAccess();
-    const sourceAddress = access.address;
+    const { mobileWallet, mobileAddress, mobileSelected } = await getMobileStellarWalletSelection();
+    const access = mobileSelected ? undefined : await requestAccess();
+    const sourceAddress = mobileSelected ? mobileAddress : access?.address;
     if (!sourceAddress)
         throw new Error("Could not access the connected Stellar wallet.");
-    const networkDetails = await getNetworkDetails();
-    const networkPassphrase = networkDetails.networkPassphrase || stellarConfig.networkPassphrase;
-    if (networkDetails.networkPassphrase && networkDetails.networkPassphrase !== stellarConfig.networkPassphrase) {
+    const networkDetails = mobileSelected ? undefined : await getNetworkDetails();
+    const networkPassphrase = networkDetails?.networkPassphrase || stellarConfig.networkPassphrase;
+    if (networkDetails?.networkPassphrase && networkDetails.networkPassphrase !== stellarConfig.networkPassphrase) {
         throw new Error(`Stellar network mismatch. Expected ${stellarConfig.networkPassphrase}, got ${networkDetails.networkPassphrase}.`);
     }
     const route = resolveBridgeRoute(configuredAssets?.bridge, options.routeId);
@@ -439,12 +440,18 @@ async function bridgeStellar(amount, from, to, recipient, options = {}) {
         builder.addMemo(Memo.text(sourceConfig.stellarMemo));
     builder.setTimeout(180);
     const unsignedTx = builder.build();
-    const { signedTxXdr, error } = await freighterSignTransaction(unsignedTx.toXDR(), {
-        networkPassphrase,
-        address: sourceAddress,
-    });
-    if (error || !signedTxXdr)
-        throw new Error(error?.message || "Stellar wallet signing was rejected.");
+    let signedTxXdr;
+    if (mobileSelected) {
+        signedTxXdr = await mobileWallet.signWithPairedStellarMobileWallet(unsignedTx.toXDR(), networkPassphrase, sourceAddress);
+    }
+    else {
+        const signed = await freighterSignTransaction(unsignedTx.toXDR(), { networkPassphrase, address: sourceAddress });
+        if (signed.error)
+            throw new Error(signed.error.message || "Stellar wallet signing was rejected.");
+        signedTxXdr = signed.signedTxXdr;
+    }
+    if (!signedTxXdr)
+        throw new Error("Stellar wallet signing was rejected.");
     const signedTx = TransactionBuilder.fromXDR(signedTxXdr, networkPassphrase);
     const receipt = await server.submitTransaction(signedTx);
     if (!receipt.successful || !receipt.hash)

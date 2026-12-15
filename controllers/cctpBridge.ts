@@ -213,6 +213,7 @@ async function submitStellarSorobanTransaction(
     args: xdr.ScVal[],
     networkPassphrase: string,
     sourceAddress: string,
+    mobileSelected: boolean,
     onSubmitted?: (hash: string) => void,
   ): Promise<string> {
     const account = await server.getAccount(sourceAddress);
@@ -228,14 +229,17 @@ async function submitStellarSorobanTransaction(
       throw new Error(`Stellar Soroban simulation failed: ${JSON.stringify(simulation)}`);
     }
     const prepared = rpc.assembleTransaction(transaction, simulation).build();
-    const signed = await freighterSignTransaction(prepared.toXDR(), {
-      networkPassphrase,
-      address: sourceAddress,
-    });
-    if (signed.error || !signed.signedTxXdr) {
-      throw new Error(signed.error?.message || "Stellar wallet signing was rejected.");
+    let signedTxXdr: string | null | undefined;
+    if (mobileSelected) {
+      const { signWithPairedStellarMobileWallet } = await import("./useMobileWalletPairing");
+      signedTxXdr = await signWithPairedStellarMobileWallet(prepared.toXDR(), networkPassphrase, sourceAddress);
+    } else {
+      const signed = await freighterSignTransaction(prepared.toXDR(), { networkPassphrase, address: sourceAddress });
+      if (signed.error) throw new Error(signed.error.message || "Stellar wallet signing was rejected.");
+      signedTxXdr = signed.signedTxXdr;
     }
-    const result = await server.sendTransaction(TransactionBuilder.fromXDR(signed.signedTxXdr, networkPassphrase));
+    if (!signedTxXdr) throw new Error("Stellar wallet signing was rejected.");
+    const result = await server.sendTransaction(TransactionBuilder.fromXDR(signedTxXdr, networkPassphrase));
     if (result.status === "ERROR") throw new Error(`Stellar transaction submission failed: ${JSON.stringify(result)}`);
     onSubmitted?.(result.hash);
     let completed: Awaited<ReturnType<typeof server.getTransaction>>;
@@ -360,11 +364,15 @@ async function waitForCctpAttestation(sourceDomain: number, transactionHash: str
         };
       }
     }
-    const access = await requestAccess();
-    const sourceAddress = access.address;
+    const mobileSelected = window.localStorage.getItem("cordy_minikit_stellar_wallet_source") === "walletconnect";
+    const mobileWallet = mobileSelected ? await import("./useMobileWalletPairing") : undefined;
+    const mobileAddress = mobileWallet?.getPairedStellarMobileAddress();
+    if (mobileSelected && !mobileAddress) throw new Error("The paired Varial session is unavailable. Reopen the Non-EVM wallet panel and reconnect Varial Mobile.");
+    const access = mobileSelected ? undefined : await requestAccess();
+    const sourceAddress = mobileSelected ? mobileAddress : access?.address;
     if (!sourceAddress) throw new Error("No Stellar wallet account is available.");
-    const network = await getNetworkDetails();
-    const networkPassphrase = network.networkPassphrase || stellarConfig.networkPassphrase;
+    const network = mobileSelected ? undefined : await getNetworkDetails();
+    const networkPassphrase = network?.networkPassphrase || stellarConfig.networkPassphrase;
     if (networkPassphrase !== stellarConfig.networkPassphrase) {
       throw new Error(`Stellar network mismatch. Expected ${stellarConfig.networkPassphrase}.`);
     }
@@ -380,7 +388,7 @@ async function waitForCctpAttestation(sourceDomain: number, transactionHash: str
         messenger,
         nativeToScVal(amountIn, { type: "i128" }),
         nativeToScVal(latestLedger.sequence + 100_000, { type: "u32" }),
-      ], networkPassphrase, sourceAddress);
+      ], networkPassphrase, sourceAddress, mobileSelected);
     } catch (error) {
       if (error instanceof StellarTransactionPendingError) {
         return { success: false, asset: source.assetSymbol, from, to, routeId: route.id, routeName: route.name, amount, status: "pending", transactionHash: error.transactionHash, error: error.message, errorDetail: error.message };
@@ -399,7 +407,7 @@ async function waitForCctpAttestation(sourceDomain: number, transactionHash: str
         xdr.ScVal.scvBytes(Buffer.alloc(32)),
         nativeToScVal(0n, { type: "i128" }),
         nativeToScVal(2000, { type: "u32" }),
-      ], networkPassphrase, sourceAddress, (hash) => {
+      ], networkPassphrase, sourceAddress, mobileSelected, (hash) => {
         try { saveStellarCctpRecoveryRecord(recoveryForBurn(hash)); } catch { /* Recovery storage may be unavailable in restricted browsers. */ }
         window.dispatchEvent(new CustomEvent("cordy:stellar-cctp-burn-submitted", { detail: { transactionHash: hash } }));
       });
