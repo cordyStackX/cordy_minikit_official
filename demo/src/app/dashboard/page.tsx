@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useChainId } from "wagmi";
 import { BridgeEvmWalletModal, cordy, useConsSession, type CordyBridgeConfig, type CordyNonEvmConfig } from "@cordystackx/cordy_minikit";
 import bridgeJson from "@/config/bridge.json";
 import nonEvmJson from "@/config/non_evm.json";
@@ -29,7 +28,6 @@ const DEMO_SOLANA_TO_ASSET = DEMO_SOLANA_CLUSTER === "devnet" ? "devUSDC" : "USD
 export default function Dashboard() {
   const router = useRouter();
   const authSession = useConsSession();
-  const chainId = useChainId();
   const isEvmWallet = authSession.chain === "evm";
   const isStellarWallet = authSession.chain === "stellar";
   const isSolanaWallet = authSession.chain === "solana";
@@ -55,10 +53,8 @@ export default function Dashboard() {
     : undefined;
   const balanceAssets = isEvmWallet
     ? Array.from(new Set([
-        ...((DEMO_EVM_CONFIG.networks ?? []).find((network) => network.chainId === chainId)?.nativeCurrency.symbol
-          ? [(DEMO_EVM_CONFIG.networks ?? []).find((network) => network.chainId === chainId)!.nativeCurrency.symbol]
-          : []),
-        ...(DEMO_EVM_CONFIG.evm?.[String(chainId)] ?? []).map((token) => token.symbol),
+        ...(DEMO_EVM_CONFIG.networks ?? []).map((network) => network.nativeCurrency.symbol),
+        ...Object.values(DEMO_EVM_CONFIG.evm ?? {}).flat().map((token) => token.symbol),
       ]))
     : isStellarWallet
       ? Array.from(new Set((DEMO_NON_EVM_CONFIG.stellar ?? []).map((token) => token.symbol)))
