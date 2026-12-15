@@ -22,6 +22,16 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 a { color: inherit; text-decoration: none; }
 .site-shell { width: min(100% - 72px, 1240px); margin: 0 auto; }
 
+.development-notice-backdrop { position: fixed; z-index: 100; inset: 0; display: grid; place-items: center; padding: 22px; background: rgba(3, 3, 7, .78); backdrop-filter: blur(9px); }
+.development-notice-dialog { width: min(100%, 470px); padding: 29px; border: 1px solid rgba(177,151,255,.32); border-radius: 16px; background: linear-gradient(145deg, #17131f, #0e0d13 75%); box-shadow: 0 28px 100px rgba(0,0,0,.55), 0 0 50px rgba(111,79,211,.12); }
+.development-notice-label { display: flex; align-items: center; gap: 9px; color: #c3b1ff; font: 9px var(--font-geist-mono), monospace; letter-spacing: .15em; }
+.development-notice-label > span { width: 7px; height: 7px; border-radius: 50%; background: #ffc879; box-shadow: 0 0 12px rgba(255,200,121,.7); }
+.development-notice-dialog h2 { margin: 20px 0 11px; font-size: clamp(23px, 5vw, 30px); line-height: 1.12; letter-spacing: -.045em; }
+.development-notice-dialog p { margin: 0; color: #aaa4b4; font-size: 13px; line-height: 1.75; }
+.development-notice-button { min-height: 43px; margin-top: 24px; padding: 0 16px; border: 1px solid rgba(177,151,255,.4); border-radius: 8px; color: #15111d; background: #c1adff; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.development-notice-button:hover { background: #d1c3ff; }
+.development-notice-button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
 .site-header { height: 78px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); }
 .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 700; letter-spacing: -.035em; }
 .brand-logo { width: 34px; height: 34px; flex: none; object-fit: contain; }
@@ -49,6 +59,10 @@ a { color: inherit; text-decoration: none; }
 .hero h1 { margin: 27px 0 18px; font-size: clamp(42px, 5vw, 68px); line-height: .99; letter-spacing: -.07em; font-weight: 650; }
 .hero h1 span { color: #b9a5ff; }
 .hero-copy { max-width: 510px; margin: 0; color: #a8a3b3; font-size: 16px; line-height: 1.75; }
+.development-banner { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px 12px; max-width: 590px; margin-top: 20px; padding: 12px 13px; border: 1px solid rgba(255,200,121,.2); border-radius: 9px; background: rgba(48,35,20,.35); color: #c5bdc8; font-size: 10px; line-height: 1.5; }
+.development-banner strong { color: #ffd18e; font-size: 10px; white-space: nowrap; }
+.development-banner a { display: inline-flex; align-items: center; gap: 4px; color: #d1c2ff; font-weight: 600; white-space: nowrap; }
+.development-banner a svg { width: 13px; height: 13px; }
 .hero-actions { display: flex; align-items: center; gap: 12px; margin-top: 27px; }
 .button { display: inline-flex; min-height: 46px; align-items: center; justify-content: center; gap: 11px; padding: 0 17px; border-radius: 8px; font-size: 13px; font-weight: 600; transition: transform .2s ease, background .2s ease, border-color .2s ease, box-shadow .2s ease; }
 .button:hover { transform: translateY(-2px); }
@@ -78,10 +92,9 @@ a { color: inherit; text-decoration: none; }
 .network-chip b { font-size: 12px; font-weight: 600; }
 .network-chip small { margin-top: 4px; color: #817c8d; font-size: 10px; }
 .chip-symbol { width: 29px; height: 29px; display: grid; place-items: center; border-radius: 8px; color: #b99fff; background: rgba(133,102,221,.17); font-size: 17px; }
-.chip-bot-logo { width: 29px; height: 29px; flex: none; object-fit: contain; border-radius: 7px; }
 .chip-stellar .chip-symbol { color: var(--cyan); background: rgba(81,191,198,.12); }
 .chip-evm { top: 74px; right: 0; }
-.chip-bot { top: 74px; left: 0; }
+.chip-solana { top: 74px; left: 0; }
 .chip-stellar { left: -5px; bottom: 78px; }
 .visual-coordinate { position: absolute; right: 4px; bottom: 31px; color: #6d6679; font: 9px var(--font-geist-mono), monospace; letter-spacing: .1em; }
 .hero-bottomline { position: absolute; bottom: 24px; left: 7.5%; right: 7.5%; display: flex; justify-content: space-between; color: #696475; font: 9px var(--font-geist-mono), monospace; letter-spacing: .12em; }
@@ -257,12 +270,13 @@ a { color: inherit; text-decoration: none; }
   .hero-content { margin: 0 auto; text-align: center; }
   .eyebrow, .hero-actions, .install-block { margin-left: auto; margin-right: auto; }
   .hero-copy { margin: 0 auto; }
+  .development-banner { grid-template-columns: 1fr; justify-items: center; margin-right: auto; margin-left: auto; }
   .hero-visual { margin-top: 28px; height: 360px; }
   .orbit { width: 300px; height: 300px; }
   .orbit-two { width: 230px; height: 230px; }
   .visual-center { width: 195px; height: 195px; }
   .chip-evm { right: 8%; }
-  .chip-bot { left: 8%; }
+  .chip-solana { left: 8%; }
   .chip-stellar { left: 7%; bottom: 40px; }
   .visual-coordinate { bottom: 0; }
   .hero-bottomline { left: 4%; right: 4%; }
@@ -281,6 +295,9 @@ a { color: inherit; text-decoration: none; }
   .eyebrow { gap: 6px; padding: 8px 10px; font-size: 8px; letter-spacing: .1em; }
   .hero h1 { margin-top: 24px; font-size: clamp(39px, 10vw, 54px); }
   .hero-copy { max-width: 420px; font-size: 14px; }
+  .development-notice-dialog { padding: 23px; }
+  .development-notice-dialog p { font-size: 12px; }
+  .development-banner { padding: 11px; font-size: 10px; }
   .hero-actions { gap: 8px; }
   .button { min-height: 43px; padding: 0 12px; font-size: 11px; }
   .button svg { width: 15px; height: 15px; }
@@ -299,7 +316,7 @@ a { color: inherit; text-decoration: none; }
   .network-chip small { font-size: 9px; }
   .chip-symbol { width: 25px; height: 25px; }
   .chip-evm { top: 40px; right: -3px; }
-  .chip-bot { top: 40px; left: -3px; }
+  .chip-solana { top: 40px; left: -3px; }
   .chip-stellar { left: -2px; bottom: 41px; }
   .hero-bottomline { bottom: 17px; font-size: 7px; letter-spacing: .08em; }
   .intro-section { padding: 88px 4px 92px; }

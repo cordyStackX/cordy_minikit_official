@@ -1,11 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
+import DevelopmentNotice from "./DevelopmentNotice";
 
 const features = [
   {
     number: "01",
     title: "One wallet layer",
-    description: "Connect EVM wallets or Stellar Freighter through one focused developer toolkit.",
+    description: "Connect supported EVM, Stellar, and Solana wallets through one evolving TypeScript toolkit.",
     icon: "◈",
   },
   {
@@ -40,7 +41,9 @@ function ArrowIcon() {
 
 export default function Home() {
   return (
-    <main className="site-shell">
+    <>
+      <DevelopmentNotice />
+      <main className="site-shell">
       <header className="site-header">
         <Link className="brand" href="/" aria-label="Cordy Minikit home">
           <Image className="brand-logo" src="/cordy-logo.svg" alt="" width={34} height={34} priority />
@@ -59,9 +62,15 @@ export default function Home() {
       <section className="hero" aria-labelledby="hero-title">
         <div className="hero-glow" aria-hidden="true" />
         <div className="hero-content">
-          <div className="eyebrow"><span className="status-dot" /> OPEN SOURCE WALLET TOOLKIT <span className="eyebrow-divider">·</span> EVM + STELLAR</div>
+          <div className="eyebrow"><span className="status-dot" /> OPEN SOURCE WALLET TOOLKIT <span className="eyebrow-divider">·</span> EVM + MULTI-CHAIN</div>
           <h1 id="hero-title">Build wallet experiences<br /><span>from every angle.</span></h1>
-          <p className="hero-copy">A practical TypeScript toolkit for connecting wallets and working with assets across EVM networks and Stellar.</p>
+          <p className="hero-copy">A practical TypeScript toolkit for connecting wallets and working with assets across supported EVM, Stellar, and Solana networks.</p>
+
+          <aside className="development-banner" role="note">
+            <strong>Development preview</strong>
+            <span>Some wallet, network, and bridge configurations are still being built and may change.</span>
+            <Link href="/docs">Check the docs <ArrowIcon /></Link>
+          </aside>
 
           <div className="hero-actions">
             <Link className="button button-primary" href="/docs">Open the docs <ArrowIcon /></Link>
@@ -73,10 +82,10 @@ export default function Home() {
             <code>pnpm install @cordystackx/cordy_minikit</code>
             <span className="install-tag">NPM</span>
           </div>
-          <p className="install-note">Tested on BOT Chain Mainnet. Start with the docs to configure your networks and assets.</p>
+          <p className="install-note">Configurations are evolving. Check the docs for current network and bridge availability.</p>
         </div>
 
-        <div className="hero-visual" aria-label="Cordy Minikit supports BOT Chain, other EVM networks, and Stellar wallets">
+        <div className="hero-visual" aria-label="Cordy Minikit supports configured EVM, Stellar, and Solana wallet connections">
           <div className="orbit orbit-one" />
           <div className="orbit orbit-two" />
           <div className="visual-center">
@@ -85,8 +94,8 @@ export default function Home() {
             <strong>Many wallet<br />experiences.</strong>
           </div>
           <div className="network-chip chip-evm"><span className="chip-symbol">◇</span><span><b>EVM</b><small>Wallets & networks</small></span></div>
-          <div className="network-chip chip-bot"><Image className="chip-bot-logo" src="https://media.licdn.com/dms/image/v2/D560BAQGEjIIWDBy_ew/company-logo_200_200/B56Z4aUqBtH4AI-/0/1778558083613?e=2147483647&v=beta&t=2K8kSMtNPDdc0fPi0ivKhfsOj4dm2vbdOoGoemqd1y4" alt="BOT Chain logo" width={29} height={29} unoptimized /><span><b>BOT Chain</b><small>EVM network</small></span></div>
-          <div className="network-chip chip-stellar"><span className="chip-symbol">✳</span><span><b>Stellar</b><small>Freighter & Soroban</small></span></div>
+          <div className="network-chip chip-solana"><span className="chip-symbol">◎</span><span><b>Solana</b><small>Wallet Standard</small></span></div>
+          <div className="network-chip chip-stellar"><span className="chip-symbol">✳</span><span><b>Stellar</b><small>Varial & Soroban</small></span></div>
           <div className="visual-coordinate">SDK / 03.0</div>
         </div>
         <div className="hero-bottomline"><span>DESIGNED FOR BUILDERS</span><span>WALLET · ASSETS · ONCHAIN</span></div>
@@ -183,6 +192,7 @@ export default function Home() {
         <span>Open source tools for onchain builders.</span>
         <div className="footer-links"><Link href="/docs">Documentation</Link><a href="https://github.com/cordyStackX/cordy_minikit_official" target="_blank" rel="noreferrer" aria-label="GitHub"><GithubIcon /></a></div>
       </footer>
-    </main>
+      </main>
+    </>
   );
 }

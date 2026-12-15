@@ -162,7 +162,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   );
 }`}</CodeBlock>
             <h3>3. Render the wallet button</h3>
-            <p>The wrapper sets up wallet and network clients for its children. Render <code>ConnectWalletBT</code> and use the <code>cordy.*</code> methods below it. Cordy supports EVM wallets and Stellar through Freighter.</p>
+            <p>The wrapper sets up wallet and network clients for its children. Render <code>ConnectWalletBT</code> and use the <code>cordy.*</code> methods below it. Cordy supports configured EVM wallets, Stellar through Varial, and Solana wallets; provider and network availability can vary by configuration.</p>
             <CodeBlock language="tsx">{`"use client";
 
 import { ConnectWalletBT } from "@cordystackx/cordy_minikit";
@@ -171,7 +171,7 @@ export function WalletAccess() {
   return <ConnectWalletBT className="" cons_session={true} navigate={"/dashboard"} />;
 }`}</CodeBlock>
             <h3>Choose which wallet families to show</h3>
-            <p role="note"><strong>Unreleased feature:</strong> wallet-family switches are available in the current development version and are not included in the latest published package yet. This example will work after a release containing this feature.</p>
+            {/* <p role="note"><strong>Unreleased feature:</strong> wallet-family switches are available in the current development version and are not included in the latest published package yet. This example will work after a release containing this feature.</p> */}
             <p>All families are enabled by default. Set a family to <code>false</code> on <code>ProvidersClientWrapper</code> to hide it from the connect dialog. For an EVM-only app, add this prop to the wrapper in <code>app/providers.tsx</code>:</p>
             <CodeBlock language="tsx">{`<ProvidersClientWrapper
   assets={configuredAssets}
@@ -248,22 +248,21 @@ export function WalletAccess() {
             <CodeBlock language="json">{`{
   "routes": [
     {
-      "id": "bot-testnet-sepolia-usdt",
-      "name": "BOT Chain Testnet ↔ Ethereum Sepolia · USDT",
+      "id": "sepolia-bsc-testnet-usdt",
+      "name": "Ethereum Sepolia ↔ BNB Smart Chain Testnet · USDT",
       "resourceId": "<RESOURCE_ID>",
       "internal": {
         "networkType": "evm",
-        "chainId": 968,
-        "networkName": "BOT Chain Testnet",
+        "chainId": 11155111,
+        "networkName": "Ethereum Sepolia",
         "bridgeAddress": "<BRIDGE_ADDRESS>",
         "tokenAddress": "<TOKEN_ADDRESS>",
-        "assetSymbol": "USDT",
-        "minimumAmountExclusive": "10"
+        "assetSymbol": "USDT"
       },
       "external": {
         "networkType": "evm",
-        "chainId": 11155111,
-        "networkName": "Ethereum Sepolia",
+        "chainId": 97,
+        "networkName": "BNB Smart Chain Testnet",
         "bridgeAddress": "<BRIDGE_ADDRESS>",
         "tokenAddress": "<TOKEN_ADDRESS>",
         "assetSymbol": "USDT"
@@ -385,7 +384,7 @@ if (wallet.authenticated) {
   "internal",
   "external",
   recipient,
-  { routeId: "bot-testnet-sepolia-usdt" },
+  { routeId: "sepolia-bsc-testnet-usdt" },
 );`}</CodeBlock>
             <p>Choose the route ID from <code>bridge.json</code> (or <code>assets.bridge.routes</code>). Mount <code>BridgeEvmWalletModal</code> once if you want Cordy to open its EVM wallet dialog and prepare the route network when needed. Bridge success confirms the source transaction; destination delivery follows the configured protocol.</p>
             <p>For full examples with imports, session handling, errors, and logout, follow the <a href="https://github.com/cordyStackX/cordy_minikit_official/blob/main/docs/recipes.md" target="_blank" rel="noreferrer">Use Cordy in your app guide</a>.</p>
@@ -446,16 +445,16 @@ if (!result.success) console.error(result.error);`}</CodeBlock>
           <section id="bridge-api" className="article-section">
             <h2>Bridge assets</h2>
             <h3><code>cordy.bridge()</code></h3>
-            <p>Choose a route from <code>bridge.json</code> (<code>routes[]</code>), then choose its direction. In a call, <code>internal</code> and <code>external</code> refer to the sides in that route. The demo offers BOT Chain Testnet ↔ Sepolia, BOT Chain Testnet ↔ BNB Smart Chain Testnet, and Stellar Testnet ↔ Sepolia CCTP. See the <a href="https://github.com/cordyStackX/cordy_minikit_official/blob/main/docs/environment.md#bridge-routes" target="_blank" rel="noreferrer">route configuration guide</a>.</p>
+            <p>Choose a route from <code>bridge.json</code> (<code>routes[]</code>), then choose its direction. In a call, <code>internal</code> and <code>external</code> refer to the sides in that route. The demo offers Ethereum Sepolia ↔ BNB Smart Chain Testnet and Stellar Testnet ↔ Sepolia CCTP. These route configurations are under development and may change. See the <a href="https://github.com/cordyStackX/cordy_minikit_official/blob/main/docs/environment.md#bridge-routes" target="_blank" rel="noreferrer">route configuration guide</a>.</p>
             <CodeBlock language="ts">{`const result = await cordy.bridge(
   "10.5",
   "internal",
   "external",
   recipient,
-  { routeId: "bot-testnet-sepolia-usdt" },
+  { routeId: "sepolia-bsc-testnet-usdt" },
 );`}</CodeBlock>
             <p>EVM validator routes and Stellar/EVM CCTP routes use different contract fields; configure both sides under one route in <code>bridge.json</code>. EVM routes use <code>networkType: &quot;evm&quot;</code>, chain IDs, token/bridge addresses, and a validator-registered resource ID. Stellar CCTP uses <code>networkType: &quot;stellar&quot;</code> plus Circle domains and Soroban contract addresses; Stellar also needs a Soroban RPC and USDC trustline. See the <a href="https://github.com/cordyStackX/cordy_minikit_official/blob/main/docs/environment.md#bridge-routes" target="_blank" rel="noreferrer">full setup guide</a>.</p>
-            <p>For Stellar → EVM CCTP, the user starts with Freighter connected. If no EVM wallet is connected, Cordy pauses the request, opens <code>BridgeEvmWalletModal</code>, switches the connected EVM wallet to the configured destination chain, then resumes the bridge automatically. Mount <code>&lt;BridgeEvmWalletModal /&gt;</code> once beside the bridge UI; the user does not need to click the bridge button again. Stellar signs the source approval/burn, Circle attestation is awaited, then the EVM wallet submits the destination mint. For EVM → Stellar, the EVM wallet is the source and the modal is needed only if that EVM wallet is not connected. EVM → Stellar currently returns after submitting the EVM burn with <code>status: &quot;pending&quot;</code>; the SDK call does not complete the Stellar mint/forward, so verify destination delivery separately.</p>
+            <p>For Stellar → EVM CCTP, the user starts with a connected Stellar wallet (Varial Mobile or the browser extension). If no EVM wallet is connected, Cordy pauses the request, opens <code>BridgeEvmWalletModal</code>, switches the connected EVM wallet to the configured destination chain, then resumes the bridge automatically. Mount <code>&lt;BridgeEvmWalletModal /&gt;</code> once beside the bridge UI; the user does not need to click the bridge button again. Stellar signs the source approval/burn, Circle attestation is awaited, then the EVM wallet submits the destination mint. For EVM → Stellar, the EVM wallet is the source and the modal is needed only if that EVM wallet is not connected. EVM → Stellar currently returns after submitting the EVM burn with <code>status: &quot;pending&quot;</code>; the SDK call does not complete the Stellar mint/forward, so verify destination delivery separately.</p>
             <CodeBlock language="tsx">{`"use client";
 
 import { BridgeEvmWalletModal, cordy } from "@cordystackx/cordy_minikit";
