@@ -13,6 +13,13 @@
         "routerType": "swapRouter"
       },
       "wrappedNativeTokenAddress": "0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14"
+    },
+    {
+      "chainId": 97,
+      "name": "BNB Smart Chain Testnet",
+      "nativeCurrency": { "name": "Test BNB", "symbol": "tBNB", "decimals": 18 },
+      "rpcUrl": "https://data-seed-prebsc-1-s1.bnbchain.org:8545",
+      "blockExplorerUrl": "https://testnet.bscscan.com/"
     }
   ],
   "evm": {
@@ -26,6 +33,13 @@
         "symbol": "USDC",
         "contractAddress": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
         "decimals": 6
+      }
+    ],
+    "97": [
+      {
+        "symbol": "USDT",
+        "contractAddress": "0x5d012516D129Ab3aE7673FE32E5ABFCD9be4d086",
+        "decimals": 18
       }
     ]
   }

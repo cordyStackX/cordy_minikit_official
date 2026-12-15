@@ -1,39 +1,16 @@
 {
   "routes": [
     {
-      "id": "bot-testnet-sepolia-usdt",
-      "name": "BOT Chain Testnet ↔ Ethereum Sepolia · USDT",
+      "id": "sepolia-bsc-testnet-usdt",
+      "name": "Ethereum Sepolia ↔ BNB Smart Chain Testnet · USDT",
       "resourceId": "0xac589789ed8c9d2c61f17b13369864b5f181e58eba230a6ee4ec4c3e7750cd1d",
       "internal": {
-        "networkType": "evm",
-        "chainId": 968,
-        "networkName": "BOT Chain Testnet",
-        "bridgeAddress": "0x6239404Aa276ba68486E2Fa40E90CDd36ff8ec3A",
-        "tokenAddress": "0x75edC9335175Fc0552D51D48439F229c10420fe3",
-        "assetSymbol": "USDT",
-        "minimumAmountExclusive": "10"
-      },
-      "external": {
         "networkType": "evm",
         "chainId": 11155111,
         "networkName": "Ethereum Sepolia",
         "bridgeAddress": "0xc83AE6F73e8918750b87DD001E36093A1AB7b272",
         "tokenAddress": "0x7B1e05a39adF207a759EAf89E867dBcC1C615130",
         "assetSymbol": "USDT"
-      }
-    },
-    {
-      "id": "bot-testnet-bsc-testnet-usdt",
-      "name": "BOT Chain Testnet ↔ BNB Smart Chain Testnet · USDT",
-      "resourceId": "0xac589789ed8c9d2c61f17b13369864b5f181e58eba230a6ee4ec4c3e7750cd1d",
-      "internal": {
-        "networkType": "evm",
-        "chainId": 968,
-        "networkName": "BOT Chain Testnet",
-        "bridgeAddress": "0x6239404Aa276ba68486E2Fa40E90CDd36ff8ec3A",
-        "tokenAddress": "0x75edC9335175Fc0552D51D48439F229c10420fe3",
-        "assetSymbol": "USDT",
-        "minimumAmountExclusive": "10"
       },
       "external": {
         "networkType": "evm",

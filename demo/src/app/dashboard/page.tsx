@@ -171,7 +171,7 @@ export default function Dashboard() {
           </div>
           <span className="demo-tag">Full precision</span>
         </div>
-        <p className="demo-help">Reads the default EVM token, native BOT, test WBOT, test USDT, or Stellar XLM. This demo uses BOT Chain Testnet (chain ID 968); test USDT is also configured for Sepolia bridge testing.</p>
+        <p className="demo-help">Reads the default EVM token, native ETH/tBNB, test USDT, or Stellar XLM. EVM networks include Ethereum Sepolia and BNB Smart Chain Testnet; test USDT is configured on both for bridge testing.</p>
         <div className="demo-button-row">
           <button type="button" onClick={() => void readBalance()} disabled={busy}>Default asset</button>
           <button type="button" onClick={() => void readBalance("BOT")} disabled={busy}>BOT</button>
