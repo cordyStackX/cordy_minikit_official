@@ -76,7 +76,9 @@ function readStellarCctpRecoveryMap() {
     }
 }
 export function getStellarCctpRecoveryRecords() {
-    return Object.values(readStellarCctpRecoveryMap()).filter((record) => Boolean(record?.burnTransactionHash && record?.routeId));
+    return Object.values(readStellarCctpRecoveryMap())
+        .filter((record) => Boolean(record?.burnTransactionHash && record?.routeId))
+        .reverse();
 }
 function saveStellarCctpRecoveryRecord(record) {
     const records = readStellarCctpRecoveryMap();
@@ -175,7 +177,7 @@ function evmAddressBytes32(value) {
         throw new Error("CCTP EVM recipients must be valid EVM addresses.");
     return xdr.ScVal.scvBytes(Buffer.from(value.slice(2).padStart(64, "0"), "hex"));
 }
-async function submitStellarSorobanTransaction(server, contractId, method, args, networkPassphrase, sourceAddress, mobileSelected, onSubmitted) {
+async function submitStellarSorobanTransaction(server, contractId, method, args, networkPassphrase, sourceAddress, mobileSelected, onSubmitted, onFailed) {
     const account = await server.getAccount(sourceAddress);
     const transaction = new TransactionBuilder(account, {
         fee: "10000000",
@@ -220,8 +222,10 @@ async function submitStellarSorobanTransaction(server, contractId, method, args,
     }
     if (completed.status === "NOT_FOUND")
         throw new StellarTransactionPendingError(result.hash);
-    if (completed.status !== "SUCCESS")
+    if (completed.status !== "SUCCESS") {
+        onFailed?.(result.hash);
         throw new Error(`Stellar transaction failed: ${JSON.stringify(completed)}`);
+    }
     return result.hash;
 }
 async function waitForCctpAttestation(sourceDomain, transactionHash) {
@@ -290,38 +294,6 @@ async function bridgeStellarToEvm(amount, from, to, recipient, route) {
         throw new Error("Configure stellarNetwork.sorobanRpcUrl for Stellar CCTP.");
     }
     const destinationWallet = await getDestinationEvmWallet(destination);
-    const pendingRecovery = getStellarCctpRecoveryRecords().find((record) => record.routeId === route.id && record.from === from && record.to === to);
-    if (pendingRecovery) {
-        try {
-            const resumed = await finishStellarToEvm(pendingRecovery.burnTransactionHash, source, destination, destinationWallet);
-            removeStellarCctpRecoveryRecord(pendingRecovery.burnTransactionHash);
-            return {
-                success: true,
-                asset: pendingRecovery.asset ?? source.assetSymbol,
-                from,
-                to,
-                fromNetwork: pendingRecovery.fromNetwork ?? source.networkName,
-                toNetwork: pendingRecovery.toNetwork ?? destination.networkName,
-                routeId: route.id,
-                routeName: route.name,
-                amount: pendingRecovery.amount,
-                burnTransactionHash: pendingRecovery.burnTransactionHash,
-                transactionHash: resumed.hash,
-                status: "submitted",
-                ...(resumed.alreadyReceived ? { warning: "This CCTP message was already received on the destination; no additional mint was submitted." } : {}),
-            };
-        }
-        catch (error) {
-            const errorDetail = error instanceof Error ? error.message : String(error);
-            return {
-                success: false,
-                ...pendingRecovery,
-                status: error instanceof CctpMintPendingError ? "pending" : "burned",
-                error: errorDetail,
-                errorDetail,
-            };
-        }
-    }
     const mobileSelected = window.localStorage.getItem("cordy_minikit_stellar_wallet_source") === "walletconnect";
     const mobileWallet = mobileSelected ? await import("./useMobileWalletPairing") : undefined;
     const mobileAddress = mobileWallet?.getPairedStellarMobileAddress();
@@ -374,7 +346,7 @@ async function bridgeStellarToEvm(amount, from, to, recipient, route) {
             }
             catch { /* Recovery storage may be unavailable in restricted browsers. */ }
             window.dispatchEvent(new CustomEvent("cordy:stellar-cctp-burn-submitted", { detail: { transactionHash: hash } }));
-        });
+        }, (hash) => removeStellarCctpRecoveryRecord(hash));
     }
     catch (error) {
         if (error instanceof StellarTransactionPendingError) {

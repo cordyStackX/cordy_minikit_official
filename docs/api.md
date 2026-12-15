@@ -277,9 +277,11 @@ Direction changes which wallets and completion steps are needed:
   `cordy:stellar-cctp-burn-submitted` with its transaction hash. Recovery
   guards an in-flight destination mint per burn and checks the transmitter
   nonce before retrying, so reloading does not submit the same mint twice.
-  Recovery records are keyed by burn hash. Starting the same Stellar-to-EVM
-  route again resumes its saved burn rather than overwriting the record or
-  submitting another burn. CCTP EVM transaction waits follow wallet speed-ups
+  Recovery records are keyed by burn hash. Starting a new bridge call submits
+  a new burn; it does not silently resume an older one. Use
+  `cordy_resumeBridge()` to resume the newest saved burn. A Stellar burn that
+  reaches a confirmed failed state is removed from recovery; a burn with an
+  unknown or pending confirmation stays saved. CCTP EVM transaction waits follow wallet speed-ups
   and use the replacement receipt; cancelling a pending mint clears its lock
   so the saved burn can be resumed.
   Stellar Soroban confirmation polling is bounded to two minutes. If the

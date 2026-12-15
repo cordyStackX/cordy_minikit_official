@@ -96,7 +96,9 @@ function readStellarCctpRecoveryMap(): Record<string, StellarCctpRecoveryRecord>
 }
 
 export function getStellarCctpRecoveryRecords(): StellarCctpRecoveryRecord[] {
-  return Object.values(readStellarCctpRecoveryMap()).filter((record) => Boolean(record?.burnTransactionHash && record?.routeId));
+  return Object.values(readStellarCctpRecoveryMap())
+    .filter((record) => Boolean(record?.burnTransactionHash && record?.routeId))
+    .reverse();
 }
 
 function saveStellarCctpRecoveryRecord(record: StellarCctpRecoveryRecord): void {
@@ -215,6 +217,7 @@ async function submitStellarSorobanTransaction(
     sourceAddress: string,
     mobileSelected: boolean,
     onSubmitted?: (hash: string) => void,
+    onFailed?: (hash: string) => void,
   ): Promise<string> {
     const account = await server.getAccount(sourceAddress);
     const transaction = new TransactionBuilder(account, {
@@ -254,7 +257,10 @@ async function submitStellarSorobanTransaction(
       throw new StellarTransactionPendingError(result.hash, detail);
     }
     if (completed.status === "NOT_FOUND") throw new StellarTransactionPendingError(result.hash);
-    if (completed.status !== "SUCCESS") throw new Error(`Stellar transaction failed: ${JSON.stringify(completed)}`);
+    if (completed.status !== "SUCCESS") {
+      onFailed?.(result.hash);
+      throw new Error(`Stellar transaction failed: ${JSON.stringify(completed)}`);
+    }
     return result.hash;
   }
 
@@ -331,39 +337,6 @@ async function waitForCctpAttestation(sourceDomain: number, transactionHash: str
       throw new Error("Configure stellarNetwork.sorobanRpcUrl for Stellar CCTP.");
     }
     const destinationWallet = await getDestinationEvmWallet(destination);
-    const pendingRecovery = getStellarCctpRecoveryRecords().find((record) =>
-      record.routeId === route.id && record.from === from && record.to === to,
-    );
-    if (pendingRecovery) {
-      try {
-        const resumed = await finishStellarToEvm(pendingRecovery.burnTransactionHash, source, destination, destinationWallet);
-        removeStellarCctpRecoveryRecord(pendingRecovery.burnTransactionHash);
-        return {
-          success: true,
-          asset: pendingRecovery.asset ?? source.assetSymbol,
-          from,
-          to,
-          fromNetwork: pendingRecovery.fromNetwork ?? source.networkName,
-          toNetwork: pendingRecovery.toNetwork ?? destination.networkName,
-          routeId: route.id,
-          routeName: route.name,
-          amount: pendingRecovery.amount,
-          burnTransactionHash: pendingRecovery.burnTransactionHash,
-          transactionHash: resumed.hash,
-          status: "submitted",
-          ...(resumed.alreadyReceived ? { warning: "This CCTP message was already received on the destination; no additional mint was submitted." } : {}),
-        };
-      } catch (error) {
-        const errorDetail = error instanceof Error ? error.message : String(error);
-        return {
-          success: false,
-          ...pendingRecovery,
-          status: error instanceof CctpMintPendingError ? "pending" : "burned",
-          error: errorDetail,
-          errorDetail,
-        };
-      }
-    }
     const mobileSelected = window.localStorage.getItem("cordy_minikit_stellar_wallet_source") === "walletconnect";
     const mobileWallet = mobileSelected ? await import("./useMobileWalletPairing") : undefined;
     const mobileAddress = mobileWallet?.getPairedStellarMobileAddress();
@@ -410,7 +383,7 @@ async function waitForCctpAttestation(sourceDomain: number, transactionHash: str
       ], networkPassphrase, sourceAddress, mobileSelected, (hash) => {
         try { saveStellarCctpRecoveryRecord(recoveryForBurn(hash)); } catch { /* Recovery storage may be unavailable in restricted browsers. */ }
         window.dispatchEvent(new CustomEvent("cordy:stellar-cctp-burn-submitted", { detail: { transactionHash: hash } }));
-      });
+      }, (hash) => removeStellarCctpRecoveryRecord(hash));
     } catch (error) {
       if (error instanceof StellarTransactionPendingError) {
         const recovery = recoveryForBurn(error.transactionHash);

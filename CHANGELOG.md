@@ -3,6 +3,7 @@
 ### Fixed
 
 - Stellar-origin bridge transactions now use the paired Varial Mobile wallet to sign standard Stellar bridge deposits and Stellar CCTP approvals/burns when mobile pairing is active.
+- Failed Stellar CCTP burns now remove their stale recovery record; starting a new bridge no longer silently resumes an older burn, and automatic recovery selects the newest saved burn first.
 
 ### Cordy Minikit × Pulsar and Solana
 
