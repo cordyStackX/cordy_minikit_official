@@ -13,6 +13,12 @@
       "issuer": "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
     },
     {
+      "symbol": "USDT",
+      "type": "credit",
+      "code": "USDT",
+      "issuer": "CBL6KD2LFMLAUKFFWNNXWOXFN73GAXLEA4WMJRLQ5L76DMYTM3KWQVJN"
+    },
+    {
       "symbol": "XLM",
       "type": "native"
     }

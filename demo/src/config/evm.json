@@ -9,7 +9,7 @@
       "swapV3": {
         "routerAddress": "0x3bFA4769FB09eefC5a80d6E87c3B9C650f7Ae48E",
         "quoterAddress": "0xEd1f6473345F45b75F8179591dd5bA1888cf2FB3",
-        "feeTiers": [500, 3000, 10000],
+        "feeTiers": [100, 500, 3000, 10000],
         "routerType": "swapRouter02"
       },
       "wrappedNativeTokenAddress": "0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14"

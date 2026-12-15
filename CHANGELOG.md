@@ -3,6 +3,7 @@
 ### Fixed
 
 - Corrected the Sepolia demo swap configuration to use the `SwapRouter02` call format for its configured Uniswap router.
+- Added the 0.01% V3 fee tier to the Sepolia demo and set its swap example to ETH → USDC; bridge-test USDT may not have a Uniswap pool.
 - Stellar-origin bridge transactions now use the paired Varial Mobile wallet to sign standard Stellar bridge deposits and Stellar CCTP approvals/burns when mobile pairing is active.
 - Failed Stellar CCTP burns now remove their stale recovery record; starting a new bridge no longer silently resumes an older burn, and automatic recovery selects the newest saved burn first.
 

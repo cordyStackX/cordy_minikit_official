@@ -11,6 +11,7 @@ type SampleResult = {
 };
 
 const DEMO_V3_FEE_TIERS = [
+  { value: 100, label: "0.01%" },
   { value: 500, label: "0.05%" },
   { value: 3000, label: "0.30%" },
   { value: 10000, label: "1.00%" },
@@ -26,8 +27,8 @@ export default function Dashboard() {
   const [amount, setAmount] = useState("1");
   const [recipient, setRecipient] = useState("");
   const [asset, setAsset] = useState("");
-  const [swapFrom, setSwapFrom] = useState("USDT");
-  const [swapTo, setSwapTo] = useState("BOT");
+  const [swapFrom, setSwapFrom] = useState("ETH");
+  const [swapTo, setSwapTo] = useState("USDC");
   const [swapVersion, setSwapVersion] = useState<"auto" | "v2" | "v3">("auto");
   const [swapFeeTiers, setSwapFeeTiers] = useState<number[]>(DEMO_V3_FEE_TIERS.map((tier) => tier.value));
   const [bridgeRouteId, setBridgeRouteId] = useState(DEMO_BRIDGE_ROUTES[0]?.id ?? "");
@@ -199,11 +200,11 @@ console.log(result.network, result.balance, result.asset);`}</pre>
           </label>
           <label>
             From asset symbol
-            <input value={swapFrom} onChange={(event) => setSwapFrom(event.target.value)} placeholder="USDT" />
+            <input value={swapFrom} onChange={(event) => setSwapFrom(event.target.value)} placeholder="ETH" />
           </label>
           <label>
             To asset symbol
-            <input value={swapTo} onChange={(event) => setSwapTo(event.target.value)} placeholder="BOT" />
+            <input value={swapTo} onChange={(event) => setSwapTo(event.target.value)} placeholder="USDC" />
           </label>
           {isEvmWallet && <label>
               EVM router version
@@ -230,7 +231,7 @@ console.log(result.network, result.balance, result.asset);`}</pre>
               </label>
             ))}
           </div>
-          <p className="demo-help">These are pool fees, not slippage. Only selected tiers are quoted. A pool with that fee must exist for this token pair.</p>
+          <p className="demo-help">These are pool fees, not slippage. Sepolia test USDT is configured for bridge testing and may not have a swap pool. Try ETH → USDC first; the selected fee tier must also have liquidity.</p>
         </fieldset>}
         {isSolanaWallet && <p className="demo-help">Solana swap support is not available yet.</p>}
         <button className="demo-primary-button" type="button" onClick={() => void runSwap()} disabled={busy || !authSession.chain || isSolanaWallet || (isEvmWallet && swapVersion !== "v2" && swapFeeTiers.length === 0)}>
