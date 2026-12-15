@@ -4,6 +4,7 @@ import { useEffect, useRef, useSyncExternalStore, useState } from "react";
 import { useConnect } from "wagmi";
 import type { Connector } from "wagmi";
 import type { Eip1193Provider } from "ethers";
+import { QRCodeSVG } from "qrcode.react";
 import Images from "../config/Image.json";
 import { UI_Comp__css } from "../css";
 import { isEvmEnvironmentConfigured } from "../config/walletConfig";
@@ -125,14 +126,76 @@ export default function BridgeEvmWalletModal({
   const { connectors, connectAsync } = useConnect();
   const [pendingConnector, setPendingConnector] = useState<string>();
   const [error, setError] = useState<string>();
+  const [walletConnectUri, setWalletConnectUri] = useState<string>();
+  const [walletConnectStatus, setWalletConnectStatus] = useState<"idle" | "starting" | "waiting" | "error">("idle");
+  const walletConnectAttempt = useRef<{ connector: Connector; cancelled: boolean; onMessage: (message: { type: string; data?: unknown }) => void } | undefined>(undefined);
   const description = note ?? `Connect your EVM wallet. The bridge continues automatically on ${resolvedTargetChain}.`;
+  const walletConnectConnector = connectors.find((connector) => connector.name.toLowerCase().includes("walletconnect"));
+  const browserConnectors = connectors.filter((connector) => !connector.name.toLowerCase().includes("walletconnect"));
+
+  const stopWalletConnect = () => {
+    const attempt = walletConnectAttempt.current;
+    if (!attempt) return;
+    attempt.cancelled = true;
+    walletConnectAttempt.current = undefined;
+    attempt.connector.emitter.off("message", attempt.onMessage);
+    setWalletConnectUri(undefined);
+    setWalletConnectStatus("idle");
+    void attempt.connector.disconnect().catch(() => undefined);
+  };
+
+  const connectWalletConnect = async (connector: Connector) => {
+    setError(undefined);
+    setWalletConnectUri(undefined);
+    setWalletConnectStatus("starting");
+    const attempt = {
+      connector,
+      cancelled: false,
+      onMessage: (message: { type: string; data?: unknown }) => {
+        if (message.type === "display_uri" && typeof message.data === "string") {
+          setWalletConnectUri(message.data);
+          setWalletConnectStatus("waiting");
+        }
+      },
+    };
+    walletConnectAttempt.current = attempt;
+    connector.emitter.on("message", attempt.onMessage);
+    try {
+      if (!isEvmEnvironmentConfigured()) throw new Error("EVM is not configured. Add an EVM network and asset to the provider configuration.");
+      const connection = await connectAsync({ connector });
+      connector.emitter.off("message", attempt.onMessage);
+      if (attempt.cancelled) return;
+      walletConnectAttempt.current = undefined;
+      const connectedAddress = connection.accounts?.[0];
+      await prepareConnectedWallet(connector, sessionRequest?.routeId, sessionRequest?.from, sessionRequest?.to);
+      onConnected?.(connectedAddress);
+      if (connectedAddress && sessionRequest) resolveBridgeWalletSession(connectedAddress);
+      onClose();
+    } catch (connectionError) {
+      connector.emitter.off("message", attempt.onMessage);
+      if (attempt.cancelled) return;
+      walletConnectAttempt.current = undefined;
+      const message = connectionError instanceof Error ? connectionError.message : "WalletConnect pairing failed.";
+      setError(message);
+      setWalletConnectStatus("error");
+      onConnectionError?.(message);
+      if (sessionRequest) rejectBridgeWalletSession(message);
+    }
+  };
 
   useEffect(() => {
     if (!open) {
       setPendingConnector(undefined);
       setError(undefined);
+      stopWalletConnect();
     }
   }, [open]);
+
+  useEffect(() => {
+    if (!open || !walletConnectConnector) return;
+    void connectWalletConnect(walletConnectConnector);
+    return () => stopWalletConnect();
+  }, [open, walletConnectConnector]);
 
   useEffect(() => {
     if (recoveryStarted.current || typeof window === "undefined") return;
@@ -155,6 +218,7 @@ export default function BridgeEvmWalletModal({
   if (!open) return null;
 
   const connect = async (connector: Connector) => {
+    stopWalletConnect();
     setPendingConnector(connector.uid);
     setError(undefined);
     try {
@@ -206,7 +270,7 @@ export default function BridgeEvmWalletModal({
         </div>
         <p className={UI_Comp__css.modal_description}>{description}</p>
         <div className={UI_Comp__css.bridge_wallet_options}>
-          {connectors.map((connector) => {
+          {browserConnectors.map((connector) => {
             const isTrustWallet = connector.name.toLowerCase().includes("trust");
             const imageSource = (Images as Record<string, string>)[connector.name]
               || (isTrustWallet ? (Images as Record<string, string>)["Trust Wallet"] : undefined);
@@ -229,6 +293,17 @@ export default function BridgeEvmWalletModal({
             );
           })}
         </div>
+        {walletConnectConnector && <aside className={UI_Comp__css.bridge_walletconnect_panel} aria-label="WalletConnect pairing" aria-live="polite">
+          <div className={UI_Comp__css.mobile_pairing_identity}>
+            <img className={UI_Comp__css.mobile_pairing_mark} src={(Images as Record<string, string>).WalletConnect} alt="WalletConnect" />
+            <div><strong>WalletConnect</strong><span>Scan to connect from your phone</span></div>
+          </div>
+          <div className={UI_Comp__css.mobile_qr_preview} aria-label="WalletConnect pairing QR code">
+            {walletConnectUri ? <QRCodeSVG value={walletConnectUri} size={320} level="M" marginSize={2} bgColor="#ffffff" fgColor="#010409" className={UI_Comp__css.mobile_pairing_qr} aria-label="WalletConnect pairing QR code" /> : <div className={UI_Comp__css.mobile_pairing_qr_placeholder} />}
+            {walletConnectStatus === "starting" && <div className={UI_Comp__css.mobile_pairing_overlay} role="status"><span className={UI_Comp__css.spinner} /><small>Preparing secure pairing…</small></div>}
+          </div>
+          <p className={UI_Comp__css.mobile_pairing_note}>{walletConnectStatus === "error" ? "WalletConnect pairing failed. Close and reopen this dialog to try again." : walletConnectStatus === "waiting" ? "Scan with a compatible wallet, then approve the connection." : "Preparing a WalletConnect pairing QR."}</p>
+        </aside>}
         {error && <div className={UI_Comp__css.error_message} role="alert">{error}</div>}
         <p className={UI_Comp__css.panel_note}>
           Connect your EVM wallet. The bridge continues automatically on {resolvedTargetChain}.

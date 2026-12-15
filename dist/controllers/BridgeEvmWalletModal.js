@@ -2,6 +2,7 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { useEffect, useRef, useSyncExternalStore, useState } from "react";
 import { useConnect } from "wagmi";
+import { QRCodeSVG } from "qrcode.react";
 import Images from "../config/Image.json";
 import { UI_Comp__css } from "../css";
 import { isEvmEnvironmentConfigured } from "../config/walletConfig";
@@ -86,13 +87,80 @@ export default function BridgeEvmWalletModal({ open: controlledOpen, onClose: co
     const { connectors, connectAsync } = useConnect();
     const [pendingConnector, setPendingConnector] = useState();
     const [error, setError] = useState();
+    const [walletConnectUri, setWalletConnectUri] = useState();
+    const [walletConnectStatus, setWalletConnectStatus] = useState("idle");
+    const walletConnectAttempt = useRef(undefined);
     const description = note ?? `Connect your EVM wallet. The bridge continues automatically on ${resolvedTargetChain}.`;
+    const walletConnectConnector = connectors.find((connector) => connector.name.toLowerCase().includes("walletconnect"));
+    const browserConnectors = connectors.filter((connector) => !connector.name.toLowerCase().includes("walletconnect"));
+    const stopWalletConnect = () => {
+        const attempt = walletConnectAttempt.current;
+        if (!attempt)
+            return;
+        attempt.cancelled = true;
+        walletConnectAttempt.current = undefined;
+        attempt.connector.emitter.off("message", attempt.onMessage);
+        setWalletConnectUri(undefined);
+        setWalletConnectStatus("idle");
+        void attempt.connector.disconnect().catch(() => undefined);
+    };
+    const connectWalletConnect = async (connector) => {
+        setError(undefined);
+        setWalletConnectUri(undefined);
+        setWalletConnectStatus("starting");
+        const attempt = {
+            connector,
+            cancelled: false,
+            onMessage: (message) => {
+                if (message.type === "display_uri" && typeof message.data === "string") {
+                    setWalletConnectUri(message.data);
+                    setWalletConnectStatus("waiting");
+                }
+            },
+        };
+        walletConnectAttempt.current = attempt;
+        connector.emitter.on("message", attempt.onMessage);
+        try {
+            if (!isEvmEnvironmentConfigured())
+                throw new Error("EVM is not configured. Add an EVM network and asset to the provider configuration.");
+            const connection = await connectAsync({ connector });
+            connector.emitter.off("message", attempt.onMessage);
+            if (attempt.cancelled)
+                return;
+            walletConnectAttempt.current = undefined;
+            const connectedAddress = connection.accounts?.[0];
+            await prepareConnectedWallet(connector, sessionRequest?.routeId, sessionRequest?.from, sessionRequest?.to);
+            onConnected?.(connectedAddress);
+            if (connectedAddress && sessionRequest)
+                resolveBridgeWalletSession(connectedAddress);
+            onClose();
+        }
+        catch (connectionError) {
+            connector.emitter.off("message", attempt.onMessage);
+            if (attempt.cancelled)
+                return;
+            walletConnectAttempt.current = undefined;
+            const message = connectionError instanceof Error ? connectionError.message : "WalletConnect pairing failed.";
+            setError(message);
+            setWalletConnectStatus("error");
+            onConnectionError?.(message);
+            if (sessionRequest)
+                rejectBridgeWalletSession(message);
+        }
+    };
     useEffect(() => {
         if (!open) {
             setPendingConnector(undefined);
             setError(undefined);
+            stopWalletConnect();
         }
     }, [open]);
+    useEffect(() => {
+        if (!open || !walletConnectConnector)
+            return;
+        void connectWalletConnect(walletConnectConnector);
+        return () => stopWalletConnect();
+    }, [open, walletConnectConnector]);
     useEffect(() => {
         if (recoveryStarted.current || typeof window === "undefined")
             return;
@@ -116,6 +184,7 @@ export default function BridgeEvmWalletModal({ open: controlledOpen, onClose: co
     if (!open)
         return null;
     const connect = async (connector) => {
+        stopWalletConnect();
         setPendingConnector(connector.uid);
         setError(undefined);
         try {
@@ -141,7 +210,7 @@ export default function BridgeEvmWalletModal({ open: controlledOpen, onClose: co
             setPendingConnector(undefined);
         }
     };
-    return (_jsx("div", { className: UI_Comp__css.bridge_modal_container, role: "presentation", children: _jsxs("section", { className: UI_Comp__css.bridge_modal, role: "dialog", "aria-modal": "true", "aria-labelledby": "cordy-bridge-wallet-title", children: [_jsxs("div", { className: UI_Comp__css.bridge_modal_header, children: [_jsxs("div", { children: [_jsx("p", { className: UI_Comp__css.eyebrow, children: "CORDY MINIKIT \u00B7 EVM DESTINATION" }), _jsx("h2", { id: "cordy-bridge-wallet-title", children: resolvedTitle })] }), _jsx("button", { className: UI_Comp__css.close_button, type: "button", onClick: onClose, "aria-label": "Close EVM wallet connection dialog", children: "\u00D7" })] }), _jsx("p", { className: UI_Comp__css.modal_description, children: description }), _jsx("div", { className: UI_Comp__css.bridge_wallet_options, children: connectors.map((connector) => {
+    return (_jsx("div", { className: UI_Comp__css.bridge_modal_container, role: "presentation", children: _jsxs("section", { className: UI_Comp__css.bridge_modal, role: "dialog", "aria-modal": "true", "aria-labelledby": "cordy-bridge-wallet-title", children: [_jsxs("div", { className: UI_Comp__css.bridge_modal_header, children: [_jsxs("div", { children: [_jsx("p", { className: UI_Comp__css.eyebrow, children: "CORDY MINIKIT \u00B7 EVM DESTINATION" }), _jsx("h2", { id: "cordy-bridge-wallet-title", children: resolvedTitle })] }), _jsx("button", { className: UI_Comp__css.close_button, type: "button", onClick: onClose, "aria-label": "Close EVM wallet connection dialog", children: "\u00D7" })] }), _jsx("p", { className: UI_Comp__css.modal_description, children: description }), _jsx("div", { className: UI_Comp__css.bridge_wallet_options, children: browserConnectors.map((connector) => {
                         const isTrustWallet = connector.name.toLowerCase().includes("trust");
                         const imageSource = Images[connector.name]
                             || (isTrustWallet ? Images["Trust Wallet"] : undefined);
@@ -150,7 +219,7 @@ export default function BridgeEvmWalletModal({ open: controlledOpen, onClose: co
                             && !ALWAYS_AVAILABLE_CONNECTOR_NAMES.has(connector.name)
                             && !isTrustWallet;
                         return (_jsx(BridgeWalletOption, { connector: connector, displayName: displayName, imageSource: imageSource, imageUnavailable: imageUnavailable, isPending: pendingConnector === connector.uid, disabled: Boolean(pendingConnector), onClick: () => void connect(connector) }, connector.uid));
-                    }) }), error && _jsx("div", { className: UI_Comp__css.error_message, role: "alert", children: error }), _jsxs("p", { className: UI_Comp__css.panel_note, children: ["Connect your EVM wallet. The bridge continues automatically on ", resolvedTargetChain, "."] })] }) }));
+                    }) }), walletConnectConnector && _jsxs("aside", { className: UI_Comp__css.bridge_walletconnect_panel, "aria-label": "WalletConnect pairing", "aria-live": "polite", children: [_jsxs("div", { className: UI_Comp__css.mobile_pairing_identity, children: [_jsx("img", { className: UI_Comp__css.mobile_pairing_mark, src: Images.WalletConnect, alt: "WalletConnect" }), _jsxs("div", { children: [_jsx("strong", { children: "WalletConnect" }), _jsx("span", { children: "Scan to connect from your phone" })] })] }), _jsxs("div", { className: UI_Comp__css.mobile_qr_preview, "aria-label": "WalletConnect pairing QR code", children: [walletConnectUri ? _jsx(QRCodeSVG, { value: walletConnectUri, size: 320, level: "M", marginSize: 2, bgColor: "#ffffff", fgColor: "#010409", className: UI_Comp__css.mobile_pairing_qr, "aria-label": "WalletConnect pairing QR code" }) : _jsx("div", { className: UI_Comp__css.mobile_pairing_qr_placeholder }), walletConnectStatus === "starting" && _jsxs("div", { className: UI_Comp__css.mobile_pairing_overlay, role: "status", children: [_jsx("span", { className: UI_Comp__css.spinner }), _jsx("small", { children: "Preparing secure pairing\u2026" })] })] }), _jsx("p", { className: UI_Comp__css.mobile_pairing_note, children: walletConnectStatus === "error" ? "WalletConnect pairing failed. Close and reopen this dialog to try again." : walletConnectStatus === "waiting" ? "Scan with a compatible wallet, then approve the connection." : "Preparing a WalletConnect pairing QR." })] }), error && _jsx("div", { className: UI_Comp__css.error_message, role: "alert", children: error }), _jsxs("p", { className: UI_Comp__css.panel_note, children: ["Connect your EVM wallet. The bridge continues automatically on ", resolvedTargetChain, "."] })] }) }));
 }
 function BridgeWalletOption({ connector, displayName, imageSource, imageUnavailable, isPending, disabled, onClick, }) {
     const [installed, setInstalled] = useState(!imageUnavailable);
