@@ -1,43 +1,21 @@
 {
   "networks": [
     {
-      "chainId": 968,
-      "name": "BOT Chain Testnet",
-      "nativeCurrency": { "name": "BOT", "symbol": "BOT", "decimals": 18 },
-      "rpcUrl": "https://rpc.bohr.life",
-      "blockExplorerUrl": "https://scan.bohr.life/",
-      "swapRouterAddress": "0xD6425a02f0845B8D99e349C34D2E7A576E177345",
-      "swapV3": {
-        "routerAddress": "0x07032d47A1b9f8460cBeE9dC17c1d3E438693929",
-        "quoterAddress": "0x034A705b36067cff99ABf5C662Be881cBd8d0176",
-        "feeTiers": [500, 3000, 10000],
-        "routerType": "swapRouter"
-      },
-      "wrappedNativeTokenAddress": "0xD5452816194a3784dBa983426cCe7c122F4abd30"
-    },
-    {
-      "chainId": 97,
-      "name": "BNB Smart Chain Testnet",
-      "nativeCurrency": { "name": "Test BNB", "symbol": "tBNB", "decimals": 18 },
-      "rpcUrl": "https://bsc-testnet-dataseed.bnbchain.org",
-      "blockExplorerUrl": "https://testnet.bscscan.com/"
-    },
-    {
       "chainId": 11155111,
       "name": "Ethereum Sepolia",
       "nativeCurrency": { "name": "Sepolia Ether", "symbol": "ETH", "decimals": 18 },
       "rpcUrl": "https://ethereum-sepolia-rpc.publicnode.com",
-      "blockExplorerUrl": "https://sepolia.etherscan.io/"
+      "blockExplorerUrl": "https://sepolia.etherscan.io/",
+      "swapV3": {
+        "routerAddress": "0x3bFA4769FB09eefC5a80d6E87c3B9C650f7Ae48E",
+        "quoterAddress": "0xEd1f6473345F45b75F8179591dd5bA1888cf2FB3",
+        "feeTiers": [500, 3000, 10000],
+        "routerType": "swapRouter"
+      },
+      "wrappedNativeTokenAddress": "0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14"
     }
   ],
   "evm": {
-    "968": [
-      {
-        "symbol": "USDT",
-        "contractAddress": "0x75edC9335175Fc0552D51D48439F229c10420fe3",
-        "decimals": 6
-      }
-    ],
     "11155111": [
       {
         "symbol": "USDT",
@@ -48,12 +26,6 @@
         "symbol": "USDC",
         "contractAddress": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
         "decimals": 6
-      }
-    ],
-    "97": [
-      {
-        "symbol": "USDT",
-        "contractAddress": "0x5d012516D129Ab3aE7673FE32E5ABFCD9be4d086"
       }
     ]
   }
