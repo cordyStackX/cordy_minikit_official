@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Added Solana native SOL and configured SPL token transfers using the connected Wallet Standard wallet; recipient token accounts are created when needed.
+- Fixed EVM-to-Solana CCTP burns to encode the destination USDC associated token account (ATA), as required by Circle's Solana receiver. This applies to configured Devnet and Mainnet routes; it cannot change recipients in burns already submitted.
 - Corrected the Sepolia demo swap configuration to use the `SwapRouter02` call format for its configured Uniswap router.
 - Added the 0.01% V3 fee tier to the Sepolia demo and set its swap example to ETH → USDC; bridge-test USDT may not have a Uniswap pool.
 - Stellar-origin bridge transactions now use the paired Varial Mobile wallet to sign standard Stellar bridge deposits and Stellar CCTP approvals/burns when mobile pairing is active.
@@ -12,6 +14,8 @@
 - Added Solana Wallet Standard discovery and wallet connection for the configured cluster (`mainnet`, `devnet`, or `testnet`).
 - Added SIWS sign-in with a signed-message fallback and server-side signature verification.
 - Added Solana native SOL and configured SPL-token balance reads, with optional custom RPC configuration.
+- Added Solana `cordy.swap()` support with Jupiter routing on Mainnet and configured Orca Whirlpool pools on Devnet. The shared `tolerancePercent` argument controls slippage, and Wallet Standard signs the swap transaction. The demo Devnet route is SOL ↔ `devUSDC`; Solana Testnet has no configured route.
+- Orca Devnet configuration now lists only Whirlpool addresses; the SDK matches pools against the mints in the configured Solana assets.
 - Added wallet-family switches (`evm`, `stellar`, and `solana`) so applications can disable wallet families they do not use; all remain enabled by default.
 - Added composable provider configuration for unified assets or separate wallet, EVM, Non-EVM, and bridge config objects.
 - Added Theme 2, a bottom-anchored wallet sheet with EVM and Non-EVM navigation that follows the existing light/dark palette.
@@ -41,7 +45,7 @@
 
 ### Limitations
 
-- Solana transfer and swap support are not implemented; Solana bridging remains out of scope.
+- Solana CCTP bridges are configured for Devnet ↔ Sepolia and Mainnet ↔ Ethereum Mainnet. Solana swaps support Mainnet through Jupiter and configured Devnet Orca pools; Solana Testnet has no configured route.
 - WalletConnect signing requires the connected EVM chain to be configured in Cordy. BOT Chain testnet sign-in could not be verified during this work because `https://rpc.bohr.life` returned HTTP 503 when checked.
 - Stellar QR sign-in uses the connected WalletConnect session to sign Cordy's existing SEP-10 challenge, then sends the signed XDR to the existing server-side verifier. Varial Mobile signing and the authenticated Stellar dashboard session were confirmed on the deployed demo.
 - Apps that enable both EVM and Stellar WalletConnect must configure different project IDs with `walletConnectProjectId` and `stellarWalletConnectProjectId`.
@@ -50,7 +54,9 @@
 
 ### Validation
 
+- Root `pnpm run build` passed after adding the Solana Mainnet and Devnet swap paths; the test suite was not run.
 - Root `pnpm run build` passed after the wallet UI and Stellar SEP-10 changes.
+- Root `pnpm run build` and `git diff --check` passed after fixing the EVM-to-Solana CCTP mint recipient.
 - `demo` `pnpm run build` passed; static generation emitted a non-fatal `indexedDB is not defined` warning.
 - TypeScript check and `git diff --check` passed after WalletConnect module isolation and diagnostic logging.
 

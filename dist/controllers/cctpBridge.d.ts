@@ -21,6 +21,7 @@ export declare function cctpResumeStellarToEvm(burnHash: string, route: CordyBri
     transactionHash?: string;
     alreadyReceived?: boolean;
 }>;
+export declare function cctpResumeEvmToSolana(burnHash: string, route: CordyBridgeRouteConfig, from: CordyBridgeSide, to: CordyBridgeSide, recipient: string): Promise<string>;
 export declare function cctpBridge(amount: string, from: CordyBridgeSide, to: CordyBridgeSide, recipient: string, route: CordyBridgeRouteConfig): Promise<CordyBridgeResult>;
 export {};
 //# sourceMappingURL=cctpBridge.d.ts.map

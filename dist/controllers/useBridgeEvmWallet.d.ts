@@ -5,8 +5,8 @@ export type BridgeEvmWalletRequest = {
     to: "internal" | "external";
     recipient: string;
     sourceChainId?: number;
-    sourceNetworkType: "evm" | "stellar";
-    destinationNetworkType: "evm" | "stellar";
+    sourceNetworkType: "evm" | "stellar" | "solana";
+    destinationNetworkType: "evm" | "stellar" | "solana";
 };
 export type UseBridgeEvmWalletOptions = {
     onResume: (request: BridgeEvmWalletRequest, address: string) => Promise<void> | void;

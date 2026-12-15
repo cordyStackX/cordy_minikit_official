@@ -9,7 +9,7 @@ export type CordyTransferOptions = {
 export type CordyTransferResult = {
     success: boolean;
     asset?: string;
-    network?: "evm" | "stellar";
+    network?: "evm" | "stellar" | "solana";
     transactionHash?: string;
     error?: string;
 };
@@ -26,7 +26,7 @@ export type CordyBalanceResult = {
 };
 export type CordySwapResult = {
     success: boolean;
-    network?: "evm" | "stellar";
+    network?: "evm" | "stellar" | "solana";
     from?: string;
     to?: string;
     amountIn?: string;
@@ -37,7 +37,7 @@ export type CordySwapResult = {
     error?: string;
 };
 export type CordySwapOptions = {
-    /** Select one router family or compare configured V2 and V3 quotes. Defaults to auto. */
+    /** EVM only: select one router family or compare configured V2 and V3 quotes. Defaults to auto. */
     version?: "auto" | "v2" | "v3";
     /** Restrict this call's V3 quote search to these fee tiers. Defaults to the network's configured feeTiers. */
     feeTiers?: number[];
@@ -72,7 +72,7 @@ export declare function cordy_bridge(amount: number | string, from: CordyBridgeS
 export declare function cordy_resumeBridge(): Promise<CordyBridgeResult>;
 /** Read the full-precision balance for the active wallet and selected asset. */
 export declare function cordy_balance(options?: CordyBalanceOptions): Promise<CordyBalanceResult>;
-/** Swap two configured assets using the active EVM or Stellar wallet. */
+/** Swap two configured assets using the active EVM, Stellar, or Solana wallet. */
 export declare function cordy_swap(amount: number | string, from: string, to: string, tolerancePercent?: number, options?: CordySwapOptions): Promise<CordySwapResult>;
 /** Configure a caller-owned JSON asset registry (unified or separated) before requesting transfers. */
 export declare function cordy_configure(options: CordyConfigInput): void;

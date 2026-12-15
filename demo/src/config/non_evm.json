@@ -24,7 +24,10 @@
     }
   ],
   "solanaNetwork": {
-    "cluster": "devnet"
+    "cluster": "devnet",
+    "orcaPools": [
+      "3KBZiL2g8C7tiJ32hTv5v3KM7aK9htpqTw4cTXz1HvPt"
+    ]
   },
   "solana": [
     {
@@ -38,6 +41,27 @@
       "mint": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
       "decimals": 6,
       "cluster": "devnet"
+    },
+    {
+      "symbol": "devUSDC",
+      "type": "spl",
+      "mint": "BRjpCHtyQLNCo8gqRUr8jtdAj5AjPYQaoqbvcZiHok1k",
+      "decimals": 6,
+      "cluster": "devnet"
+    },
+    {
+      "symbol": "USDT",
+      "type": "spl",
+      "mint": "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+      "decimals": 6,
+      "cluster": "mainnet"
+    },
+    {
+      "symbol": "USDC",
+      "type": "spl",
+      "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "decimals": 6,
+      "cluster": "mainnet"
     }
   ]
 }

@@ -2,8 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BridgeEvmWalletModal, cordy, useConsSession, type CordyBridgeConfig } from "@cordystackx/cordy_minikit";
+import { useChainId } from "wagmi";
+import { BridgeEvmWalletModal, cordy, useConsSession, type CordyBridgeConfig, type CordyNonEvmConfig } from "@cordystackx/cordy_minikit";
 import bridgeJson from "@/config/bridge.json";
+import nonEvmJson from "@/config/non_evm.json";
+import evmJson from "@/config/evm.json";
+import type { CordyEvmConfig } from "@cordystackx/cordy_minikit";
 
 type SampleResult = {
   title: string;
@@ -17,10 +21,15 @@ const DEMO_V3_FEE_TIERS = [
   { value: 10000, label: "1.00%" },
 ];
 const DEMO_BRIDGE_ROUTES = (bridgeJson as CordyBridgeConfig).routes ?? [];
+const DEMO_NON_EVM_CONFIG = nonEvmJson as CordyNonEvmConfig;
+const DEMO_EVM_CONFIG = evmJson as CordyEvmConfig;
+const DEMO_SOLANA_CLUSTER = DEMO_NON_EVM_CONFIG.solanaNetwork?.cluster ?? "mainnet";
+const DEMO_SOLANA_TO_ASSET = DEMO_SOLANA_CLUSTER === "devnet" ? "devUSDC" : "USDC";
 
 export default function Dashboard() {
   const router = useRouter();
   const authSession = useConsSession();
+  const chainId = useChainId();
   const isEvmWallet = authSession.chain === "evm";
   const isStellarWallet = authSession.chain === "stellar";
   const isSolanaWallet = authSession.chain === "solana";
@@ -44,10 +53,31 @@ export default function Dashboard() {
   const sourceMinimumAmount = sourceNetwork && "minimumAmountExclusive" in sourceNetwork
     ? sourceNetwork.minimumAmountExclusive
     : undefined;
+  const balanceAssets = isEvmWallet
+    ? Array.from(new Set([
+        ...((DEMO_EVM_CONFIG.networks ?? []).find((network) => network.chainId === chainId)?.nativeCurrency.symbol
+          ? [(DEMO_EVM_CONFIG.networks ?? []).find((network) => network.chainId === chainId)!.nativeCurrency.symbol]
+          : []),
+        ...(DEMO_EVM_CONFIG.evm?.[String(chainId)] ?? []).map((token) => token.symbol),
+      ]))
+    : isStellarWallet
+      ? Array.from(new Set((DEMO_NON_EVM_CONFIG.stellar ?? []).map((token) => token.symbol)))
+      : isSolanaWallet
+        ? Array.from(new Set((DEMO_NON_EVM_CONFIG.solana ?? [])
+            .filter((token) => !token.cluster || token.cluster === DEMO_SOLANA_CLUSTER)
+            .map((token) => token.symbol)))
+        : [];
 
   useEffect(() => {
     if (!authSession.loading && !authSession.authenticated) router.replace("/");
   }, [authSession.authenticated, authSession.loading, router]);
+
+  useEffect(() => {
+    if (isSolanaWallet) {
+      setSwapFrom("SOL");
+      setSwapTo(DEMO_SOLANA_TO_ASSET);
+    }
+  }, [isSolanaWallet]);
 
   async function readBalance(symbol?: string) {
     setBusy(true);
@@ -62,16 +92,12 @@ export default function Dashboard() {
   }
 
   async function runSwap() {
-    if (isSolanaWallet) {
-      setResult({ title: "Solana swap", data: { success: false, error: "Solana swap support is not available yet." } });
-      return;
-    }
     setBusy(true);
     try {
       const swap = isEvmWallet
         ? await cordy.swap(amount, swapFrom, swapTo, 0.5, { version: swapVersion, feeTiers: swapFeeTiers })
         : await cordy.swap(amount, swapFrom, swapTo, 0.5);
-      const networkLabel = swap.network === "stellar" ? "Stellar" : "EVM";
+      const networkLabel = isStellarWallet ? "Stellar" : isSolanaWallet ? "Solana" : "EVM";
       setResult({ title: `${networkLabel} swap · ${swapFrom} → ${swapTo}`, data: swap });
     } finally {
       setBusy(false);
@@ -172,13 +198,12 @@ export default function Dashboard() {
           </div>
           <span className="demo-tag">Full precision</span>
         </div>
-        <p className="demo-help">Reads the default EVM token, native ETH/tBNB, test USDT, or Stellar XLM. EVM networks include Ethereum Sepolia and BNB Smart Chain Testnet; test USDT is configured on both for bridge testing.</p>
+        <p className="demo-help">Choose from the assets configured for the connected wallet family and network.</p>
         <div className="demo-button-row">
           <button type="button" onClick={() => void readBalance()} disabled={busy}>Default asset</button>
-          <button type="button" onClick={() => void readBalance("BOT")} disabled={busy}>BOT</button>
-          <button type="button" onClick={() => void readBalance("WBOT")} disabled={busy}>WBOT</button>
-          <button type="button" onClick={() => void readBalance("USDT")} disabled={busy}>USDT</button>
-          <button type="button" onClick={() => void readBalance("USDC")} disabled={busy}>USDC</button>
+          {balanceAssets.map((symbol) => (
+            <button key={symbol} type="button" onClick={() => void readBalance(symbol)} disabled={busy}>{symbol}</button>
+          ))}
         </div>
         <pre className="demo-code">{`const result = await cordy.balance();
 console.log(result.network, result.balance, result.asset);`}</pre>
@@ -192,7 +217,7 @@ console.log(result.network, result.balance, result.asset);`}</pre>
           </div>
           <span className="demo-tag">Wallet confirmation required</span>
         </div>
-        <p className="demo-help">Enter configured asset symbols. EVM swaps can choose V2, V3, or auto and select V3 pool fees. Stellar uses a Horizon path payment. Solana swaps are not available yet.</p>
+        <p className="demo-help">Enter configured asset symbols. EVM uses configured V2/V3 routers, Stellar uses a Horizon path payment, and Solana routes through Jupiter on Mainnet or the configured Orca pool on Devnet.</p>
         <div className="demo-form-grid">
           <label>
             Amount to swap
@@ -233,21 +258,23 @@ console.log(result.network, result.balance, result.asset);`}</pre>
           </div>
           <p className="demo-help">These are pool fees, not slippage. Sepolia test USDT is configured for bridge testing and may not have a swap pool. Try ETH → USDC first; the selected fee tier must also have liquidity.</p>
         </fieldset>}
-        {isSolanaWallet && <p className="demo-help">Solana swap support is not available yet.</p>}
-        <button className="demo-primary-button" type="button" onClick={() => void runSwap()} disabled={busy || !authSession.chain || isSolanaWallet || (isEvmWallet && swapVersion !== "v2" && swapFeeTiers.length === 0)}>
-          {busy ? "Preparing swap…" : isSolanaWallet ? "Solana swaps unavailable" : `Swap ${swapFrom || "…"} to ${swapTo || "…"}`}
+        {isSolanaWallet && <p className="demo-help">Solana {DEMO_SOLANA_CLUSTER}: {DEMO_SOLANA_CLUSTER === "mainnet" ? "Jupiter finds a Mainnet route automatically." : "Orca uses the configured Devnet SOL/devUSDC pool. The Circle Devnet USDC mint has no pool configured here."}</p>}
+        <button className="demo-primary-button" type="button" onClick={() => void runSwap()} disabled={busy || !authSession.chain || (isEvmWallet && swapVersion !== "v2" && swapFeeTiers.length === 0)}>
+          {busy ? "Preparing swap…" : `Swap ${swapFrom || "…"} to ${swapTo || "…"}`}
         </button>
         <pre className="demo-code">{isEvmWallet
           ? `const result = await cordy.swap("${amount || "1"}", "${swapFrom}", "${swapTo}", 0.5, {\n  version: "${swapVersion}",\n  feeTiers: [${swapFeeTiers.join(", ")}],\n});`
           : isStellarWallet
             ? `const result = await cordy.swap("${amount || "1"}", "${swapFrom}", "${swapTo}", 0.5);`
-            : "// Connect an EVM or Stellar wallet to swap."}</pre>
+            : isSolanaWallet
+              ? `const result = await cordy.swap("${amount || "1"}", "${swapFrom}", "${swapTo}", 0.5);`
+              : "// Connect a wallet to swap."}</pre>
         <p className="demo-help">{isEvmWallet
           ? "Each EVM network needs compatible routers, QuoterV2, fee tiers, token addresses, and liquidity. Auto picks the best configured V2/V3 quote."
           : isStellarWallet
             ? "Stellar asks Horizon for a strict-send path and matching trustlines. EVM router versions and V3 pool fees do not apply."
             : isSolanaWallet
-              ? "Solana swaps are not implemented yet."
+              ? "The same tolerance argument controls slippage on both Solana routes. Mainnet swaps use Jupiter; Devnet swaps use Orca and require the configured pool tokens."
               : "Connect a wallet to see swap options for its network."}</p>
       </section>
 
@@ -259,15 +286,18 @@ console.log(result.network, result.balance, result.asset);`}</pre>
           </div>
           <span className="demo-tag">Wallet approval required</span>
         </div>
-        <p className="demo-help">The active wallet selects EVM or Stellar. Keep EVM on BOT Chain for this demo’s USDT entry, or connect Freighter on the configured Stellar network for USDC. Transfers require wallet approval.</p>
+        <p className="demo-help">The active wallet selects the transfer network. Choose an asset configured for that wallet and approve the transfer in your wallet.</p>
         <div className="demo-form-grid">
           <label>
             Amount
             <input value={amount} onChange={(event) => setAmount(event.target.value)} inputMode="decimal" />
           </label>
           <label>
-            Asset symbol <span>(optional)</span>
-            <input value={asset} onChange={(event) => setAsset(event.target.value)} placeholder="Default asset" />
+            Asset symbol
+            <select value={asset} onChange={(event) => setAsset(event.target.value)} disabled={busy || !authSession.chain}>
+              <option value="">Default asset</option>
+              {balanceAssets.map((symbol) => <option key={symbol} value={symbol}>{symbol}</option>)}
+            </select>
           </label>
           <label className="demo-recipient-field">
             Recipient address
@@ -288,7 +318,7 @@ console.log(result.network, result.balance, result.asset);`}</pre>
           </div>
           <span className="demo-tag">{selectedBridgeRoute?.name ?? "No bridge route configured"}</span>
         </div>
-        <p className="demo-help">Choose a configured route, then choose the source network. Cordy burns the source token, waits for Circle attestation, and mints it on the destination network. This demo uses testnet tokens only.</p>
+        <p className="demo-help">Choose a configured route, then choose the source network. Cordy burns the source token, waits for Circle attestation, and mints it on the destination network. Solana Devnet ↔ Sepolia is the test route; the configured Mainnet route uses real USDC.</p>
         <div className="demo-form-grid">
           <label>
             Bridge route
@@ -314,7 +344,7 @@ console.log(result.network, result.balance, result.asset);`}</pre>
             <input
               value={bridgeRecipient}
               onChange={(event) => setBridgeRecipient(event.target.value)}
-              placeholder={selectedBridgeRoute?.[bridgeFrom === "internal" ? "external" : "internal"].networkType === "stellar" ? "G…" : "0x…"}
+              placeholder={destinationNetwork?.networkType === "stellar" ? "G…" : destinationNetwork?.networkType === "solana" ? "Base58 address" : "0x…"}
               autoComplete="off"
             />
           </label>

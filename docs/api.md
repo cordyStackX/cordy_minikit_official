@@ -49,7 +49,7 @@ The result has `success`, `walletDisconnected`, and an optional `error`. A serve
 
 Set `cons_session={true}` on `ConnectWalletBT` to require sign-in before navigation. Cordy requests a short-lived, domain-bound challenge and prompts the connected wallet to sign it: EVM wallets sign SIWE (EIP-4361); Stellar wallets sign a SEP-10 challenge transaction; Solana wallets use Sign In With Solana (SIWS), falling back to the plain `signMessage` feature when the wallet has no `solana:signIn` support. The server verifies the Solana signature and challenge fields before issuing the 24-hour HTTP-only session cookie. Rejected or invalid signatures do not navigate.
 
-Solana wallet discovery uses Wallet Standard. Choose the Solana cluster in `assets.solanaNetwork.cluster` (`mainnet`, `devnet`, or `testnet`); it defaults to `mainnet`. Solana support in this release covers wallet connection and sign-in. Solana balance, transfer, swap, and bridge operations are not available yet.
+Solana wallet discovery uses Wallet Standard. Choose the Solana cluster in `assets.solanaNetwork.cluster` (`mainnet`, `devnet`, or `testnet`); it defaults to `mainnet`. `cordy.transfer(amount, recipient, { asset })` transfers native SOL or a configured SPL token on the selected cluster. For Token-2022 assets, set the asset's `programId`; transfer-fee or transfer-hook extensions may require wallet/program-specific support beyond a standard checked transfer. `cordy.swap(amount, from, to, tolerancePercent)` uses Jupiter on Mainnet and configured Orca Whirlpool pools on Devnet. The same `tolerancePercent` controls slippage on both paths. Configure Devnet `orcaPools` as a list of Whirlpool addresses. Cordy reads each pool's mints and matches them against the `solana[]` asset config, where each token mint is defined once. Add a pool address for each available pair you want to route. Solana bridge operations are not available yet.
 
 ### 1. Create the server instance
 
@@ -196,6 +196,7 @@ const selectedPools = await cordy.swap("10", "USDT", "BOT", 0.5, {
   feeTiers: [500, 3000],
 }); // 0.5% slippage; quote only V3 pools with 0.05% or 0.30% fees
 const stellarResult = await cordy.swap("10", "USDC", "XLM"); // Stellar example
+const solanaResult = await cordy.swap("0.05", "SOL", "devUSDC", 0.5); // Devnet Orca example
 ```
 
 The optional fourth argument is the slippage tolerance percentage. `1` means **1% tolerance**, so the minimum output is 99% of the current quote. If omitted, the default is 1%. Values must be from 0% up to, but not including, 100%.
@@ -203,6 +204,8 @@ The optional fourth argument is the slippage tolerance percentage. `1` means **1
 Both assets must exist in the configured list for the wallet's current network. A missing asset returns `{ success: false, error }`. The result includes the input, estimated output, network, and transaction hash.
 
 For EVM, configure a V2-compatible `swapRouterAddress`, a V3-compatible `swapV3` router and QuoterV2, or both. With both configured, the default `auto` mode compares available quotes and uses the best output. To select a version explicitly, pass a fifth argument: `cordy.swap("10", "USDT", "BOT", 1, { version: "v3" })`. To limit V3 quote search for one call, pass `feeTiers`, such as `{ version: "v3", feeTiers: [500, 3000] }`. Per-call tiers override the network's configured `swapV3.feeTiers`; omit them to use the configured tiers (or defaults `[500, 3000, 10000]`). With `version: "auto"`, V2 is still compared against the selected V3 tiers. These values select which pools to quote; they do not set slippage or create pools. Common values are `500` = 0.05%, `3000` = 0.30%, and `10000` = 1.00% pool fee. A tier must be enabled and have a pool for the token pair on that DEX. The fourth argument remains the slippage tolerance percentage. Add compatible router and quote contracts for each chain; support is configuration-driven and does not discover routers or guarantee liquidity on every network. If either asset is the chain's native currency, configure `wrappedNativeTokenAddress`. The optional fourth argument controls slippage tolerance and defaults to 1%. Stellar swaps use Horizon strict-send paths and set a 1% minimum-output tolerance. Stellar asset swaps need a valid available order-book path; the example uses `XLM`, not `XML`.
+
+For Solana, the `solanaNetwork.cluster` selects the route: Jupiter on `mainnet` or Orca on `devnet`. `orcaPools` contains Whirlpool addresses; Cordy reads each pool's token mints and matches the selected assets using their `solana[]` configuration. The fourth argument controls slippage for either route. The demo's Devnet pool uses `SOL` and `devUSDC`; its Circle Devnet `USDC` mint is a separate asset without a configured Orca pool. To use another pair, configure both assets and add the corresponding pool address. Solana `options.version` and `options.feeTiers` are EVM-only and ignored by the Solana route. Solana Testnet swaps are not configured.
 
 ## `cordy.bridge(amount, from, to, recipient, options?)`
 

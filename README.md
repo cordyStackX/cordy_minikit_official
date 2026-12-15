@@ -1,7 +1,7 @@
 <div align="center">
   <img src="https://raw.githubusercontent.com/cordyStackX/cordy_minikit_official/21cb17b5569b79b29545da80da33d82625e26c7b/assets/cordy-logo.svg" alt="Cordy Minikit logo" width="160" />
   <h1>Cordy Minikit</h1>
-  <p>Typed Web3 toolkit for EVM, Stellar, and Solana wallet access, server-verified sign-in, balances, transfers, swaps, and bridges. Solana currently supports connection and SIWS sign-in.</p>
+  <p>Typed Web3 toolkit for EVM, Stellar, and Solana wallet access, server-verified sign-in, balances, transfers, swaps, and bridges. Solana supports wallet connection, SIWS sign-in, balances, native SOL and SPL token transfers, and swaps.</p>
 </div>
 
 ## Configuration highlights
@@ -125,7 +125,7 @@ With `cons_session={true}`, `ConnectWalletBT` requests a wallet signature, verif
 
 `cordy.bridge()` is a supported API in 3.1.0. Configure routes in `assets.bridge.routes`; pass `{ routeId }` when more than one route is configured. The demo includes BOT Chain Testnet ↔ Sepolia and BOT Chain Testnet ↔ BNB Testnet validator routes, plus Stellar Testnet ↔ Sepolia CCTP for USDC. EVM validator delivery is asynchronous; CCTP completes through attestation and destination mint. See the [bridge route configuration](./docs/environment.md#bridge-routes), [API example](./docs/api.md#cordybridgeamount-from-to-recipient-options), and [Use Cordy functions in your app](./docs/recipes.md).
 
-`cordy.swap(amount, from, to, tolerancePercent?, options?)` is available for configured EVM and Stellar assets. EVM networks can configure a V2 `swapRouterAddress`, V3 `swapV3` router and QuoterV2, or both. The default `auto` mode compares configured quotes; use `{ version: "v2" }` or `{ version: "v3" }` to choose explicitly. Pass `feeTiers: [500, 3000]` in the options to override the configured V3 tiers for one call; with `version: "auto"`, V2 is still compared against only those selected V3 tiers. The tiers `500`, `3000`, and `10000` correspond to pool fees of 0.05%, 0.30%, and 1.00%. Every network needs compatible deployments, fee tiers, token addresses, and available liquidity. Native EVM swaps also need `wrappedNativeTokenAddress`. Stellar swaps use Horizon strict-send path payments and require a live liquidity path. The tolerance argument is a percentage: `1` means 1% tolerance, and omission defaults to 1%.
+`cordy.swap(amount, from, to, tolerancePercent?, options?)` supports configured EVM and Stellar assets, plus Solana Mainnet and Devnet swaps. EVM networks can configure a V2 `swapRouterAddress`, V3 `swapV3` router and QuoterV2, or both. The default `auto` mode compares configured quotes; use `{ version: "v2" }` or `{ version: "v3" }` to choose explicitly. Pass `feeTiers: [500, 3000]` in the options to override the configured V3 tiers for one call; with `version: "auto"`, V2 is still compared against only those selected V3 tiers. The tiers `500`, `3000`, and `10000` correspond to pool fees of 0.05%, 0.30%, and 1.00%. Every network needs compatible deployments, fee tiers, token addresses, and available liquidity. Native EVM swaps also need `wrappedNativeTokenAddress`. Stellar swaps use Horizon strict-send path payments and require a live liquidity path. Solana uses Jupiter on Mainnet and the Orca pools configured in `solanaNetwork.orcaPools` on Devnet. The tolerance argument is a percentage: `1` means 1% tolerance, and omission defaults to 1%.
 
 ## Links
 

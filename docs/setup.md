@@ -135,7 +135,7 @@ The active wallet is selected by the last successful connection:
 - Stellar: Varial (using the compatible Freighter API).
 - Solana: installed Wallet Standard wallets. The default cluster is `mainnet`; set `solanaNetwork.cluster` to `devnet` or `testnet` when needed.
 
-Solana currently supports wallet connection and SIWS sign-in. SOL balances, transfers, swaps, and bridges will be added in a later step.
+Solana supports wallet connection, SIWS sign-in, native/SPL balance reads and transfers, and swaps. Transfers use the connected Wallet Standard wallet; swaps use Jupiter on Mainnet and configured Orca pools on Devnet. Solana bridges are not available yet.
 
 Solana Wallet Standard support currently requires Node.js 22 or newer in the app build environment.
 
@@ -164,7 +164,10 @@ Solana Wallet Standard support currently requires Node.js 22 or newer in the app
   },
   "solanaNetwork": {
     "cluster": "devnet",
-    "rpcUrl": "https://api.devnet.solana.com"
+    "rpcUrl": "https://api.devnet.solana.com",
+    "orcaPools": [
+      "3KBZiL2g8C7tiJ32hTv5v3KM7aK9htpqTw4cTXz1HvPt"
+    ]
   },
   "evm": {
     "1": [
@@ -193,12 +196,28 @@ Solana Wallet Standard support currently requires Node.js 22 or newer in the app
       "mint": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
       "decimals": 6,
       "cluster": "devnet"
+    },
+    {
+      "symbol": "devUSDC",
+      "type": "spl",
+      "mint": "BRjpCHtyQLNCo8gqRUr8jtdAj5AjPYQaoqbvcZiHok1k",
+      "decimals": 6,
+      "cluster": "devnet"
+    },
+    {
+      "symbol": "USDC",
+      "type": "spl",
+      "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "decimals": 6,
+      "cluster": "mainnet"
     }
   ]
 }
 ```
 
 Group EVM assets under their numeric chain ID. Add another chain as another key, such as `"11155111": [...]`. Use the exact contract address for the target chain. A wallet balance in another network or another token contract is not interchangeable.
+
+Solana uses Jupiter routing on Mainnet. On Devnet, `solanaNetwork.orcaPools` lists Orca Whirlpool addresses only. Cordy reads each pool's mints and matches them against the mint addresses in the `solana[]` asset list, so the mint is configured once. The demo's Devnet example swaps SOL and `devUSDC` through the configured Orca pool. Its separate Circle Devnet `USDC` mint has no matching pool configured. To swap another pair, add its asset mints to `solana[]` and add the corresponding Orca Whirlpool address. Change `solanaNetwork.cluster` to `mainnet` and connect a Mainnet wallet to use Jupiter with Mainnet USDC. Solana Testnet does not have a configured swap route.
 
 Create separate WalletConnect project IDs for EVM and Stellar: use
 `walletConnectProjectId` for EVM and `stellarWalletConnectProjectId` for

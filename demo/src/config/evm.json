@@ -1,6 +1,13 @@
 {
   "networks": [
     {
+      "chainId": 1,
+      "name": "Ethereum Mainnet",
+      "nativeCurrency": { "name": "Ether", "symbol": "ETH", "decimals": 18 },
+      "rpcUrl": "https://ethereum-rpc.publicnode.com",
+      "blockExplorerUrl": "https://etherscan.io/"
+    },
+    {
       "chainId": 11155111,
       "name": "Ethereum Sepolia",
       "nativeCurrency": { "name": "Sepolia Ether", "symbol": "ETH", "decimals": 18 },
@@ -23,6 +30,13 @@
     }
   ],
   "evm": {
+    "1": [
+      {
+        "symbol": "USDC",
+        "contractAddress": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+        "decimals": 6
+      }
+    ],
     "11155111": [
       {
         "symbol": "USDT",

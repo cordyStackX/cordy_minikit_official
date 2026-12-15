@@ -29,8 +29,10 @@ export type EvmNetworkConfig = {
     wrappedNativeTokenAddress?: string;
 };
 export type CordyBridgeNetworkConfig = {
-    networkType: "evm" | "stellar";
+    networkType: "evm" | "stellar" | "solana";
     chainId?: number;
+    cluster?: "mainnet" | "devnet" | "testnet";
+    rpcUrl?: string;
     domain?: number;
     networkName: string;
     bridgeAddress?: string;
@@ -83,6 +85,8 @@ export type StellarNetworkConfig = {
 export type SolanaNetworkConfig = {
     cluster?: "mainnet" | "devnet" | "testnet";
     rpcUrl?: string;
+    /** Devnet Whirlpool addresses. Token mints come from the `solana` asset list; Mainnet uses Jupiter. */
+    orcaPools?: string[];
 };
 export type SolanaAssetConfig = {
     symbol: string;

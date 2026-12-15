@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAccount, useSwitchChain } from "wagmi";
 export function bridgeRequestNeedsEvmWallet(request) {
     return request.sourceNetworkType === "evm"
-        || (request.sourceNetworkType === "stellar" && request.destinationNetworkType === "evm");
+        || ((request.sourceNetworkType === "stellar" || request.sourceNetworkType === "solana") && request.destinationNetworkType === "evm");
 }
 export function useBridgeEvmWallet({ onResume, onCancel, onError }) {
     const { address, status } = useAccount();

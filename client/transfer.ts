@@ -4,10 +4,12 @@ import { Asset, BASE_FEE, Horizon, Memo, Operation, StrKey, TransactionBuilder }
 import { getNetworkDetails, requestAccess, signTransaction as freighterSignTransaction } from "@stellar/varial-sdk";
 import { BrowserProvider, Contract, formatUnits, isAddress, JsonRpcProvider, parseUnits, type Eip1193Provider } from "ethers";
 import { address as toSolanaAddress, createSolanaRpc } from "@solana/kit";
+import { getWallets } from "@wallet-standard/app";
+import { Connection, PublicKey, SystemProgram, Transaction, VersionedTransaction } from "@solana/web3.js";
 import { getActiveWagmiConfig } from "../config/walletConfig";
 import { readTokenBalance } from "../controllers/Get_Balance";
 import loadStellarBalance from "../controllers/loadStellarBalance";
-import { cctpBridge, cctpResumeStellarToEvm, disconnectCctpEvmWallets, getStellarCctpRecoveryRecords, removeStellarCctpRecoveryRecord } from "../controllers/cctpBridge";
+import { cctpBridge, cctpResumeEvmToSolana, cctpResumeStellarToEvm, disconnectCctpEvmWallets, getStellarCctpRecoveryRecords, removeStellarCctpRecoveryRecord } from "../controllers/cctpBridge";
 import tokenAbi from "../config/ERC20_ABI.json";
 import { setCordyRuntimeConfig } from "./runtimeConfig";
 import { waitForBridgeEvmWallet } from "../controllers/bridgeWalletSession";
@@ -30,7 +32,7 @@ export type CordyTransferOptions = {
 export type CordyTransferResult = {
   success: boolean;
   asset?: string;
-  network?: "evm" | "stellar";
+  network?: "evm" | "stellar" | "solana";
   transactionHash?: string;
   error?: string;
 };
@@ -50,7 +52,7 @@ export type CordyBalanceResult = {
 
 export type CordySwapResult = {
   success: boolean;
-  network?: "evm" | "stellar";
+  network?: "evm" | "stellar" | "solana";
   from?: string;
   to?: string;
   amountIn?: string;
@@ -62,7 +64,7 @@ export type CordySwapResult = {
 };
 
 export type CordySwapOptions = {
-  /** Select one router family or compare configured V2 and V3 quotes. Defaults to auto. */
+  /** EVM only: select one router family or compare configured V2 and V3 quotes. Defaults to auto. */
   version?: "auto" | "v2" | "v3";
   /** Restrict this call's V3 quote search to these fee tiers. Defaults to the network's configured feeTiers. */
   feeTiers?: number[];
@@ -596,7 +598,6 @@ export async function cordy_bridge(
 ): Promise<CordyBridgeResult> {
   let disconnectEvmAfterCctp = false;
   try {
-    if (getActiveWallet() === "solana") throw new Error("Solana bridge support is not available yet.");
     const normalized = normalizedAmount(amount);
     const route = resolveBridgeRoute(configuredAssets?.bridge, options.routeId);
     const sourceConfig = route[from];
@@ -614,11 +615,11 @@ export async function cordy_bridge(
     // CCTP may use an EVM wallet on either side. Always release it after the
     // bridge settles, including when a wallet transaction is rejected/cancelled.
     disconnectEvmAfterCctp = route.protocol === "cctp" && (
-      (sourceConfig.networkType === "stellar" && destinationConfig.networkType === "evm") ||
-      (sourceConfig.networkType === "evm" && destinationConfig.networkType === "stellar")
+      ((sourceConfig.networkType === "stellar" || sourceConfig.networkType === "solana") && destinationConfig.networkType === "evm") ||
+      (sourceConfig.networkType === "evm" && (destinationConfig.networkType === "stellar" || destinationConfig.networkType === "solana"))
     );
     const needsEvmWallet = sourceConfig.networkType === "evm"
-      || (route.protocol === "cctp" && sourceConfig.networkType === "stellar" && destinationConfig.networkType === "evm");
+      || (route.protocol === "cctp" && (sourceConfig.networkType === "stellar" || sourceConfig.networkType === "solana") && destinationConfig.networkType === "evm");
     if (needsEvmWallet) {
       const walletConfig = getActiveWagmiConfig();
       const current = walletConfig.state.current;
@@ -639,6 +640,10 @@ export async function cordy_bridge(
       if (!recipient && destinationConfig.networkType === "evm") {
         recipient = connectedAddress;
       }
+    }
+    if (!recipient && destinationConfig.networkType === "solana") {
+      recipient = getActiveSolanaAddress() ?? "";
+      if (!recipient) throw new Error("Connect the destination Solana wallet before starting the CCTP bridge.");
     }
 
     if (route.protocol === "cctp") {
@@ -671,10 +676,17 @@ export async function cordy_resumeBridge(): Promise<CordyBridgeResult> {
     const route = resolveBridgeRoute(configuredAssets?.bridge, recovery.routeId);
     const source = route[recovery.from];
     const destination = route[recovery.to];
-    if (!source || source.networkType !== "stellar" || !destination || destination.networkType !== "evm") {
-      throw new Error("The saved recovery record does not match a Stellar-to-EVM CCTP route.");
+    if (source?.networkType === "evm" && destination?.networkType === "solana") {
+      requireWalletFamilyEnabled("solana");
+      if (!recovery.recipient) throw new Error("The saved EVM-to-Solana CCTP recovery record has no destination address.");
+      const transactionHash = await cctpResumeEvmToSolana(recovery.burnTransactionHash, route, recovery.from, recovery.to, recovery.recipient);
+      removeStellarCctpRecoveryRecord(recovery.burnTransactionHash);
+      return { success: true, from: recovery.from, to: recovery.to, routeId: route.id, routeName: route.name, amount: recovery.amount, asset: recovery.asset, fromNetwork: recovery.fromNetwork, toNetwork: recovery.toNetwork, burnTransactionHash: recovery.burnTransactionHash, transactionHash, status: "submitted" };
     }
-    requireWalletFamilyEnabled("stellar");
+    if (!source || (source.networkType !== "stellar" && source.networkType !== "solana") || !destination || destination.networkType !== "evm") {
+      throw new Error("The saved recovery record does not match a non-EVM-to-EVM CCTP route.");
+    }
+    requireWalletFamilyEnabled(source.networkType);
     requireWalletFamilyEnabled("evm");
     disconnectEvmAfterResume = true;
     const walletConfig = getActiveWagmiConfig();
@@ -688,7 +700,7 @@ export async function cordy_resumeBridge(): Promise<CordyBridgeResult> {
         to: recovery.to,
         recipient: recovery.recipient ?? "",
         sourceChainId: destination.chainId,
-        sourceNetworkType: "stellar",
+        sourceNetworkType: source.networkType,
         destinationNetworkType: "evm",
       });
     }
@@ -846,6 +858,192 @@ const DEFAULT_SOLANA_RPC_URLS: Record<"mainnet" | "devnet" | "testnet", string> 
   testnet: "https://api.testnet.solana.com",
 };
 
+const SOLANA_WALLET_STORAGE_KEY = "cordy_minikit_solana_wallet";
+const SOLANA_WRAPPED_NATIVE_MINT = "So11111111111111111111111111111111111111112";
+
+function resolveSolanaSwapAsset(symbol: string, cluster: "mainnet" | "devnet" | "testnet"): SolanaAssetConfig {
+  const matches = (configuredAssets?.solana ?? []).filter((asset) =>
+    asset.symbol.toLowerCase() === symbol.toLowerCase() && (!asset.cluster || asset.cluster === cluster),
+  );
+  if (matches.length > 1) throw new Error(`More than one ${symbol} asset matches Solana (${cluster}); make the JSON entries unique.`);
+  const asset = matches[0] ?? (symbol.toLowerCase() === "sol" ? { symbol: "SOL", type: "native" as const, decimals: 9 } : undefined);
+  if (!asset) throw new Error(`No ${symbol} asset is configured for Solana (${cluster}).`);
+  return asset;
+}
+
+function solanaMint(asset: SolanaAssetConfig): string {
+  return asset.type === "native" ? SOLANA_WRAPPED_NATIVE_MINT : asset.mint;
+}
+
+function base64ToBytes(encoded: string): Uint8Array {
+  const binary = atob(encoded);
+  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+  }
+  return btoa(binary);
+}
+
+function getSolanaWalletForSigning(cluster: "mainnet" | "devnet" | "testnet") {
+  const address = getActiveSolanaAddress();
+  if (!address || typeof window === "undefined") throw new Error("No Solana wallet is currently connected.");
+  const walletName = window.localStorage.getItem(SOLANA_WALLET_STORAGE_KEY);
+  const wallet = getWallets().get().find((candidate) => candidate.name === walletName);
+  const account = wallet?.accounts.find((candidate) => candidate.address === address && candidate.chains.includes(`solana:${cluster}`));
+  const feature = wallet?.features["solana:signTransaction"] as {
+    signTransaction: (...inputs: { account: typeof account; transaction: Uint8Array; chain: string }[]) => Promise<readonly { signedTransaction: Uint8Array }[]>;
+  } | undefined;
+  if (!wallet || !account || !feature) throw new Error(`The connected Solana wallet cannot sign transactions for ${cluster}. Reconnect it on that network.`);
+
+  const publicKey = new PublicKey(address);
+  const sign = async <T extends Transaction | VersionedTransaction>(transaction: T): Promise<T> => {
+    const serialized = transaction instanceof VersionedTransaction
+      ? transaction.serialize()
+      : transaction.serialize({ requireAllSignatures: false, verifySignatures: false });
+    const [result] = await feature.signTransaction({ account, transaction: new Uint8Array(serialized), chain: `solana:${cluster}` });
+    if (!result?.signedTransaction) throw new Error("The Solana wallet did not return a signed transaction.");
+    return (transaction instanceof VersionedTransaction
+      ? VersionedTransaction.deserialize(result.signedTransaction)
+      : Transaction.from(result.signedTransaction)) as T;
+  };
+
+  return {
+    address,
+    publicKey,
+    signTransaction: sign,
+    signAllTransactions: async <T extends Transaction | VersionedTransaction>(transactions: T[]) => Promise.all(transactions.map(sign)),
+  };
+}
+
+async function swapSolanaJupiter(
+  amount: string,
+  fromSymbol: string,
+  toSymbol: string,
+  tolerancePercent: number,
+  cluster: "mainnet" | "devnet" | "testnet",
+): Promise<CordySwapResult> {
+  if (cluster !== "mainnet") throw new Error("Jupiter swaps are available on Solana Mainnet only. Devnet swaps use configured Orca pools.");
+  const fromAsset = resolveSolanaSwapAsset(fromSymbol, cluster);
+  const toAsset = resolveSolanaSwapAsset(toSymbol, cluster);
+  const inputMint = solanaMint(fromAsset);
+  const outputMint = solanaMint(toAsset);
+  if (inputMint === outputMint) throw new Error("Choose two different Solana assets to swap.");
+  const rawAmount = parseUnits(amount, fromAsset.decimals ?? 9).toString();
+  const toleranceBps = Math.round(tolerancePercent * 100);
+  const params = new URLSearchParams({
+    inputMint,
+    outputMint,
+    amount: rawAmount,
+    taker: getActiveSolanaAddress() ?? "",
+    slippageBps: String(toleranceBps),
+    maxSupportedTransactionVersion: "0",
+  });
+  const orderResponse = await fetch(`https://api.jup.ag/swap/v2/order?${params.toString()}`);
+  const order = await orderResponse.json() as { transaction?: string | null; requestId?: string; outAmount?: string; error?: string; errorMessage?: string };
+  if (!orderResponse.ok || !order.transaction || !order.requestId) {
+    throw new Error(order.errorMessage || order.error || "Jupiter could not find a route for this Solana token pair.");
+  }
+
+  const wallet = getSolanaWalletForSigning(cluster);
+  const unsigned = VersionedTransaction.deserialize(base64ToBytes(order.transaction));
+  const signed = await wallet.signTransaction(unsigned);
+  const executeResponse = await fetch("https://api.jup.ag/swap/v2/execute", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ signedTransaction: bytesToBase64(signed.serialize()), requestId: order.requestId }),
+  });
+  const execution = await executeResponse.json() as { status?: string; signature?: string; error?: string; errorMessage?: string; outputAmountResult?: string };
+  if (!executeResponse.ok || execution.status !== "Success" || !execution.signature) {
+    throw new Error(execution.errorMessage || execution.error || "Jupiter could not complete the Solana swap.");
+  }
+
+  return {
+    success: true,
+    network: "solana",
+    from: fromAsset.symbol,
+    to: toAsset.symbol,
+    amountIn: amount,
+    estimatedAmountOut: formatUnits(execution.outputAmountResult ?? order.outAmount ?? "0", toAsset.decimals ?? 9),
+    transactionHash: execution.signature,
+  };
+}
+
+async function swapSolanaOrca(
+  amount: string,
+  fromSymbol: string,
+  toSymbol: string,
+  tolerancePercent: number,
+  cluster: "mainnet" | "devnet" | "testnet",
+): Promise<CordySwapResult> {
+  if (cluster !== "devnet") throw new Error("Orca swap routing is configured for Solana Devnet only.");
+  const fromAsset = resolveSolanaSwapAsset(fromSymbol, cluster);
+  const toAsset = resolveSolanaSwapAsset(toSymbol, cluster);
+  const inputMint = solanaMint(fromAsset);
+  const outputMint = solanaMint(toAsset);
+  if (inputMint === outputMint) throw new Error("Choose two different Solana assets to swap.");
+  const configuredPools = configuredAssets?.solanaNetwork?.orcaPools ?? [];
+  if (!configuredPools.length) throw new Error("No Orca Devnet pools are configured.");
+
+  const wallet = getSolanaWalletForSigning(cluster);
+  const rpcUrl = configuredAssets?.solanaNetwork?.rpcUrl || DEFAULT_SOLANA_RPC_URLS.devnet;
+  const [{ WhirlpoolContext, buildWhirlpoolClient, swapQuoteByInputToken, ORCA_WHIRLPOOL_PROGRAM_ID }, { Percentage }, { default: BN }] = await Promise.all([
+    import("@orca-so/whirlpools-sdk"),
+    import("@orca-so/common-sdk"),
+    import("bn.js"),
+  ]);
+  const connection = new Connection(rpcUrl, "confirmed");
+  const context = WhirlpoolContext.from(connection, wallet, undefined, undefined, {
+    accountResolverOptions: { createWrappedSolAccountMethod: "keypair", allowPDAOwnerAddress: false, createAtaMethod: "createIdempotent" },
+  });
+  const client = buildWhirlpoolClient(context);
+  let pool: Awaited<ReturnType<typeof client.getPool>> | undefined;
+  for (const poolAddress of configuredPools) {
+    const candidate = await client.getPool(new PublicKey(poolAddress));
+    const { tokenMintA, tokenMintB } = candidate.getData();
+    const matchesPair =
+      (tokenMintA.toBase58() === inputMint && tokenMintB.toBase58() === outputMint) ||
+      (tokenMintA.toBase58() === outputMint && tokenMintB.toBase58() === inputMint);
+    if (matchesPair) {
+      pool = candidate;
+      break;
+    }
+  }
+  if (!pool) throw new Error(`No configured Orca Devnet pool contains ${fromAsset.symbol} and ${toAsset.symbol}.`);
+  const inputAmount = new BN(parseUnits(amount, fromAsset.decimals ?? 9).toString());
+  const slippage = Percentage.fromFraction(Math.round(tolerancePercent * 100), 10000);
+  const quote = await swapQuoteByInputToken(
+    pool,
+    inputMint,
+    inputAmount,
+    slippage,
+    ORCA_WHIRLPOOL_PROGRAM_ID.toBase58(),
+    context.fetcher,
+  );
+  const transaction = await pool.swap(quote, wallet.publicKey);
+  const signature = await transaction.buildAndExecute();
+
+  return {
+    success: true,
+    network: "solana",
+    from: fromAsset.symbol,
+    to: toAsset.symbol,
+    amountIn: amount,
+    estimatedAmountOut: formatUnits(quote.estimatedAmountOut.toString(), toAsset.decimals ?? 9),
+    transactionHash: signature,
+  };
+}
+
+async function swapSolana(amount: string, from: string, to: string, tolerancePercent: number): Promise<CordySwapResult> {
+  const cluster = configuredAssets?.solanaNetwork?.cluster ?? "mainnet";
+  if (cluster === "mainnet") return swapSolanaJupiter(amount, from, to, tolerancePercent, cluster);
+  if (cluster === "devnet") return swapSolanaOrca(amount, from, to, tolerancePercent, cluster);
+  throw new Error("Solana swaps are configured for Mainnet (Jupiter) and Devnet (Orca); Solana Testnet has no configured swap route.");
+}
+
 async function readSolanaBalance(requestedSymbol?: string): Promise<CordyBalanceResult> {
   const cluster = configuredAssets?.solanaNetwork?.cluster ?? "mainnet";
   const rpcUrl = configuredAssets?.solanaNetwork?.rpcUrl || DEFAULT_SOLANA_RPC_URLS[cluster];
@@ -896,6 +1094,94 @@ async function readSolanaBalance(requestedSymbol?: string): Promise<CordyBalance
     balance: formatUnits(rawTotal, asset.decimals),
     asset: asset.symbol,
   };
+}
+
+async function transferSolana(amount: string, recipient: string, requestedSymbol?: string): Promise<CordyTransferResult> {
+  const cluster = configuredAssets?.solanaNetwork?.cluster ?? "mainnet";
+  const clusterAssets = (configuredAssets?.solana ?? []).filter((asset) => !asset.cluster || asset.cluster === cluster);
+  const asset = requestedSymbol
+    ? resolveSolanaSwapAsset(requestedSymbol, cluster)
+    : clusterAssets[0] ?? { symbol: "SOL", type: "native" as const, decimals: 9 };
+  const decimals = asset.type === "native" ? asset.decimals ?? 9 : asset.decimals;
+  const rawAmount = parseUnits(amount, decimals);
+  if (rawAmount <= 0n) throw new Error("Transfer amount must be greater than zero.");
+
+  let recipientKey: PublicKey;
+  try {
+    recipientKey = new PublicKey(recipient);
+  } catch {
+    throw new Error("Recipient must be a valid Solana address.");
+  }
+
+  const wallet = getSolanaWalletForSigning(cluster);
+  const rpcUrl = configuredAssets?.solanaNetwork?.rpcUrl || DEFAULT_SOLANA_RPC_URLS[cluster];
+  const connection = new Connection(rpcUrl, "confirmed");
+  const latestBlockhash = await connection.getLatestBlockhash("confirmed");
+  const transaction = new Transaction({
+    feePayer: wallet.publicKey,
+    recentBlockhash: latestBlockhash.blockhash,
+  });
+
+  if (asset.type === "native") {
+    if (rawAmount > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("SOL amount exceeds the supported transfer range.");
+    transaction.add(SystemProgram.transfer({
+      fromPubkey: wallet.publicKey,
+      toPubkey: recipientKey,
+      lamports: Number(rawAmount),
+    }));
+  } else {
+    const {
+      ASSOCIATED_TOKEN_PROGRAM_ID,
+      TOKEN_PROGRAM_ID,
+      TOKEN_2022_PROGRAM_ID,
+      createAssociatedTokenAccountInstruction,
+      createTransferCheckedInstruction,
+      getAssociatedTokenAddress,
+      getAccount,
+    } = await import("@solana/spl-token");
+    const mint = new PublicKey(asset.mint);
+    const tokenProgramId = asset.programId ? new PublicKey(asset.programId) : TOKEN_PROGRAM_ID;
+    if (!tokenProgramId.equals(TOKEN_PROGRAM_ID) && !tokenProgramId.equals(TOKEN_2022_PROGRAM_ID)) {
+      throw new Error("The configured SPL token program is not supported for transfers.");
+    }
+    const sourceTokenAccount = await getAssociatedTokenAddress(mint, wallet.publicKey, false, tokenProgramId, ASSOCIATED_TOKEN_PROGRAM_ID);
+    const destinationTokenAccount = await getAssociatedTokenAddress(mint, recipientKey, false, tokenProgramId, ASSOCIATED_TOKEN_PROGRAM_ID);
+    let sourceAccount;
+    try {
+      sourceAccount = await getAccount(connection, sourceTokenAccount, "confirmed", tokenProgramId);
+    } catch {
+      throw new Error(`The connected wallet has no ${asset.symbol} token account.`);
+    }
+    if (sourceAccount.amount < rawAmount) throw new Error(`Insufficient ${asset.symbol} balance for this transfer.`);
+
+    const destinationInfo = await connection.getAccountInfo(destinationTokenAccount, "confirmed");
+    if (!destinationInfo) {
+      transaction.add(createAssociatedTokenAccountInstruction(
+        wallet.publicKey,
+        destinationTokenAccount,
+        recipientKey,
+        mint,
+        tokenProgramId,
+        ASSOCIATED_TOKEN_PROGRAM_ID,
+      ));
+    }
+    transaction.add(createTransferCheckedInstruction(
+      sourceTokenAccount,
+      mint,
+      destinationTokenAccount,
+      wallet.publicKey,
+      rawAmount,
+      asset.decimals,
+      [],
+      tokenProgramId,
+    ));
+  }
+
+  const signed = await wallet.signTransaction(transaction);
+  const signature = await connection.sendRawTransaction(signed.serialize());
+  const confirmation = await connection.confirmTransaction({ ...latestBlockhash, signature }, "confirmed");
+  if (confirmation.value.err) throw new Error(`Solana transfer failed on ${cluster}: ${JSON.stringify(confirmation.value.err)}`);
+  return { success: true, asset: asset.symbol, network: "solana", transactionHash: signature };
 }
 
 /** Read the full-precision balance for the active wallet and selected asset. */
@@ -1213,7 +1499,7 @@ async function swapStellar(amount: string, fromSymbol: string, toSymbol: string,
   };
 }
 
-/** Swap two configured assets using the active EVM or Stellar wallet. */
+/** Swap two configured assets using the active EVM, Stellar, or Solana wallet. */
 export async function cordy_swap(
   amount: number | string,
   from: string,
@@ -1226,7 +1512,7 @@ export async function cordy_swap(
     const normalized = normalizedAmount(amount);
     const activeWallet = getActiveWallet();
     requireWalletFamilyEnabled(activeWallet);
-    if (activeWallet === "solana") throw new Error("Solana swap support is not available yet.");
+    if (activeWallet === "solana") return await swapSolana(normalized, from, to, tolerancePercent);
     return activeWallet === "stellar"
       ? await swapStellar(normalized, from, to, tolerancePercent)
       : await swapEvm(normalized, from, to, tolerancePercent, options);
@@ -1250,7 +1536,7 @@ export async function cordy_transfer(
     const normalized = normalizedAmount(amount);
     const activeWallet = getActiveWallet();
     requireWalletFamilyEnabled(activeWallet);
-    if (activeWallet === "solana") throw new Error("Solana transfer support is not available yet.");
+    if (activeWallet === "solana") return await transferSolana(normalized, recipient, options.asset);
     return activeWallet === "stellar"
       ? await transferStellar(normalized, recipient, options.asset, options.memo)
       : await transferEvm(normalized, recipient, options.asset);

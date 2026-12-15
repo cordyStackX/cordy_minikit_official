@@ -72,7 +72,10 @@ import bridge from "./bridge.json";
   ],
   "solanaNetwork": {
     "cluster": "devnet",
-    "rpcUrl": "https://api.devnet.solana.com"
+    "rpcUrl": "https://api.devnet.solana.com",
+    "orcaPools": [
+      "3KBZiL2g8C7tiJ32hTv5v3KM7aK9htpqTw4cTXz1HvPt"
+    ]
   },
   "solana": [
     { "symbol": "SOL", "type": "native", "decimals": 9 },
@@ -82,12 +85,26 @@ import bridge from "./bridge.json";
       "mint": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
       "decimals": 6,
       "cluster": "devnet"
+    },
+    {
+      "symbol": "devUSDC",
+      "type": "spl",
+      "mint": "BRjpCHtyQLNCo8gqRUr8jtdAj5AjPYQaoqbvcZiHok1k",
+      "decimals": 6,
+      "cluster": "devnet"
+    },
+    {
+      "symbol": "USDC",
+      "type": "spl",
+      "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "decimals": 6,
+      "cluster": "mainnet"
     }
   ]
 }
 ```
 
-For Solana, `solanaNetwork.cluster` selects `"mainnet"`, `"devnet"`, or `"testnet"` (defaulting to `"mainnet"`), and `rpcUrl` provides an optional RPC endpoint. The `solana[]` array declares native `SOL` (`type: "native"`) and SPL tokens (`type: "spl"`, with `mint`, `decimals`, optional `cluster`, and optional `programId`). Solana currently supports wallet connection and SIWS sign-in; SOL and SPL balances, transfers, swaps, and bridges are not implemented yet.
+For Solana, `solanaNetwork.cluster` selects `"mainnet"`, `"devnet"`, or `"testnet"` (defaulting to `"mainnet"`), and `rpcUrl` provides an optional RPC endpoint. The `solana[]` array declares native `SOL` (`type: "native"`) and SPL tokens (`type: "spl"`, with `mint`, `decimals`, optional `cluster`, and optional `programId`). Cordy supports native SOL and standard SPL token transfers, using Wallet Standard transaction signing; set `programId` for Token-2022 mints. On Devnet, `solanaNetwork.orcaPools` is a list of Whirlpool addresses; Cordy reads their token mints and matches the configured `solana[]` assets. Add an Orca pool address for each available pair you want to route. Mainnet uses Jupiter; Testnet has no configured swap route. Solana bridges are not supported.
 
 `walletConnectProjectId` is a public client identifier, not a secret. `networks` provides the EVM chain ID, RPC, currency, explorer, and optional swap contracts. `swapRouterAddress` configures a V2-compatible router; `swapV3` configures a V3-compatible router and QuoterV2. Its `feeTiers` list is the default set queried by V3 swaps. A `cordy.swap()` call can override this list with `options.feeTiers` to choose pools for that call; common values are `500` (0.05%), `3000` (0.30%), and `10000` (1.00%). Tiers must match pools deployed by that DEX for the selected token pair. Group each EVM token or native asset under its numeric chain ID in `evm`, for example `"1": [...]` and `"11155111": [...]`.
 

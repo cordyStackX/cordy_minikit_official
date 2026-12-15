@@ -1,6 +1,6 @@
 # Cordy Minikit 3.1.1 Documentation
 
-Cordy Minikit provides EVM, Stellar, and Solana wallet access, server-verified sign-in, EVM/Stellar asset operations, and configured EVM/Stellar bridge flows. Solana wallet connection and SIWS sign-in are available; Solana balances, transfers, swaps, and bridges are not implemented yet.
+Cordy Minikit provides EVM, Stellar, and Solana wallet access, server-verified sign-in, EVM/Stellar/Solana asset operations, configured EVM/Stellar bridge flows, and Solana swaps. Solana supports native SOL and configured SPL token transfers, plus Jupiter swaps on Mainnet and configured Orca pools on Devnet. Solana bridges are not implemented yet.
 
 ## Start here
 
@@ -26,12 +26,12 @@ The package does not create wallet accounts or guarantee liquidity or bridge del
 | `cordy.cons_disconnect()` | Current | Clear the server session and disconnect connected wallets. |
 | `cordy.transfer()` | Current | Transfer a configured EVM or Stellar asset. |
 | `cordy.balance()` | Current | Read the active wallet's native or configured asset balance. |
-| `cordy.swap()` | Current | Swap configured EVM or Stellar assets; EVM supports V2/V3 selection, per-call V3 fee tiers, and automatic quote selection. |
+| `cordy.swap()` | Current | Swap configured EVM, Stellar, or Solana assets; Solana uses Jupiter on Mainnet and configured Orca pools on Devnet. |
 | `cordy.bridge()` | Current | Choose a configured EVM or CCTP route and direction; destination delivery is asynchronous unless the configured CCTP flow completes minting. |
 
 ## Current API
 
-- `cordy.swap()` — swaps configured EVM and Stellar assets; EVM can use V2, V3, or automatic quote selection for configured routers. Pass `feeTiers` in the options to choose which V3 pools are quoted for one call.
+- `cordy.swap()` — swaps configured EVM, Stellar, or Solana assets; EVM can use V2, V3, or automatic quote selection, while Solana uses Jupiter on Mainnet and configured Orca pools on Devnet.
 - `cordy.bridge()` — choose a configured EVM validator or Stellar CCTP route with `routeId`, then choose its direction. EVM validator delivery is asynchronous; CCTP completes through attestation and destination mint.
 
 EVM assets are grouped by numeric chain ID under `assets.evm`. Native EVM

@@ -10,8 +10,8 @@ export type BridgeEvmWalletRequest = {
   to: "internal" | "external";
   recipient: string;
   sourceChainId?: number;
-  sourceNetworkType: "evm" | "stellar";
-  destinationNetworkType: "evm" | "stellar";
+  sourceNetworkType: "evm" | "stellar" | "solana";
+  destinationNetworkType: "evm" | "stellar" | "solana";
 };
 
 export type UseBridgeEvmWalletOptions = {
@@ -22,7 +22,7 @@ export type UseBridgeEvmWalletOptions = {
 
 export function bridgeRequestNeedsEvmWallet(request: BridgeEvmWalletRequest): boolean {
   return request.sourceNetworkType === "evm"
-    || (request.sourceNetworkType === "stellar" && request.destinationNetworkType === "evm");
+    || ((request.sourceNetworkType === "stellar" || request.sourceNetworkType === "solana") && request.destinationNetworkType === "evm");
 }
 
 export function useBridgeEvmWallet({ onResume, onCancel, onError }: UseBridgeEvmWalletOptions) {
