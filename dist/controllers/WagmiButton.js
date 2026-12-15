@@ -29,11 +29,11 @@ export default function WalletButton({ onStatusChange, onBeforeConnect, connecto
         onStatusChange?.({ isPending: isConnecting, error: errorMsg });
     }, [isConnecting, errorMsg, onStatusChange]);
     return (_jsx(_Fragment, { children: visibleConnectors.map((connector) => (_jsx(WalletOption, { connector: connector, disabled: disabled || isConnecting, onClick: async () => {
-                onBeforeConnect?.();
                 setIsConnecting(true);
                 setErrorMsg(undefined);
                 setPendingConnector(connector);
                 try {
+                    await onBeforeConnect?.();
                     if (!isEvmEnvironmentConfigured()) {
                         throw new Error("EVM is not configured. Add an EVM network and at least one asset to the JSON passed to ProvidersClientWrapper.");
                     }

@@ -62,6 +62,21 @@ contain public network endpoints, chain IDs, and public token addresses. Never
 put private keys, signing secrets, or credentials in them. Use test networks
 and test assets when trying wallet flows.
 
+## Wallet connection behavior
+
+Cordy starts each new wallet connection from a clean app session. Before connecting
+or starting a pairing, it disconnects existing EVM, Varial Stellar, Solana, and
+mobile wallet sessions, then clears the authenticated app session. If a wallet
+cannot disconnect, Cordy stops the new connection and shows an error rather than
+continuing with overlapping wallet sessions.
+
+While a wallet is waiting for approval, wallet choices keep their names and other
+choices in the same panel are disabled. Phantom remains in the Solana list when it
+is not installed; selecting it opens Phantom's official download page. EVM wallet
+selection supports browser wallets and WalletConnect, Stellar mobile pairing uses
+Varial, and Solana mobile sign-in uses Phantom's in-app browser because Solana QR
+pairing is not supported by this demo.
+
 ## Commands
 
 ```bash

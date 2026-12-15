@@ -23,6 +23,7 @@
 - `cordy.cons_disconnect()` now asks Varial to revoke the active browser extension authorization before clearing Cordy's wallet session.
 - `cordy.cons_disconnect()` now awaits the active Solana wallet's Wallet Standard disconnect before clearing its local session.
 - Wallet names remain visible while EVM, Stellar, or Solana connections are pending; other wallet choices in the same panel are disabled until the attempt finishes.
+- Starting a new wallet connection now clears existing EVM, Varial, Solana, and mobile wallet sessions first to prevent cross-network session collisions; the attempt stops with an error if disconnect fails.
 - Successful sign-in no longer closes the paired Varial WalletConnect session; Stellar `cordy.transfer()` uses that session to sign and submits the signed transaction through Horizon.
 - `cordy.balance()` now reads the paired Varial account through Horizon without prompting for a browser extension connection.
 - Varial SEP-10 now makes one sign-only request per pairing, has no timeout or retry control, and returns to the wallet chooser on failure.

@@ -21,9 +21,11 @@ function isMobileDevice() {
 export default function StellarWalletButton({
   onConnect,
   onStatusChange,
+  onBeforeConnect,
   disabled = false,
 }: {
   onConnect?: (address: string) => void;
+  onBeforeConnect?: () => void | Promise<void>;
   disabled?: boolean;
   onStatusChange?: (status: {
     isPending: boolean;
@@ -44,6 +46,7 @@ export default function StellarWalletButton({
     onStatusChange?.({ isPending: true });
 
     try {
+      await onBeforeConnect?.();
       if (!isStellarEnvironmentConfigured()) {
         throw new Error("Stellar is not configured. Add stellarNetwork and Stellar assets to the JSON passed to ProvidersClientWrapper.");
       }

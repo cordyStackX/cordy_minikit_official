@@ -4,7 +4,7 @@ import { useState } from "react";
 import Images from "../config/Image.json";
 import { UI_Comp__css } from "../css";
 import { useSolanaWallet } from "../wagmi__providers";
-export default function SolanaWalletButton({ wallet, disabled = false, onStatusChange }) {
+export default function SolanaWalletButton({ wallet, disabled = false, onStatusChange, onBeforeConnect }) {
     const { connect } = useSolanaWallet();
     const [isPending, setIsPending] = useState(false);
     const walletIcon = wallet.name.toLowerCase().includes("phantom")
@@ -14,6 +14,7 @@ export default function SolanaWalletButton({ wallet, disabled = false, onStatusC
         setIsPending(true);
         onStatusChange?.({ isPending: true });
         try {
+            await onBeforeConnect?.();
             await connect(wallet.name);
             onStatusChange?.({ isPending: false });
         }

@@ -69,9 +69,10 @@ export default function UI_Comp() {
   const [stellarLoading, setStellarLoading] = useState(false);
   const [stellarError, setStellarError] = useState<string | undefined>();
   const [selectedRoute, setSelectedRoute] = useState<WalletRoute | null>(null);
-  const { disconnectEVM, disconnectStellar } = useDisconnectWallets();
+  const { disconnectEVM, disconnectStellar, disconnectAll } = useDisconnectWallets();
   const signingAttempt = useRef<string | null>(null);
   const signingAttemptGeneration = useRef(0);
+  const walletResetInProgress = useRef(false);
   const mobileAutoSignInAddress = useRef<string | null>(null);
   const mobileSep10AttemptAddress = useRef<string | null>(null);
   const walletConnectAttempt = useRef<WalletConnectAttempt | null>(null);
@@ -95,7 +96,7 @@ export default function UI_Comp() {
   });
   const themeTwo = walletTheme === "theme-2";
   const activeRoute = selectedRoute ?? (themeTwo ? enabledWalletRoutes[0]?.id ?? null : null);
-  const mobilePairing = useMobileWalletPairing(!themeTwo && activeRoute === "non-evm" && stellarEnabled);
+  const mobilePairing = useMobileWalletPairing(!themeTwo && activeRoute === "non-evm" && stellarEnabled && !loading && !stellarLoading);
 
   useEffect(() => {
     if (themeTwo || activeRoute !== "non-evm" || mobilePairing.state !== "paired" || !mobilePairing.address) {
@@ -174,6 +175,31 @@ export default function UI_Comp() {
       setWalletConnectStatus("error");
       setWalletConnectError(error instanceof Error ? error.message : "WalletConnect pairing failed.");
     });
+  };
+
+  const prepareFreshWalletConnection = async () => {
+    if (walletResetInProgress.current) throw new Error("Wallet reset is already in progress.");
+    walletResetInProgress.current = true;
+    stopWalletConnect();
+    try {
+      if (!(await disconnectAll(false))) {
+        throw new Error("Could not disconnect all existing wallets. Please disconnect them in their wallet apps, then try again.");
+      }
+    } finally {
+      walletResetInProgress.current = false;
+    }
+  };
+
+  const selectWalletRoute = async (route: WalletRoute) => {
+    setErrorMsg(undefined);
+    setStellarError(undefined);
+    try {
+      await prepareFreshWalletConnection();
+      setSelectedRoute(route);
+      if (route === "evm" && !themeTwo) startWalletConnect();
+    } catch (error) {
+      setErrorMsg(error instanceof Error ? error.message : "Could not reset the existing wallet connections.");
+    }
   };
 
   useEffect(() => () => {
@@ -442,13 +468,7 @@ export default function UI_Comp() {
         {!themeTwo && !activeRoute ? (
           <div className={UI_Comp__css.wallet_choices} role="group" aria-label="Wallet connection options">
             {enabledWalletRoutes.length === 0 ? <p className={UI_Comp__css.panel_note}>No wallet families are enabled. Enable EVM, Stellar, or Solana in the Cordy wallet configuration.</p> : enabledWalletRoutes.map((route) => (
-              <button key={route.id} type="button" className={UI_Comp__css.wallet_choice} onClick={() => {
-                setErrorMsg(undefined);
-                setStellarError(undefined);
-                setSelectedRoute(route.id);
-                if (route.id === "evm" && !themeTwo) startWalletConnect();
-                else stopWalletConnect();
-              }}>
+              <button key={route.id} type="button" className={UI_Comp__css.wallet_choice} onClick={() => { void selectWalletRoute(route.id); }}>
                 <span className={`${UI_Comp__css.choice_icon} ${route.id === "non-evm" ? UI_Comp__css.stellar_choice_icon : ""}`} aria-hidden="true">{route.icon}</span>
                 <span className={UI_Comp__css.choice_copy}><span className={UI_Comp__css.choice_title}>{route.title}</span><span className={UI_Comp__css.choice_subtitle}>{route.subtitle}</span></span>
                 <span className={UI_Comp__css.choice_hint}>{route.hint}</span>
@@ -470,12 +490,13 @@ export default function UI_Comp() {
                     <WalletButton
                       connectorGroup="browser"
                       disabled={loading}
-                      onBeforeConnect={stopWalletConnect}
+                      onBeforeConnect={prepareFreshWalletConnection}
                       onStatusChange={({ isPending, error }: { isPending: boolean; error?: string }) => { setLoading(isPending); setErrorMsg(error); }}
                     />
                     {themeTwo && <WalletButton
                       connectorGroup="walletconnect"
                       disabled={loading}
+                      onBeforeConnect={prepareFreshWalletConnection}
                       onStatusChange={({ isPending, error }: { isPending: boolean; error?: string }) => { setLoading(isPending); setErrorMsg(error); }}
                     />}
                   </div>
@@ -486,6 +507,7 @@ export default function UI_Comp() {
                     <div className={UI_Comp__css.wallet_options}>
                       <StellarWalletButton
                         disabled={loading || stellarLoading}
+                        onBeforeConnect={prepareFreshWalletConnection}
                         onConnect={(accountId) => {
                           window.localStorage.setItem(ACTIVE_WALLET_SESSION_KEY, "stellar");
                           window.localStorage.setItem("cordy_minikit_stellar_wallet_source", "extension");
@@ -511,12 +533,12 @@ export default function UI_Comp() {
                     <p className={UI_Comp__css.panel_label}>SOLANA WALLETS</p>
                     <div className={UI_Comp__css.wallet_options}>
                       {phantomWallet
-                        ? <SolanaWalletButton wallet={phantomWallet} disabled={loading || stellarLoading} onStatusChange={({ isPending, error }) => { setLoading(isPending); setErrorMsg(error); }} />
+                        ? <SolanaWalletButton wallet={phantomWallet} disabled={loading || stellarLoading} onBeforeConnect={prepareFreshWalletConnection} onStatusChange={({ isPending, error }) => { setLoading(isPending); setErrorMsg(error); }} />
                         : <a className={UI_Comp__css.wallet_install_link} href={links.Phantom_Download} target="_blank" rel="noreferrer">
                             <img src={Images.Phantom} alt="" aria-hidden="true" width={18} height={18} />
                             Phantom <span className={UI_Comp__css.choice_hint}>Solana</span>
                           </a>}
-                      {solanaWallets.filter((wallet) => !wallet.name.toLowerCase().includes("phantom")).map((wallet) => <SolanaWalletButton key={wallet.name} wallet={wallet} disabled={loading || stellarLoading} onStatusChange={({ isPending, error }) => { setLoading(isPending); setErrorMsg(error); }} />)}
+                      {solanaWallets.filter((wallet) => !wallet.name.toLowerCase().includes("phantom")).map((wallet) => <SolanaWalletButton key={wallet.name} wallet={wallet} disabled={loading || stellarLoading} onBeforeConnect={prepareFreshWalletConnection} onStatusChange={({ isPending, error }) => { setLoading(isPending); setErrorMsg(error); }} />)}
                     </div>
                     <p className={UI_Comp__css.panel_note}>{!themeTwo ? "On iPhone, open Cordy in Phantom’s in-app browser to connect and sign in." : "Solana sign-in uses a free message signature; it does not submit a transaction."}</p>
                   </section>}

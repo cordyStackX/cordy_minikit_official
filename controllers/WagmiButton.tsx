@@ -21,7 +21,7 @@ export default function WalletButton({
   disabled = false,
 }: {
   onStatusChange?: (status: { isPending: boolean; error?: string }) => void;
-  onBeforeConnect?: () => void;
+  onBeforeConnect?: () => void | Promise<void>;
   connectorGroup?: "all" | "browser" | "walletconnect";
   disabled?: boolean;
 }) {
@@ -48,11 +48,11 @@ export default function WalletButton({
           connector={connector}
           disabled={disabled || isConnecting}
           onClick={async () => {
-            onBeforeConnect?.();
             setIsConnecting(true);
             setErrorMsg(undefined);
             setPendingConnector(connector);
             try {
+              await onBeforeConnect?.();
               if (!isEvmEnvironmentConfigured()) {
                 throw new Error("EVM is not configured. Add an EVM network and at least one asset to the JSON passed to ProvidersClientWrapper.");
               }

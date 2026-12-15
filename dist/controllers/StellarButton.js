@@ -11,7 +11,7 @@ function isMobileDevice() {
         return false;
     return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 }
-export default function StellarWalletButton({ onConnect, onStatusChange, disabled = false, }) {
+export default function StellarWalletButton({ onConnect, onStatusChange, onBeforeConnect, disabled = false, }) {
     const [address, setAddress] = useState(null);
     const [isPending, setIsPending] = useState(false);
     const [errorMsg, setErrorMsg] = useState();
@@ -22,6 +22,7 @@ export default function StellarWalletButton({ onConnect, onStatusChange, disable
         setErrorMsg(undefined);
         onStatusChange?.({ isPending: true });
         try {
+            await onBeforeConnect?.();
             if (!isStellarEnvironmentConfigured()) {
                 throw new Error("Stellar is not configured. Add stellarNetwork and Stellar assets to the JSON passed to ProvidersClientWrapper.");
             }

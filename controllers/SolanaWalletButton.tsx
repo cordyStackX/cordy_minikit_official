@@ -6,10 +6,11 @@ import Images from "../config/Image.json";
 import { UI_Comp__css } from "../css";
 import { useSolanaWallet } from "../wagmi__providers";
 
-export default function SolanaWalletButton({ wallet, disabled = false, onStatusChange }: {
+export default function SolanaWalletButton({ wallet, disabled = false, onStatusChange, onBeforeConnect }: {
   wallet: Wallet;
   disabled?: boolean;
   onStatusChange?: (status: { isPending: boolean; error?: string }) => void;
+  onBeforeConnect?: () => void | Promise<void>;
 }) {
   const { connect } = useSolanaWallet();
   const [isPending, setIsPending] = useState(false);
@@ -21,6 +22,7 @@ export default function SolanaWalletButton({ wallet, disabled = false, onStatusC
     setIsPending(true);
     onStatusChange?.({ isPending: true });
     try {
+      await onBeforeConnect?.();
       await connect(wallet.name);
       onStatusChange?.({ isPending: false });
     } catch (error) {
