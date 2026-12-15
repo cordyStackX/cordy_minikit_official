@@ -1,5 +1,6 @@
 allowBuilds:
   '@reown/appkit': true
+  bigint-buffer: true
   bufferutil: true
   protobufjs: true
   secp256k1: true
