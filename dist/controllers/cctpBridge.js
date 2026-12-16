@@ -549,6 +549,9 @@ async function bridgeStellarToEvm(amount, from, to, recipient, route) {
             catch { /* Recovery storage may be unavailable in restricted browsers. */ }
             vaultError = await saveBridgeVaultRecord(recovery, route);
             window.dispatchEvent(new CustomEvent("cordy:stellar-cctp-burn-submitted", { detail: { transactionHash: hash } }));
+            // The source burn has been submitted. Disconnect the destination EVM
+            // wallet even while Stellar confirmation is still pending.
+            await disconnectCctpEvmWallets();
         }, async (hash) => {
             removeStellarCctpRecoveryRecord(hash);
             await removeBridgeVaultRecord(hash);
@@ -562,6 +565,7 @@ async function bridgeStellarToEvm(amount, from, to, recipient, route) {
             }
             catch { /* Recovery storage may be unavailable in restricted browsers. */ }
             vaultError = await saveBridgeVaultRecord(recovery, route) ?? vaultError;
+            await disconnectCctpEvmWallets();
             return { success: false, ...recovery, status: "pending", transactionHash: error.transactionHash, error: error.message, errorDetail: error.message, ...(vaultError ? { warning: `The burn is pending, but its local recovery record could not be saved: ${vaultError}` } : {}) };
         }
         throw error;
@@ -646,6 +650,9 @@ async function bridgeSolanaToEvm(amount, from, to, recipient, route) {
                 catch { /* Recovery storage may be unavailable in restricted browsers. */ }
                 submittedVaultError = await saveBridgeVaultRecord(recovery, route);
                 window.dispatchEvent(new CustomEvent("cordy:stellar-cctp-burn-submitted", { detail: { transactionHash: hash, ...(submittedVaultError ? { vaultError: submittedVaultError } : {}) } }));
+                // The source burn has been submitted. Disconnect the destination EVM
+                // wallet even while Solana confirmation is still pending.
+                await disconnectCctpEvmWallets();
             },
         });
     }
@@ -657,8 +664,10 @@ async function bridgeSolanaToEvm(amount, from, to, recipient, route) {
         if (/Solana CCTP transaction failed:/.test(errorDetail)) {
             removeStellarCctpRecoveryRecord(submittedBurnHash);
             await removeBridgeVaultRecord(submittedBurnHash);
+            await disconnectCctpEvmWallets();
             return { success: false, ...recovery, transactionHash: submittedBurnHash, error: errorDetail, errorDetail };
         }
+        await disconnectCctpEvmWallets();
         return {
             success: false,
             ...recovery,
