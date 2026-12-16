@@ -168,7 +168,7 @@ importers:
     dependencies:
       '@cordystackx/cordy_minikit':
         specifier: github:cordyStackX/cordy_minikit_official
-        version: https://codeload.github.com/cordyStackX/cordy_minikit_official/tar.gz/c40eb1412f5da9539a36ea797f046ccef14fae1e(e4ef68eb7a67e03d0378e6c408784a25)
+        version: https://codeload.github.com/cordyStackX/cordy_minikit_official/tar.gz/8a262329b99f4bd948d1ae5b699d1cd4389c5e14(e4ef68eb7a67e03d0378e6c408784a25)
       '@tanstack/react-query':
         specifier: ^5.108.7
         version: 5.108.7(@types/react@19.3.4)(react@19.3.0)
@@ -336,8 +336,8 @@ packages:
     peerDependencies:
       '@solana/web3.js': ^1.69.0
 
-  '@cordystackx/cordy_minikit@https://codeload.github.com/cordyStackX/cordy_minikit_official/tar.gz/c40eb1412f5da9539a36ea797f046ccef14fae1e':
-    resolution: {gitHosted: true, integrity: sha512-V5NEZChVHYLRUNjSyD8TphPEV+SKWzlAYR18WGti17Z5nbTu++gfZkaT1VVW3fJzELovUM4ta9yKA/ilnYRr/A==, tarball: https://codeload.github.com/cordyStackX/cordy_minikit_official/tar.gz/c40eb1412f5da9539a36ea797f046ccef14fae1e}
+  '@cordystackx/cordy_minikit@https://codeload.github.com/cordyStackX/cordy_minikit_official/tar.gz/8a262329b99f4bd948d1ae5b699d1cd4389c5e14':
+    resolution: {gitHosted: true, integrity: sha512-tXzFetekGZTSr93hGQiNYkYr3YHdO+mBgLssE3RQzODECP37tnpRbT26HxUOgGzZFIR76bjEkX7Gq7qeLlRmqQ==, tarball: https://codeload.github.com/cordyStackX/cordy_minikit_official/tar.gz/8a262329b99f4bd948d1ae5b699d1cd4389c5e14}
     version: 3.5.0
     peerDependencies:
       next: '>=13'
@@ -4794,7 +4794,7 @@ snapshots:
       bn.js: 5.2.5
       buffer-layout: 1.2.2
 
-  '@cordystackx/cordy_minikit@https://codeload.github.com/cordyStackX/cordy_minikit_official/tar.gz/c40eb1412f5da9539a36ea797f046ccef14fae1e(e4ef68eb7a67e03d0378e6c408784a25)':
+  '@cordystackx/cordy_minikit@https://codeload.github.com/cordyStackX/cordy_minikit_official/tar.gz/8a262329b99f4bd948d1ae5b699d1cd4389c5e14(e4ef68eb7a67e03d0378e6c408784a25)':
     dependencies:
       '@coinbase/wallet-sdk': 4.4.0(bufferutil@4.2.0)(typescript@5.9.3)(zod@4.6.7)
       '@creit.tech/stellar-wallets-kit': 2.8.0(@types/react@19.3.4)(bufferutil@4.2.0)(debug@4.4.3(supports-color@7.2.0))(fastestsmallesttextencoderdecoder@1.0.22)(near-api-js@5.1.1)(react@19.3.0)(supports-color@7.2.0)(tslib@2.9.1)(typescript@5.9.3)(use-sync-external-store@1.4.0(react@19.3.0))(zod@4.6.7)
