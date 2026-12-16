@@ -195,26 +195,29 @@ function getActiveWallet() {
     if (typeof window === "undefined")
         throw new Error("Transfers must be started in the browser.");
     const selected = window.localStorage.getItem(ACTIVE_WALLET_SESSION_KEY);
-    if (selected === "stellar")
-        return "stellar";
-    if (selected === "solana")
-        return "solana";
-    if (selected === "evm")
-        return "evm";
     const walletConfig = getActiveWagmiConfig();
     const current = walletConfig.state.current;
-    if (current && walletConfig.state.connections.has(current))
+    const evmConnected = Boolean(current && walletConfig.state.connections.has(current));
+    if (selected === "evm" && evmConnected)
         return "evm";
+    let stellarAddress;
     try {
         const stored = JSON.parse(window.localStorage.getItem(STELLAR_WALLET_STORAGE_KEY) || "null");
-        if (stored?.address)
-            return "stellar";
+        stellarAddress = stored?.address;
     }
     catch {
         // Ignore invalid stale wallet state and report that no wallet is active below.
     }
+    if (selected === "stellar" && stellarAddress)
+        return "stellar";
+    if (selected === "solana" && getActiveSolanaAddress())
+        return "solana";
+    if (stellarAddress)
+        return "stellar";
     if (getActiveSolanaAddress())
         return "solana";
+    if (evmConnected)
+        return "evm";
     throw new Error("Connect an EVM, Stellar, or Solana wallet first.");
 }
 function requireWalletFamilyEnabled(family) {

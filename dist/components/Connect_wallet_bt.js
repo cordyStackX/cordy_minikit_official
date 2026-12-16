@@ -17,8 +17,8 @@ function ConsSessionRedirect({ navigate }) {
     }, [navigate, router, session.authenticated]);
     return null;
 }
-// const ACTIVE_WALLET_SESSION_KEY = "cordy_minikit_active_wallet_session";
 const STELLAR_BALANCE_REFRESH_EVENT = "cordy:stellar-balance-updated";
+const ACTIVE_WALLET_SESSION_KEY = "cordy_minikit_active_wallet_session";
 export default function ConnectWalletBT({ className, cons_session = false, navigate, }) {
     const { openModal } = useWalletModal();
     const { stellarWallet, setStellarWallet } = useStellarWallet();
@@ -28,6 +28,7 @@ export default function ConnectWalletBT({ className, cons_session = false, navig
     const [symbol, setSymbol] = useState("");
     const [solanaBalance, setSolanaBalance] = useState("");
     const [solanaSymbol, setSolanaSymbol] = useState("SOL");
+    const [activeFamily, setActiveFamily] = useState(null);
     const walletConnected = Boolean((isConnected && address) || stellarWallet.address || (solana.connected && solana.address));
     if (cons_session !== Boolean(navigate)) {
         throw new Error('ConnectWalletBT: provide both "cons_session={true}" and a "navigate" path, or neither.');
@@ -68,17 +69,26 @@ export default function ConnectWalletBT({ className, cons_session = false, navig
         return () => { active = false; };
     }, [cons_session, setStellarWallet, stellarWallet.address]);
     useEffect(() => {
-        if (cons_session || !solana.connected || !solana.address)
+        setActiveFamily(window.localStorage.getItem(ACTIVE_WALLET_SESSION_KEY));
+    }, [address, isConnected, solana.address, solana.connected, stellarWallet.address]);
+    useEffect(() => {
+        if (cons_session || !solana.connected || !solana.address || (activeFamily && activeFamily !== "solana"))
             return;
         let active = true;
+        setSolanaBalance("");
         void cordy_balance().then((result) => {
-            if (!active || !result.success)
+            if (!active)
                 return;
+            if (!result.success) {
+                setSolanaBalance("—");
+                setSolanaSymbol("SOL");
+                return;
+            }
             setSolanaBalance(result.balance ?? "0");
             setSolanaSymbol(result.asset ?? "SOL");
         });
         return () => { active = false; };
-    }, [cons_session, solana.address, solana.connected]);
+    }, [activeFamily, cons_session, solana.address, solana.connected]);
     useEffect(() => {
         if (cons_session || !stellarWallet.address)
             return;
@@ -97,11 +107,15 @@ export default function ConnectWalletBT({ className, cons_session = false, navig
     }, [cons_session, setStellarWallet, stellarWallet.address]);
     return (_jsxs(_Fragment, { children: [cons_session && navigate && _jsx(ConsSessionRedirect, { navigate: navigate }), _jsx("button", { className: className, onClick: () => openModal({ consSession: cons_session, navigate }), "data-cons-session": cons_session ? "enabled" : undefined, type: "button", children: cons_session
                     ? walletConnected ? "Connected" : "Connect Wallet"
-                    : isConnected
-                        ? `BAL ${balance} ${symbol}`
-                        : stellarWallet.address
+                    : activeFamily === "solana" && solana.connected && solana.address
+                        ? `BAL ${solanaBalance || "0"} ${solanaSymbol}`
+                        : activeFamily === "stellar" && stellarWallet.address
                             ? `BAL ${stellarWallet.balance ?? "0"} XLM`
-                            : solana.connected && solana.address
-                                ? `BAL ${solanaBalance || "0"} ${solanaSymbol}`
-                                : "Connect Wallet" })] }));
+                            : isConnected
+                                ? `BAL ${balance} ${symbol}`
+                                : stellarWallet.address
+                                    ? `BAL ${stellarWallet.balance ?? "0"} XLM`
+                                    : solana.connected && solana.address
+                                        ? `BAL ${solanaBalance || "0"} ${solanaSymbol}`
+                                        : "Connect Wallet" })] }));
 }

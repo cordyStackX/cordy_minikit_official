@@ -20,8 +20,8 @@ function ConsSessionRedirect({ navigate }: { navigate: string }) {
   return null;
 }
 
-// const ACTIVE_WALLET_SESSION_KEY = "cordy_minikit_active_wallet_session";
 const STELLAR_BALANCE_REFRESH_EVENT = "cordy:stellar-balance-updated";
+const ACTIVE_WALLET_SESSION_KEY = "cordy_minikit_active_wallet_session";
 
 type ConnectWalletBTProps = {
   className?: string;
@@ -43,6 +43,7 @@ export default function ConnectWalletBT({
   const [symbol, setSymbol] = useState("");
   const [solanaBalance, setSolanaBalance] = useState("");
   const [solanaSymbol, setSolanaSymbol] = useState("SOL");
+  const [activeFamily, setActiveFamily] = useState<string | null>(null);
   const walletConnected = Boolean((isConnected && address) || stellarWallet.address || (solana.connected && solana.address));
 
   if (cons_session !== Boolean(navigate)) {
@@ -85,15 +86,25 @@ export default function ConnectWalletBT({
   }, [cons_session, setStellarWallet, stellarWallet.address]);
 
   useEffect(() => {
-    if (cons_session || !solana.connected || !solana.address) return;
+    setActiveFamily(window.localStorage.getItem(ACTIVE_WALLET_SESSION_KEY));
+  }, [address, isConnected, solana.address, solana.connected, stellarWallet.address]);
+
+  useEffect(() => {
+    if (cons_session || !solana.connected || !solana.address || (activeFamily && activeFamily !== "solana")) return;
     let active = true;
+    setSolanaBalance("");
     void cordy_balance().then((result) => {
-      if (!active || !result.success) return;
+      if (!active) return;
+      if (!result.success) {
+        setSolanaBalance("—");
+        setSolanaSymbol("SOL");
+        return;
+      }
       setSolanaBalance(result.balance ?? "0");
       setSolanaSymbol(result.asset ?? "SOL");
     });
     return () => { active = false; };
-  }, [cons_session, solana.address, solana.connected]);
+  }, [activeFamily, cons_session, solana.address, solana.connected]);
 
   useEffect(() => {
     if (cons_session || !stellarWallet.address) return;
@@ -122,13 +133,17 @@ export default function ConnectWalletBT({
       >
         {cons_session
           ? walletConnected ? "Connected" : "Connect Wallet"
-          : isConnected
-            ? `BAL ${balance} ${symbol}`
-            : stellarWallet.address
+          : activeFamily === "solana" && solana.connected && solana.address
+            ? `BAL ${solanaBalance || "0"} ${solanaSymbol}`
+            : activeFamily === "stellar" && stellarWallet.address
               ? `BAL ${stellarWallet.balance ?? "0"} XLM`
-              : solana.connected && solana.address
-                ? `BAL ${solanaBalance || "0"} ${solanaSymbol}`
-                : "Connect Wallet"}
+              : isConnected
+                ? `BAL ${balance} ${symbol}`
+                : stellarWallet.address
+                  ? `BAL ${stellarWallet.balance ?? "0"} XLM`
+                  : solana.connected && solana.address
+                    ? `BAL ${solanaBalance || "0"} ${solanaSymbol}`
+                    : "Connect Wallet"}
       </button>
     </>
   );
