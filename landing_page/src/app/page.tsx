@@ -4,6 +4,8 @@ import { Fragment } from "react";
 import DevelopmentNotice from "./DevelopmentNotice";
 import ScrollRevealObserver from "./ScrollRevealObserver";
 
+export const instant = false;
+
 const features = [
   {
     number: "01",
@@ -77,6 +79,7 @@ export default function Home() {
         </Link>
 
         <nav className="header-nav" aria-label="Main navigation">
+          <Link className="header-recovery-link" href="https://demo-cordystackg.vercel.app/">Demo</Link>
           <Link className="header-recovery-link" href="/burn-recovery">Burn Recovery</Link>
           <a className="github-link" href="https://github.com/cordyStackX/cordy_minikit_official" target="_blank" rel="noreferrer" aria-label="Cordy Minikit on GitHub">
             <GithubIcon />

@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import {
   ProvidersClientWrapper,
   type CordyBridgeFileConfig,
@@ -16,20 +16,42 @@ const walletConfig: CordyWalletConfig = {
   walletTheme: "theme-1",
 };
 
+export type RecoveryEnvironment = "testnet" | "mainnet";
+const RecoveryEnvironmentContext = createContext<{
+  environment: RecoveryEnvironment;
+  setEnvironment: (environment: RecoveryEnvironment) => void;
+} | null>(null);
+
+export function useRecoveryEnvironment() {
+  const context = useContext(RecoveryEnvironmentContext);
+  if (!context) throw new Error("useRecoveryEnvironment must be used inside Providers.");
+  return context;
+}
+
 const evmConfig: CordyEvmConfig = {
-  networks: [{
-    chainId: 11155111,
-    name: "Ethereum Sepolia",
-    nativeCurrency: { name: "Sepolia Ether", symbol: "ETH", decimals: 18 },
-    rpcUrl: "https://ethereum-sepolia-rpc.publicnode.com",
-    blockExplorerUrl: "https://sepolia.etherscan.io/",
-  }],
+  networks: [
+    {
+      chainId: 11155111,
+      name: "Ethereum Sepolia",
+      nativeCurrency: { name: "Sepolia Ether", symbol: "ETH", decimals: 18 },
+      rpcUrl: "https://ethereum-sepolia-rpc.publicnode.com",
+      blockExplorerUrl: "https://sepolia.etherscan.io/",
+    },
+    {
+      chainId: 1,
+      name: "Ethereum Mainnet",
+      nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+      rpcUrl: "https://ethereum-rpc.publicnode.com",
+      blockExplorerUrl: "https://etherscan.io/",
+    },
+  ],
   evm: {
     "11155111": [{ symbol: "USDC", contractAddress: "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238", decimals: 6 }],
+    "1": [{ symbol: "USDC", contractAddress: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48", decimals: 6 }],
   },
 };
 
-const nonEvmConfig: CordyNonEvmConfig = {
+const testnetNonEvmConfig: CordyNonEvmConfig = {
   stellarNetwork: {
     horizonUrl: "https://horizon-testnet.stellar.org/",
     sorobanRpcUrl: "https://soroban-testnet.stellar.org",
@@ -42,6 +64,22 @@ const nonEvmConfig: CordyNonEvmConfig = {
   solana: [
     { symbol: "SOL", type: "native", decimals: 9, cluster: "devnet" },
     { symbol: "USDC", type: "spl", mint: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU", decimals: 6, cluster: "devnet" },
+  ],
+};
+
+const mainnetNonEvmConfig: CordyNonEvmConfig = {
+  stellarNetwork: {
+    horizonUrl: "https://horizon.stellar.org/",
+    sorobanRpcUrl: "https://soroban-rpc.mainnet.stellar.org",
+    networkPassphrase: "Public Global Stellar Network ; September 2015",
+  },
+  stellar: [
+    { symbol: "USDC", type: "credit", code: "USDC", issuer: "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN" },
+  ],
+  solanaNetwork: { cluster: "mainnet", rpcUrl: "https://api.mainnet-beta.solana.com" },
+  solana: [
+    { symbol: "SOL", type: "native", decimals: 9, cluster: "mainnet" },
+    { symbol: "USDC", type: "spl", mint: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", decimals: 6, cluster: "mainnet" },
   ],
 };
 
@@ -100,18 +138,74 @@ const bridgeConfig: CordyBridgeFileConfig = {
         tokenAddress: "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
       },
     },
+    {
+      id: "solana-mainnet-ethereum-mainnet-usdc",
+      name: "Solana Mainnet ↔ Ethereum Mainnet · USDC",
+      protocol: "cctp",
+      resourceId: "cctp-solana-mainnet-ethereum",
+      internal: {
+        networkType: "solana",
+        cluster: "mainnet",
+        networkName: "Solana Mainnet",
+        domain: 5,
+        assetSymbol: "USDC",
+        tokenAddress: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        tokenMessengerMinter: "CCTPV2vPZJS2u2BBsUoscuikbYjnpFmbFsvVuJdgUMQe",
+        messageTransmitter: "CCTPV2Sm4AdWt5296sk4P66VBZ7bEhcARwFaaS9YPbeC",
+      },
+      external: {
+        networkType: "evm",
+        networkName: "Ethereum Mainnet",
+        chainId: 1,
+        domain: 0,
+        assetSymbol: "USDC",
+        tokenMessenger: "0x28b5a0e9C621a5BadaA536219b3a228C8168cf5d",
+        messageTransmitter: "0x81D40F21F12A8F0E3252Bccb954D722d4c464B64",
+        tokenAddress: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+      },
+    },
+    {
+      id: "stellar-mainnet-ethereum-mainnet-usdc",
+      name: "Stellar Mainnet ↔ Ethereum Mainnet · USDC",
+      protocol: "cctp",
+      resourceId: "cctp-stellar-mainnet-ethereum",
+      internal: {
+        networkType: "stellar",
+        networkName: "Stellar Mainnet",
+        domain: 27,
+        assetSymbol: "USDC",
+        tokenAddress: "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
+        tokenMessengerMinter: "CAE2G5Z77UP7GYPYGFOWFGW7C7J6I4YP2AFGSADRKQY62SYUFLPNFTXL",
+        messageTransmitter: "CACMENFFJPJMSDAJQLX4R7K3SFZIW2LJSE3R2UMLGSWHFHS353FVXAZV",
+        cctpForwarder: "CBZL2IH7F6BIDAA3WBNXYKIXSATJGMSW7K5P5MJ6STX5RXN47TZJDF5T",
+        tokenIssuer: "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+      },
+      external: {
+        networkType: "evm",
+        networkName: "Ethereum Mainnet",
+        chainId: 1,
+        domain: 0,
+        assetSymbol: "USDC",
+        tokenMessenger: "0x28b5a0e9C621a5BadaA536219b3a228C8168cf5d",
+        messageTransmitter: "0x81D40F21F12A8F0E3252Bccb954D722d4c464B64",
+        tokenAddress: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+      },
+    },
   ],
 };
 
 export default function Providers({ children }: { children: ReactNode }) {
   const [mounted, setMounted] = useState(false);
+  const [environment, setEnvironment] = useState<RecoveryEnvironment>("testnet");
   useEffect(() => setMounted(true), []);
 
   if (!mounted) return <div className="recovery-provider-placeholder" aria-live="polite">Preparing wallet connections…</div>;
 
   return (
-    <ProvidersClientWrapper config={walletConfig} evm={evmConfig} nonEvm={nonEvmConfig} bridge={bridgeConfig}>
-      {children}
-    </ProvidersClientWrapper>
+    <RecoveryEnvironmentContext.Provider value={{ environment, setEnvironment }}>
+      <ProvidersClientWrapper config={walletConfig} evm={evmConfig} nonEvm={environment === "mainnet" ? mainnetNonEvmConfig : testnetNonEvmConfig} bridge={bridgeConfig}>
+        {children}
+      </ProvidersClientWrapper>
+    </RecoveryEnvironmentContext.Provider>
   );
 }

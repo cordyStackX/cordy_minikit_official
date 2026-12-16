@@ -1,19 +1,53 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { ConnectWalletBT, cordy, type CordyBridgeResult } from "@cordystackx/cordy_minikit";
+import { ConnectWalletBT, cordy, useDisconnectWallets, type CordyBridgeResult } from "@cordystackx/cordy_minikit";
+import { useRecoveryEnvironment } from "../providers";
 
-const recoveryRoutes = [
+const testnetRecoveryRoutes = [
   { id: "solana-devnet-sepolia-usdc", name: "Solana Devnet ↔ Ethereum Sepolia · USDC" },
   { id: "stellar-testnet-sepolia-usdc", name: "Stellar Testnet ↔ Ethereum Sepolia · USDC" },
 ];
+const mainnetRecoveryRoutes = [
+  { id: "solana-mainnet-ethereum-mainnet-usdc", name: "Solana Mainnet ↔ Ethereum Mainnet · USDC" },
+  { id: "stellar-mainnet-ethereum-mainnet-usdc", name: "Stellar Mainnet ↔ Ethereum Mainnet · USDC" },
+];
 
 export default function BurnRecoveryForm() {
-  const [routeId, setRouteId] = useState(recoveryRoutes[0].id);
+  const { environment, setEnvironment } = useRecoveryEnvironment();
+  const { disconnectAll } = useDisconnectWallets();
+  const recoveryRoutes = environment === "mainnet" ? mainnetRecoveryRoutes : testnetRecoveryRoutes;
+  const [hasChosenEnvironment, setHasChosenEnvironment] = useState(false);
+  const [environmentChosen, setEnvironmentChosen] = useState(false);
+  const [routeId, setRouteId] = useState(testnetRecoveryRoutes[0].id);
   const [burnTransactionHash, setBurnTransactionHash] = useState("");
   const [result, setResult] = useState<CordyBridgeResult | null>(null);
   const [busy, setBusy] = useState(false);
+  const [switchingEnvironment, setSwitchingEnvironment] = useState(false);
+  const [environmentError, setEnvironmentError] = useState("");
   const deliverySubmitted = Boolean(result?.success && (result.status === "submitted" || result.transactionHash));
+
+  async function changeEnvironment() {
+    if (switchingEnvironment || busy) return;
+    setSwitchingEnvironment(true);
+    setEnvironmentError("");
+    try {
+      const disconnected = await disconnectAll();
+      if (!disconnected) {
+        setEnvironmentError("Disconnect the current wallet before changing network environment.");
+        return;
+      }
+      setEnvironmentChosen(false);
+      setHasChosenEnvironment(false);
+      setBurnTransactionHash("");
+      setResult(null);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      setEnvironmentError(`Could not disconnect the wallet: ${detail}`);
+    } finally {
+      setSwitchingEnvironment(false);
+    }
+  }
 
   async function recoverBurn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -36,7 +70,40 @@ export default function BurnRecoveryForm() {
 
   return <>
     <div className="recovery-panel-heading">
-      <div><span className="recovery-step">01 / WALLET</span><h2>Connect the destination wallet</h2></div>
+      <div><span className="recovery-step">01 / NETWORK</span><h2>Choose where you will connect</h2></div>
+    </div>
+    {!environmentChosen ? <div className="recovery-environment-choices" role="group" aria-label="Choose network environment">
+      <button type="button" className={`recovery-environment-choice${environment === "testnet" ? " selected" : ""}`} onClick={() => {
+        setEnvironment("testnet");
+        setRouteId(testnetRecoveryRoutes[0].id);
+        setHasChosenEnvironment(true);
+        setResult(null);
+      }}>
+        <strong>Testnet</strong><span>Sepolia, Solana Devnet, and Stellar Testnet</span>
+      </button>
+      <button type="button" className={`recovery-environment-choice${environment === "mainnet" ? " selected" : ""}`} onClick={() => {
+        setEnvironment("mainnet");
+        setRouteId(mainnetRecoveryRoutes[0].id);
+        setHasChosenEnvironment(true);
+        setResult(null);
+      }}>
+        <strong>Mainnet</strong><span>Ethereum, Solana, and Stellar Mainnet</span>
+      </button>
+      <button type="button" className="button button-primary recovery-environment-continue" disabled={!hasChosenEnvironment} onClick={() => setEnvironmentChosen(true)}>
+        Continue
+      </button>
+      <p className="recovery-wallet-note">Choose the environment before connecting. Changing the environment later disconnects the current wallet first.</p>
+    </div> : <>
+    <div className="recovery-environment-summary">
+      <span><strong>{environment === "mainnet" ? "Mainnet selected" : "Testnet selected"}</strong><small>{environment === "mainnet" ? "Ethereum · Solana · Stellar" : "Sepolia · Solana Devnet · Stellar Testnet"}</small></span>
+      <button type="button" className="recovery-environment-change" onClick={() => void changeEnvironment()} disabled={switchingEnvironment || busy}>
+        {switchingEnvironment ? "Disconnecting…" : "Change network"}
+      </button>
+    </div>
+    {environmentError ? <p className="recovery-mainnet-notice" role="alert">{environmentError}</p> : null}
+    {environment === "mainnet" ? <p className="recovery-mainnet-notice">Mainnet recovery uses real USDC and requires network gas. Double-check the route and destination wallet before continuing.</p> : null}
+    <div className="recovery-panel-heading">
+      <div><span className="recovery-step">02 / WALLET</span><h2>Connect the destination wallet</h2></div>
       <ConnectWalletBT className="recovery-connect" />
     </div>
     <p className="recovery-wallet-note">For EVM → Solana, connect the recipient&apos;s Solana wallet. For Stellar or Solana → EVM, connect the recipient&apos;s EVM wallet. The wallet approves any required claim or mint transaction.</p>
@@ -63,6 +130,7 @@ export default function BurnRecoveryForm() {
         {busy ? "Checking burn…" : "Recover and claim"}
       </button>
     </form>
+    </>}
 
     {result ? (
       <section className={`recovery-result${deliverySubmitted ? " recovery-result-success" : result.status === "pending" ? " recovery-result-pending" : result.success ? " recovery-result-info" : " recovery-result-error"}`} aria-live="polite">

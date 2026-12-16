@@ -2,7 +2,6 @@ import { MetadataUtils, JsonLD, Gtag } from "@/utilities";
 import { Geist, Geist_Mono } from "next/font/google";
 import Providers from "./providers";
 import "./globals.css";
-import "@cordystackx/cordy_minikit/dist/css/UI_Comp/styles.module.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",

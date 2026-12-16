@@ -18,6 +18,9 @@ const sections = [
   { id: "links", label: "Links" },
 ];
 
+// The root wallet provider uses browser APIs, so this route opts out of instant UI validation.
+export const instant = false;
+
 function ExternalIcon() {
   return <svg aria-hidden="true" viewBox="0 0 16 16" fill="none"><path d="M9 2h5v5M14 2 7 9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/><path d="M12 9v4a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg>;
 }
@@ -106,10 +109,8 @@ export default function DocsHome() {
             <p>Install the package, then add <code>ProvidersClientWrapper</code> to your client provider tree. Pass separated JSON config files via <code>config</code>, <code>evm</code>, <code>nonEvm</code>, and <code>bridge</code>—or pass a single unified object via <code>assets</code>.</p>
             <h3>1. Create the client provider</h3>
             <p>In a Next.js app, create <code>app/providers.tsx</code>:</p>
-            <p>Import the SDK wallet UI stylesheet in this client provider so the wallet picker and its panels receive their styles:</p>
             <CodeBlock language="tsx">{`"use client";
 
-import "@cordystackx/cordy_minikit/dist/css/UI_Comp/styles.module.css";
 import dynamic from "next/dynamic";
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -153,8 +154,10 @@ export default function Providers({ children }: { children: ReactNode }) {
 }
 `}</CodeBlock>
             <h3>2. Wrap the application</h3>
-            <p>Wrap the application with that provider from <code>app/layout.tsx</code>:</p>
+            <p>Import the SDK wallet stylesheet in the root layout, then wrap the app with the provider:</p>
             <CodeBlock language="tsx">{`import type { ReactNode } from "react";
+import "@cordystackx/cordy_minikit/dist/css/UI_Comp/styles.module.css";
+import "./globals.css";
 import Providers from "./providers";
 
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -164,6 +167,22 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     </html>
   );
 }`}</CodeBlock>
+            <h3>Tailwind CSS with Turbopack</h3>
+            <p>When using Tailwind CSS with Turbopack, apply its loader only to the app&apos;s <code>globals.css</code> in <code>next.config.ts</code>. A broad <code>*.css</code> rule can process the SDK CSS module and break the wallet picker styles.</p>
+            <CodeBlock language="ts">{`import type { NextConfig } from "next";
+
+const nextConfig: NextConfig = {
+  turbopack: {
+    rules: {
+      "globals.css": {
+        loaders: ["@tailwindcss/turbopack"],
+        as: "*.css",
+      },
+    },
+  },
+};
+
+export default nextConfig;`}</CodeBlock>
             <h3>3. Render the wallet button</h3>
             <p>The wrapper sets up wallet and network clients for its children. Render <code>ConnectWalletBT</code> and use the <code>cordy.*</code> methods below it. Cordy supports configured EVM wallets, Stellar through Varial, and Solana wallets; provider and network availability can vary by configuration.</p>
             <CodeBlock language="tsx">{`"use client";

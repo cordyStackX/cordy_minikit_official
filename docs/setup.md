@@ -15,7 +15,6 @@ Create a client component such as `app/providers.tsx`:
 ```tsx
 "use client";
 
-import "@cordystackx/cordy_minikit/dist/css/UI_Comp/styles.module.css";
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -38,11 +37,11 @@ export default function Providers({ children }: { children: ReactNode }) {
 }
 ```
 
-The stylesheet import is required for the SDK wallet picker and its panels to render with their intended styles.
-
 Wrap the application in `app/layout.tsx`:
 
 ```tsx
+import "@cordystackx/cordy_minikit/dist/css/UI_Comp/styles.module.css";
+import "./globals.css";
 import Providers from "./providers";
 
 export default function RootLayout({
@@ -57,6 +56,31 @@ export default function RootLayout({
   );
 }
 ```
+
+The SDK stylesheet import belongs in the root layout so the wallet picker styles load throughout the app.
+
+### Tailwind CSS with Turbopack
+
+If the app uses Tailwind CSS with Turbopack, limit the Tailwind loader rule to the app's `globals.css` in `next.config.ts`:
+
+```ts
+import type { NextConfig } from "next";
+
+const nextConfig: NextConfig = {
+  turbopack: {
+    rules: {
+      "globals.css": {
+        loaders: ["@tailwindcss/turbopack"],
+        as: "*.css",
+      },
+    },
+  },
+};
+
+export default nextConfig;
+```
+
+Avoid a broad `"*.css"` Tailwind rule: it can also process the SDK's CSS module and break its scoped wallet picker styles.
 
 `ProvidersClientWrapper` configures Wagmi, WalletConnect, EVM networks, Stellar endpoints, and the asset registry from either a unified `assets` JSON or separated config files (`config`, `evm`, `nonEvm`, and `bridge`). The wrapper must be above `ConnectWalletBT` and any component that calls `cordy.balance()` or `cordy.transfer()`. No `NEXT_PUBLIC_*` wallet or network variables are required.
 
