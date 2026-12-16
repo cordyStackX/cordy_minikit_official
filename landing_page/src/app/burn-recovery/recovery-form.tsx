@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { ConnectWalletBT, cordy, useDisconnectWallets, type CordyBridgeResult } from "@cordystackx/cordy_minikit";
+import { BridgeEvmWalletModal, ConnectWalletBT, cordy, useDisconnectWallets, type CordyBridgeResult } from "@cordystackx/cordy_minikit";
 import { useRecoveryEnvironment } from "../providers";
 
 const testnetRecoveryRoutes = [
@@ -142,5 +142,6 @@ export default function BurnRecoveryForm() {
         <pre>{JSON.stringify(result, null, 2)}</pre>
       </section>
     ) : null}
+    <BridgeEvmWalletModal />
   </>;
 }

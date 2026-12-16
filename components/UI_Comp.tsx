@@ -11,6 +11,7 @@ import { WebAuth } from "@stellar/stellar-sdk";
 import { createSiweMessage } from "viem/siwe";
 import { useState, useEffect, useRef } from "react";
 import { getCordyRuntimeConfig, isCordyWalletEnabled } from "../client/runtimeConfig";
+import { cordy_balance } from "../client/transfer";
 import { useSolanaWallet } from "../wagmi__providers";
 import { disconnectPairedStellarMobileWallet, useMobileWalletPairing } from "../controllers/useMobileWalletPairing";
 import { QRCodeSVG } from "qrcode.react";
@@ -66,6 +67,8 @@ export default function UI_Comp() {
   const [errorMsg, setErrorMsg] = useState<string | undefined>();
   const [balance, setBalance] = useState("");
   const [symbol, setSymbol] = useState("");
+  const [solanaBalance, setSolanaBalance] = useState("");
+  const [solanaBalanceError, setSolanaBalanceError] = useState<string | undefined>();
   const [stellarLoading, setStellarLoading] = useState(false);
   const [stellarError, setStellarError] = useState<string | undefined>();
   const [selectedRoute, setSelectedRoute] = useState<WalletRoute | null>(null);
@@ -97,6 +100,11 @@ export default function UI_Comp() {
   const themeTwo = walletTheme === "theme-2";
   const activeRoute = selectedRoute ?? (themeTwo ? enabledWalletRoutes[0]?.id ?? null : null);
   const mobilePairing = useMobileWalletPairing(!themeTwo && activeRoute === "non-evm" && stellarEnabled && !loading && !stellarLoading);
+  const activeWalletKey = typeof window !== "undefined" ? window.localStorage.getItem(ACTIVE_WALLET_SESSION_KEY) : null;
+  const mobileStellarConnected = stellarEnabled && mobilePairing.state === "paired" && Boolean(mobilePairing.address);
+  const isSolana = solanaConnected && (activeWalletKey === "solana" || (!isConnected && !stellarWallet.address));
+  const isMobileStellar = mobileStellarConnected && !isSolana;
+  const isStellar = !isSolana && (Boolean(stellarWallet.address) && (activeWalletKey === "stellar" || (!isConnected && !solanaConnected)) || isMobileStellar);
 
   useEffect(() => {
     if (themeTwo || activeRoute !== "non-evm" || mobilePairing.state !== "paired" || !mobilePairing.address) {
@@ -365,6 +373,26 @@ export default function UI_Comp() {
     if (!consSession && stellarEnabled && stellarWallet.address) void loadStellarBalance(stellarWallet.address);
   }, [stellarEnabled, stellarWallet.address, consSession]);
 
+  useEffect(() => {
+    if (consSession || !isSolana || !solanaAddress) {
+      setSolanaBalance("");
+      setSolanaBalanceError(undefined);
+      return;
+    }
+    let active = true;
+    setSolanaBalance("");
+    setSolanaBalanceError(undefined);
+    void cordy_balance({ asset: "SOL" }).then((result) => {
+      if (!active) return;
+      if (!result.success) {
+        setSolanaBalanceError(result.error || "Could not load the Solana balance.");
+        return;
+      }
+      setSolanaBalance(result.balance ?? "0");
+    });
+    return () => { active = false; };
+  }, [consSession, isSolana, solanaAddress]);
+
   const Get_Balance = async () => {
     if (!address) return;
     const result = await getTokenBalance(address);
@@ -396,17 +424,12 @@ export default function UI_Comp() {
     Cordy Minikit <span aria-hidden="true">·</span> v{pkg.version}
   </a>;
 
-  const mobileStellarConnected = stellarEnabled && mobilePairing.state === "paired" && Boolean(mobilePairing.address);
   if ((evmEnabled && isConnected && address) || (stellarEnabled && stellarWallet.address) || mobileStellarConnected || (solanaEnabled && solanaConnected)) {
-    const activeWalletKey = typeof window !== "undefined" ? window.localStorage.getItem(ACTIVE_WALLET_SESSION_KEY) : null;
-    const isSolana = solanaConnected && (activeWalletKey === "solana" || (!isConnected && !stellarWallet.address));
-    const isMobileStellar = mobileStellarConnected && !isSolana;
-    const isStellar = !isSolana && (Boolean(stellarWallet.address) && (activeWalletKey === "stellar" || (!isConnected && !solanaConnected)) || isMobileStellar);
     const connectedAddress = isSolana ? solanaAddress : isMobileStellar ? mobilePairing.address : isStellar ? stellarWallet.address : address;
     const stellarNetworkValue = isMobileStellar ? getCordyRuntimeConfig()?.stellarNetwork?.networkPassphrase : stellarWallet.network;
     const stellarNetworkLabel = !stellarNetworkValue ? "Stellar" : String(stellarNetworkValue).toLowerCase().includes("test") ? "TESTNET" : "PUBLIC";
     const connectedNetwork = isSolana ? `Solana ${getCordyRuntimeConfig()?.solanaNetwork?.cluster ?? "mainnet"}` : isStellar ? stellarNetworkLabel : chain?.name || "Network unavailable";
-    const connectedBalance = isSolana ? "" : isStellar
+    const connectedBalance = isSolana ? solanaBalance ? `${solanaBalance} SOL` : solanaBalanceError ? "Balance unavailable" : "Loading balance…" : isStellar
       ? stellarWallet.balance ? `${stellarWallet.balance} XLM` : "Loading balance…"
       : balance ? `${Number(balance).toFixed(4)} ${symbol}` : "Loading balance…";
 
@@ -421,13 +444,14 @@ export default function UI_Comp() {
           </header>
           <div className={UI_Comp__css.connected_card}>
             <div className={UI_Comp__css.connected_heading}><span className={UI_Comp__css.connected_dot} /> {isSolana ? "Solana wallet" : isStellar ? "Stellar wallet" : "EVM wallet"}<span className={UI_Comp__css.network_badge}>{connectedNetwork}</span></div>
-            {!consSession && !isSolana && <>
+            {!consSession && <>
               <div className={UI_Comp__css.balance_value}>{connectedBalance}</div>
-              <p className={UI_Comp__css.muted}>{isStellar ? "Native balance" : "Token balance"}</p>
+              <p className={UI_Comp__css.muted}>{isSolana || isStellar ? "Native balance" : "Token balance"}</p>
             </>}
             <div className={UI_Comp__css.address_row}><span>Address</span><code title={connectedAddress || ""}>{truncateAddress(connectedAddress, 12, 8)}</code></div>
             {authError && <p className={UI_Comp__css.error_message} role="status">{authError}</p>}
             {isStellar && stellarError && <p className={UI_Comp__css.error_message} role="alert">{stellarError}</p>}
+            {isSolana && solanaBalanceError && <p className={UI_Comp__css.error_message} role="alert">{solanaBalanceError}</p>}
           </div>
           {consSession && !authError && <p className={UI_Comp__css.loading_notice} role="status">Check your wallet and approve the sign-in request to confirm ownership. This signs a message only; it does not send a transaction.</p>}
           <button className={UI_Comp__css.disconnect_button} type="button" onClick={async () => { if (isSolana) { await disconnectSolanaWallet(); window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY); } else if (isMobileStellar) { await disconnectPairedStellarMobileWallet().catch(() => undefined); window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY); setSelectedRoute(null); closeModal(); } else if (isStellar) await disconnectStellar(); else await disconnectEVM(); }}>Disconnect wallet</button>
