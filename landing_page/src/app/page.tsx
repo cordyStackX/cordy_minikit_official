@@ -1,27 +1,51 @@
 import Image from "next/image";
 import Link from "next/link";
+import { Fragment } from "react";
 import DevelopmentNotice from "./DevelopmentNotice";
+import ScrollRevealObserver from "./ScrollRevealObserver";
 
 const features = [
   {
     number: "01",
-    title: "One wallet layer",
-    description: "Connect supported EVM, Stellar, and Solana wallets through one evolving TypeScript toolkit.",
+    title: "Connect wallets across ecosystems",
+    description: "Use one TypeScript SDK to connect supported EVM wallets, Stellar wallets through Varial or WalletConnect, and Solana wallets such as Phantom.",
     icon: "◈",
   },
   {
     number: "02",
-    title: "Useful primitives",
-    description: "Read balances, transfer assets, and build swaps with a small, typed API.",
+    title: "Wallet and asset operations",
+    description: "Check the signed-in wallet, read native or token balances, transfer supported assets, and request quotes or execute swaps where configured.",
     icon: "↗",
   },
   {
     number: "03",
-    title: "Your config, your networks",
-    description: "Pass networks and assets from your app. Keep your integrations in your control.",
+    title: "Configure networks and bridges",
+    description: "Define EVM, Stellar, and Solana networks, tokens, and bridge routes in your app configuration. CCTP routes can be resumed or recovered after a confirmed burn.",
     icon: "⌘",
   },
 ];
+
+const milestones = [
+  { version: "1.0", name: "EVM foundations", detail: "Wallet connections and transaction helpers." },
+  { version: "2.0", name: "Stellar support", detail: "Freighter, XLM transfers, balances, and wallet state." },
+  { version: "3.0", name: "Unified SDK", detail: "Typed cordy APIs and JSON-based configuration." },
+  { version: "3.5", name: "Solana + recovery", detail: "Solana support and more resilient cross-chain recovery.", current: true },
+  { version: "4.0", name: "Community themes", detail: "Discover and reuse wallet panel designs shared online.", planned: true },
+];
+
+function RevealWords({ text, className, delayOffset = 0 }: { text: string; className?: string; delayOffset?: number }) {
+  const words = text.split(/\s+/);
+  return (
+    <span className={className}>
+      {words.map((word, index) => (
+        <Fragment key={`${word}-${index}`}>
+          {index > 0 ? " " : null}
+          <span className="hero-word" style={{ animationDelay: `${(index + delayOffset) * 55}ms` }}>{word}</span>
+        </Fragment>
+      ))}
+    </span>
+  );
+}
 
 function GithubIcon() {
   return (
@@ -43,6 +67,7 @@ export default function Home() {
   return (
     <>
       <DevelopmentNotice />
+      <ScrollRevealObserver />
       <main className="site-shell">
       <header className="site-header">
         <Link className="brand" href="/" aria-label="Cordy Minikit home">
@@ -52,6 +77,7 @@ export default function Home() {
         </Link>
 
         <nav className="header-nav" aria-label="Main navigation">
+          <Link className="header-recovery-link" href="/burn-recovery">Burn Recovery</Link>
           <a className="github-link" href="https://github.com/cordyStackX/cordy_minikit_official" target="_blank" rel="noreferrer" aria-label="Cordy Minikit on GitHub">
             <GithubIcon />
           </a>
@@ -63,8 +89,8 @@ export default function Home() {
         <div className="hero-glow" aria-hidden="true" />
         <div className="hero-content">
           <div className="eyebrow"><span className="status-dot" /> OPEN SOURCE WALLET TOOLKIT <span className="eyebrow-divider">·</span> EVM + MULTI-CHAIN</div>
-          <h1 id="hero-title">Build wallet experiences<br /><span>from every angle.</span></h1>
-          <p className="hero-copy">A practical TypeScript toolkit for connecting wallets and working with assets across supported EVM, Stellar, and Solana networks.</p>
+          <h1 id="hero-title"><RevealWords text="Build wallet experiences" /><br /><RevealWords className="hero-title-accent" text="from every angle." delayOffset={3} /></h1>
+          <p className="hero-copy"><RevealWords text="A practical TypeScript toolkit for connecting wallets and working with assets across supported EVM, Stellar, and Solana networks." delayOffset={6} /></p>
 
           <aside className="development-banner" role="note">
             <strong>Development preview</strong>
@@ -86,85 +112,100 @@ export default function Home() {
         </div>
 
         <div className="hero-visual" aria-label="Cordy Minikit supports configured EVM, Stellar, and Solana wallet connections">
-          <div className="orbit orbit-one" />
-          <div className="orbit orbit-two" />
-          <div className="visual-center">
-            <Image className="visual-logo" src="/cordy-logo.svg" alt="Cordy Minikit" width={38} height={38} />
-            <span className="visual-caption">ONE TOOLKIT</span>
-            <strong>Many wallet<br />experiences.</strong>
+          <div className="visual-system">
+            <div className="orbit orbit-one" />
+            <div className="orbit orbit-two" />
+            <div className="visual-center">
+              <Image className="visual-logo" src="/cordy-logo.svg" alt="Cordy Minikit" width={38} height={38} />
+              <span className="visual-caption">ONE TOOLKIT</span>
+              <strong>Many wallet<br />experiences.</strong>
+            </div>
+            <div className="network-orbit" role="group" aria-label="Supported wallet networks">
+              <div className="network-planet planet-evm"><div className="network-chip chip-evm"><span className="chip-symbol">◇</span><span><b>EVM</b><small>Wallets &amp; networks</small></span></div></div>
+              <div className="network-planet planet-solana"><div className="network-chip chip-solana"><span className="chip-symbol">◎</span><span><b>Solana</b><small>Wallet Standard</small></span></div></div>
+              <div className="network-planet planet-stellar"><div className="network-chip chip-stellar"><span className="chip-symbol">✳</span><span><b>Stellar</b><small>Varial &amp; Soroban</small></span></div></div>
+            </div>
           </div>
-          <div className="network-chip chip-evm"><span className="chip-symbol">◇</span><span><b>EVM</b><small>Wallets & networks</small></span></div>
-          <div className="network-chip chip-solana"><span className="chip-symbol">◎</span><span><b>Solana</b><small>Wallet Standard</small></span></div>
-          <div className="network-chip chip-stellar"><span className="chip-symbol">✳</span><span><b>Stellar</b><small>Varial & Soroban</small></span></div>
           <div className="visual-coordinate">SDK / 03.0</div>
         </div>
         <div className="hero-bottomline"><span>DESIGNED FOR BUILDERS</span><span>WALLET · ASSETS · ONCHAIN</span></div>
       </section>
 
       <section className="intro-section" aria-labelledby="intro-title">
-        <div className="section-kicker"><span /> THE CONNECTION LAYER</div>
-        <h2 id="intro-title">Less glue code.<br /><span>More room to build.</span></h2>
-        <p>Cordy Minikit brings wallet connection and common onchain actions into a consistent developer experience, while your app stays in charge of configuration and user flows.</p>
-        <Link className="text-link" href="/docs">Explore the documentation <ArrowIcon /></Link>
+        <div className="section-kicker scroll-reveal"><span /> THE CONNECTION LAYER</div>
+        <h2 className="scroll-reveal" id="intro-title">Less glue code.<br /><span>More room to build.</span></h2>
+        <p className="scroll-reveal">Cordy Minikit brings wallet connection and common onchain actions into a consistent developer experience, while your app stays in charge of configuration and user flows.</p>
+        <Link className="text-link scroll-reveal" href="/docs">Explore the documentation <ArrowIcon /></Link>
       </section>
 
       <section className="architecture-section" aria-labelledby="architecture-title">
-        <div className="section-kicker"><span /> CONFIGURATION ARCHITECTURE</div>
-        <div className="architecture-heading">
+        <div className="section-kicker scroll-reveal"><span /> CONFIGURATION ARCHITECTURE</div>
+        <div className="architecture-heading scroll-reveal">
           <div>
             <h2 id="architecture-title">Modular configuration.<br /><span>Every integration.</span></h2>
             <p>Split your wallet, EVM, non-EVM, and bridge settings into clean JSON files—or keep them in one typed configuration.</p>
           </div>
           <span className="architecture-badge">CONFIGURATION / OVERVIEW</span>
         </div>
-        <div className="architecture-graph architecture-config-graph" role="img" aria-label="JSON configuration map showing config.json, evm.json, non_evm.json, and bridge.json">
-          <div className="architecture-source">
-            <span className="architecture-node-icon">◇</span>
-            <strong>config / evm / non_evm / bridge</strong>
-            <small>Separated or unified JSON</small>
-          </div>
+        <div className="architecture-graph architecture-config-graph scroll-reveal" role="group" aria-label="Cordy Minikit configuration files">
+          <div className="architecture-graph-heading"><span>FOUR CONFIGURATION FILES</span><span>USE SEPARATELY OR COMBINE IN <code>assets.json</code></span></div>
           <div className="architecture-lanes">
             <article className="architecture-lane lane-evm">
-              <div className="lane-heading"><span className="lane-icon">01</span><div><strong>config.json</strong><small>Wallet infrastructure</small></div></div>
-              <code className="lane-value">walletConnectProjectId · stellarWalletConnectProjectId</code>
+              <div className="lane-heading"><span className="lane-icon">01</span><div><strong>config.json</strong><small>Wallet connections and theme</small></div></div>
+              <code className="lane-value">walletConnectProjectId · walletTheme</code>
             </article>
             <article className="architecture-lane lane-assets">
-              <div className="lane-heading"><span className="lane-icon">02</span><div><strong>evm.json · networks[]</strong><small>EVM network registry</small></div></div>
-              <code className="lane-value">chainId · rpcUrl · nativeCurrency</code>
+              <div className="lane-heading"><span className="lane-icon">02</span><div><strong>evm.json</strong><small>EVM networks and tokens</small></div></div>
+              <code className="lane-value">networks[] · evm[chainId]</code>
             </article>
             <article className="architecture-lane lane-stellar">
-              <div className="lane-heading"><span className="lane-icon">03</span><div><strong>evm.json · evm[&quot;chainId&quot;]</strong><small>Chain-scoped assets</small></div></div>
-              <code className="lane-value">symbol · contractAddress · decimals</code>
+              <div className="lane-heading"><span className="lane-icon">03</span><div><strong>non_evm.json</strong><small>Stellar and Solana settings</small></div></div>
+              <code className="lane-value">stellarNetwork · stellar[] · solanaNetwork</code>
             </article>
             <article className="architecture-lane lane-bridge">
-              <div className="lane-heading"><span className="lane-icon">04</span><div><strong>non_evm.json · stellarNetwork</strong><small>Stellar infrastructure</small></div></div>
-              <code className="lane-value">horizonUrl · sorobanRpcUrl · passphrase</code>
-            </article>
-            <article className="architecture-lane lane-stellar">
-              <div className="lane-heading"><span className="lane-icon">05</span><div><strong>non_evm.json · stellar / solana</strong><small>Non-EVM assets &amp; cluster</small></div></div>
-              <code className="lane-value">stellar[] · solanaNetwork.cluster</code>
-            </article>
-            <article className="architecture-lane lane-bridge">
-              <div className="lane-heading"><span className="lane-icon">06</span><div><strong>bridge.json · routes[]</strong><small>Cross-network routes</small></div></div>
-              <code className="lane-value">internal · external · protocol</code>
+              <div className="lane-heading"><span className="lane-icon">04</span><div><strong>bridge.json</strong><small>Configured bridge routes</small></div></div>
+              <code className="lane-value">routes[] · source · destination · protocol</code>
             </article>
           </div>
         </div>
-        <Link className="text-link architecture-link" href="/docs">Read the configuration guide <ArrowIcon /></Link>
+        <Link className="text-link architecture-link scroll-reveal" href="/docs">Read the configuration guide <ArrowIcon /></Link>
+      </section>
+
+      <section className="milestones-section" aria-labelledby="milestones-title">
+        <div className="milestones-heading scroll-reveal">
+          <div>
+            <div className="section-kicker"><span /> THE ROAD SO FAR</div>
+            <h2 id="milestones-title">Built in milestones.</h2>
+          </div>
+          <p>Each release expands the networks and tools developers can build with Cordy Minikit.</p>
+        </div>
+        <ol className="milestone-list">
+          {milestones.map((milestone) => (
+            <li className={`milestone-card scroll-reveal${milestone.current ? " milestone-current" : ""}${milestone.planned ? " milestone-planned" : ""}`} key={milestone.version}>
+              {milestone.current ? <div className="milestone-sweep" aria-hidden="true" /> : null}
+              <span className="milestone-version">{milestone.version}</span>
+              {milestone.current ? <span className="milestone-state">CURRENT</span> : null}
+              {milestone.planned ? <span className="milestone-state">PLANNED</span> : null}
+              <h3>{milestone.name}</h3>
+              <p>{milestone.detail}</p>
+            </li>
+          ))}
+        </ol>
       </section>
 
       <section className="features-section" aria-labelledby="features-title">
-        <div className="features-heading">
+          <div className="features-heading scroll-reveal">
           <div>
             <div className="section-kicker"><span /> THE TOOLKIT</div>
-            <h2 id="features-title">Everything you need<br />to get connected.</h2>
+            <h2 id="features-title">Wallet connections<br />and onchain actions.</h2>
           </div>
-          <p>Start with the building blocks. Bring your own network configuration, assets, and product ideas.</p>
+          <p>Connect supported wallets, work with configured assets, and build cross-network flows with a typed SDK.</p>
         </div>
 
         <div className="feature-grid">
           {features.map((feature) => (
-            <article className="feature-card" key={feature.number}>
+            <article className="feature-card scroll-reveal" key={feature.number}>
+              <div className="feature-sweep" aria-hidden="true" />
               <div className="feature-topline"><span>{feature.number} / 03</span><span className="feature-icon">{feature.icon}</span></div>
               <h3>{feature.title}</h3>
               <p>{feature.description}</p>
@@ -177,20 +218,20 @@ export default function Home() {
 
       <section className="docs-banner" aria-labelledby="banner-title">
         <div className="banner-orb" aria-hidden="true" />
-        <div className="banner-copy">
+        <div className="banner-copy scroll-reveal">
           <div className="section-kicker"><span /> READY WHEN YOU ARE</div>
           <h2 id="banner-title">Your next build<br />starts here.</h2>
           <p>Follow the setup guide and make Cordy Minikit part of your stack.</p>
         </div>
-        <Link className="button button-banner" href="/docs">Open the docs <ArrowIcon /></Link>
+        <Link className="button button-banner scroll-reveal" href="/docs">Open the docs <ArrowIcon /></Link>
       </section>
 
       <footer className="site-footer">
-        <Link className="brand footer-brand" href="/">
+        <Link className="brand footer-brand scroll-reveal" href="/">
           <Image className="brand-logo" src="/cordy-logo.svg" alt="" width={30} height={30} /><span>Cordy<span className="brand-light"> Minikit</span></span>
         </Link>
-        <span>Open source tools for onchain builders.</span>
-        <div className="footer-links"><Link href="/docs">Documentation</Link><a href="https://github.com/cordyStackX/cordy_minikit_official" target="_blank" rel="noreferrer" aria-label="GitHub"><GithubIcon /></a></div>
+        <span className="scroll-reveal">Open source tools for onchain builders.</span>
+        <div className="footer-links scroll-reveal"><Link href="/docs">Documentation</Link><a href="https://github.com/cordyStackX/cordy_minikit_official" target="_blank" rel="noreferrer" aria-label="GitHub"><GithubIcon /></a></div>
       </footer>
       </main>
     </>

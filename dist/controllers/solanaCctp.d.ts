@@ -1,5 +1,11 @@
 type SolanaCluster = "mainnet" | "devnet" | "testnet";
 export declare function validateSolanaCctpWallet(cluster: SolanaCluster): void;
+/** Check the Solana destination before the source EVM wallet can approve or burn. */
+export declare function preflightSolanaCctpDestination(params: {
+    mint: string;
+    cluster: SolanaCluster;
+    rpcUrl: string;
+}): Promise<void>;
 export declare function solanaCctpBurn(params: {
     amount: bigint;
     mint: string;
@@ -7,7 +13,7 @@ export declare function solanaCctpBurn(params: {
     evmRecipient: string;
     cluster: SolanaCluster;
     rpcUrl: string;
-    onSubmitted?: (signature: string) => void;
+    onSubmitted?: (signature: string) => void | Promise<void>;
 }): Promise<string>;
 export declare function solanaCctpReceive(params: {
     message: string;

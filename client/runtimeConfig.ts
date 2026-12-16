@@ -173,6 +173,15 @@ export function isCordyWalletEnabled(family: keyof CordyWalletFamilies): boolean
 
 let activeConfig: CordyAssetsConfig | undefined;
 let activeSolanaAddress: string | null = null;
+let activeConsWallet: { address: string; chain: "evm" | "stellar" | "solana" } | null = null;
+
+export function setActiveConsWallet(wallet: { address: string; chain: "evm" | "stellar" | "solana" } | null): void {
+  activeConsWallet = wallet;
+}
+
+export function getActiveConsWallet(): { address: string; chain: "evm" | "stellar" | "solana" } | null {
+  return activeConsWallet;
+}
 
 export function setActiveSolanaAddress(address: string | null): void {
   activeSolanaAddress = address;

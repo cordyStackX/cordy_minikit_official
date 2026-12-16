@@ -106,7 +106,7 @@ The fourth argument is slippage tolerance: `0.5` means 0.5%. `feeTiers` selects 
 
 ## 6. Bridge between configured networks
 
-Select a route from `assets.bridge.routes` and pass the route ID, source side, destination side, and recipient. Use an amount above any configured source minimum:
+Select a route from `assets.bridge.routes` and pass the route ID, source side, and destination side. Cordy uses the connected destination wallet as the recipient. Use an amount above any configured source minimum:
 
 ```tsx
 async function submitBridge() {
@@ -115,7 +115,6 @@ async function submitBridge() {
       amount,
       "internal",
       "external",
-      recipient,
       { routeId: "bot-testnet-sepolia-usdt" },
     );
     setMessage(JSON.stringify(result));
@@ -161,7 +160,6 @@ export function WalletActions() {
   const [fromAsset, setFromAsset] = useState("USDT");
   const [toAsset, setToAsset] = useState("BOT");
   const [bridgeAmount, setBridgeAmount] = useState("10.5");
-  const [bridgeRecipient, setBridgeRecipient] = useState("");
   const [result, setResult] = useState<unknown>(null);
 
   async function run(action: () => Promise<unknown>) {
@@ -201,10 +199,6 @@ export function WalletActions() {
         Bridge amount
         <input value={bridgeAmount} onChange={(event) => setBridgeAmount(event.target.value)} />
       </label>
-      <label>
-        Bridge recipient
-        <input value={bridgeRecipient} onChange={(event) => setBridgeRecipient(event.target.value)} />
-      </label>
 
       <button onClick={() => void run(() => cordy.balance({ asset }))}>
         Read balance
@@ -222,7 +216,6 @@ export function WalletActions() {
         bridgeAmount,
         "internal",
         "external",
-        bridgeRecipient,
         { routeId: "bot-testnet-sepolia-usdt" },
       ))}>
         Bridge to Sepolia

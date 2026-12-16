@@ -50,7 +50,7 @@ The configured EVM RPC and connected wallet must use the same chain ID. If the a
 
 ## Experimental bridge test route
 
-`cordy.bridge()` was experimental in 3.0.0 and was provided for testnet evaluation only. It supported test USDT between BOT Chain Testnet and Ethereum Sepolia. See [the current bridge API reference](./api.md#cordybridgeamount-from-to-recipient-options).
+`cordy.bridge()` was experimental in 3.0.0 and was provided for testnet evaluation only. It supported test USDT between BOT Chain Testnet and Ethereum Sepolia. See [the current bridge API reference](./api.md#cordybridgeamount-from-to-options).
 
 ## EVM asset registry update
 

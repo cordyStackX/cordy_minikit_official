@@ -5,11 +5,14 @@ import { generateSiweNonce } from "viem/siwe";
 import { address as toSolanaAddress, assertOffchainMessageV1Equal, getAddressEncoder, getOffchainMessageDecoder, getOffchainMessageV1Encoder, getUtf8Encoder, signatureBytes, verifyOffchainMessageEnvelope, verifySignature, type OffchainMessageBytes } from "@solana/kit";
 import { createSignInMessageText } from "@solana/wallet-standard-util";
 import type { SolanaSignInInput } from "@solana/wallet-standard-features";
+import type { CordyBridgeVaultOwner, CordyBridgeVaultRecord, CordyBridgeVaultStore } from "../client/bridgeVaultTypes";
 
 export type CreateCordyServerOptions = {
   signingSecret?: string;
   jwtKey?: string | Uint8Array;
   allowedDomains?: string[];
+  /** Durable storage for signed-in users' pending Stellar/Solana CCTP transfers. */
+  bridgeVaultStore?: CordyBridgeVaultStore;
 };
 
 export type ConsResult =
@@ -88,6 +91,7 @@ export function createCordyServer(options: CreateCordyServerOptions) {
   const configuredSigningSecret = typeof options.signingSecret === "string" ? options.signingSecret.trim() : "";
   const configuredJwtKey = options.jwtKey;
   const configuredDomains = options.allowedDomains ? [...options.allowedDomains] : undefined;
+  const bridgeVaultStore = options.bridgeVaultStore;
 
   let jwtKeyChecked = false;
   let jwtKey: Uint8Array | undefined;
@@ -356,6 +360,34 @@ export function createCordyServer(options: CreateCordyServerOptions) {
     return { success: true, address: payload.sub, chain: payload.chain };
   }
 
+  async function authenticatedVaultOwner(request: Request): Promise<CordyBridgeVaultOwner | undefined> {
+    const verified = await verifiedToken(cookieValue(request, SESSION_COOKIE), "cordy-session");
+    if (!verified.success) return undefined;
+    const payload = verified.payload;
+    if (!payload || typeof payload.sub !== "string" || (payload.chain !== "evm" && payload.chain !== "stellar" && payload.chain !== "solana")) return undefined;
+    return { address: payload.sub, chain: payload.chain };
+  }
+
+  function isSameOriginRequest(request: Request): boolean {
+    const host = requestHost(request);
+    const origin = request.headers.get("origin");
+    if (!host || !origin) return false;
+    try { return normalizeHost(new URL(origin).host) === host; } catch { return false; }
+  }
+
+  function isVaultRecord(value: unknown): value is Omit<CordyBridgeVaultRecord, "createdAt"> {
+    if (typeof value !== "object" || value === null) return false;
+    const record = value as Record<string, unknown>;
+    const validSide = (side: unknown) => side === "internal" || side === "external";
+    const validNetwork = (network: unknown) => network === "evm" || network === "stellar" || network === "solana";
+    const hasNonEvmNetwork = record.fromNetworkType === "stellar" || record.fromNetworkType === "solana" || record.toNetworkType === "stellar" || record.toNetworkType === "solana";
+    const hashValid = typeof record.burnTransactionHash === "string" && /^(0x[\da-f]{64}|[1-9A-HJ-NP-Za-km-z]{32,90})$/i.test(record.burnTransactionHash);
+    return hashValid && validSide(record.from) && validSide(record.to) && typeof record.routeId === "string" && record.routeId.length > 0 &&
+      typeof record.amount === "string" && /^\d+(\.\d+)?$/.test(record.amount) && typeof record.recipient === "string" && record.recipient.length > 0 &&
+      typeof record.asset === "string" && typeof record.fromNetwork === "string" && typeof record.toNetwork === "string" &&
+      validNetwork(record.fromNetworkType) && validNetwork(record.toNetworkType) && hasNonEvmNetwork && record.status === "pending";
+  }
+
   function response(result: ConsResult, status: number): Response {
     const { _setCookies, ...body } = result;
     const headers = new Headers({ "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
@@ -372,15 +404,41 @@ export function createCordyServer(options: CreateCordyServerOptions) {
   function handler() {
     const GET: RouteHandler = async (request, context) => {
       const { action } = await context.params;
-      if (!["session", "challenge", "verify", "disconnect"].includes(action)) return routeFailure("Unknown authentication action.", 404);
+      if (!["session", "challenge", "verify", "disconnect", "vault"].includes(action)) return routeFailure("Unknown authentication action.", 404);
+      if (action === "vault") {
+        if (!bridgeVaultStore) return routeFailure("Bridge vault storage is not configured on the server.", 503);
+        const owner = await authenticatedVaultOwner(request);
+        if (!owner) return routeFailure("Sign in to view your bridge vault.", 401);
+        try {
+          const records = await bridgeVaultStore.list(owner);
+          return Response.json(records, { headers: { "cache-control": "no-store" } });
+        } catch {
+          return routeFailure("Could not read the bridge vault.", 500);
+        }
+      }
       if (action !== "session") return routeFailure("Method not allowed.", 405);
       const result = await session(request);
       return response(result, result.success ? 200 : 401);
     };
     const POST: RouteHandler = async (request, context) => {
       const { action } = await context.params;
-      if (!["session", "challenge", "verify", "disconnect"].includes(action)) return routeFailure("Unknown authentication action.", 404);
+      if (!["session", "challenge", "verify", "disconnect", "vault"].includes(action)) return routeFailure("Unknown authentication action.", 404);
       if (action === "session") return routeFailure("Method not allowed.", 405);
+      if (action === "vault") {
+        if (!bridgeVaultStore) return routeFailure("Bridge vault storage is not configured on the server.", 503);
+        if (!isSameOriginRequest(request)) return routeFailure("Bridge vault requests must come from this site.", 403);
+        const owner = await authenticatedVaultOwner(request);
+        if (!owner) return routeFailure("Sign in to save a bridge transaction.", 401);
+        const body = await readJson(request);
+        if (!isVaultRecord(body)) return routeFailure("Invalid pending bridge transaction record.", 400);
+        const { createdAt: _untrustedCreatedAt, ...record } = body as typeof body & { createdAt?: unknown };
+        try {
+          await bridgeVaultStore.put(owner, { ...record, createdAt: new Date().toISOString() });
+          return Response.json({ success: true }, { headers: { "cache-control": "no-store" } });
+        } catch {
+          return routeFailure("Could not save the bridge transaction to your vault.", 500);
+        }
+      }
       if (action === "challenge") {
         const result = await challenge(request);
         return response(result, result.success ? 200 : 400);
@@ -391,12 +449,31 @@ export function createCordyServer(options: CreateCordyServerOptions) {
       }
       return response(await disconnect(request), 200);
     };
+    const DELETE: RouteHandler = async (request, context) => {
+      const { action } = await context.params;
+      if (action !== "vault") return routeFailure("Method not allowed.", 405);
+      if (!bridgeVaultStore) return routeFailure("Bridge vault storage is not configured on the server.", 503);
+      if (!isSameOriginRequest(request)) return routeFailure("Bridge vault requests must come from this site.", 403);
+      const owner = await authenticatedVaultOwner(request);
+      if (!owner) return routeFailure("Sign in to update your bridge vault.", 401);
+      const body = await readJson(request);
+      const burnTransactionHash = body?.burnTransactionHash;
+      if (typeof burnTransactionHash !== "string" || !/^(0x[\da-f]{64}|[1-9A-HJ-NP-Za-km-z]{32,90})$/i.test(burnTransactionHash)) {
+        return routeFailure("Provide a valid burn transaction hash.", 400);
+      }
+      try {
+        await bridgeVaultStore.remove(owner, burnTransactionHash);
+        return Response.json({ success: true }, { headers: { "cache-control": "no-store" } });
+      } catch {
+        return routeFailure("Could not update the bridge vault.", 500);
+      }
+    };
     const METHOD_NOT_ALLOWED: RouteHandler = async (_request, context) => {
       const { action } = await context.params;
-      if (!["session", "challenge", "verify", "disconnect"].includes(action)) return routeFailure("Unknown authentication action.", 404);
+      if (!["session", "challenge", "verify", "disconnect", "vault"].includes(action)) return routeFailure("Unknown authentication action.", 404);
       return routeFailure("Method not allowed.", 405);
     };
-    return { GET, POST, PUT: METHOD_NOT_ALLOWED, PATCH: METHOD_NOT_ALLOWED, DELETE: METHOD_NOT_ALLOWED, OPTIONS: METHOD_NOT_ALLOWED, HEAD: METHOD_NOT_ALLOWED };
+    return { GET, POST, PUT: METHOD_NOT_ALLOWED, PATCH: METHOD_NOT_ALLOWED, DELETE, OPTIONS: METHOD_NOT_ALLOWED, HEAD: METHOD_NOT_ALLOWED };
   }
 
   return { handler, session, challenge, verify, disconnect };

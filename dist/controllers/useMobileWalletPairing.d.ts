@@ -1,5 +1,6 @@
 export declare function getPairedStellarMobileAddress(): string | null;
 export declare function signWithPairedStellarMobileWallet(xdr: string, networkPassphrase: string, address: string, requestLabel?: "sep10" | "stellar"): Promise<string | null>;
+export declare function signMessageWithPairedStellarMobileWallet(message: string, address: string): Promise<string | null>;
 export declare function disconnectPairedStellarMobileWallet(): Promise<void>;
 export type MobilePairingState = "idle" | "starting" | "waiting" | "paired" | "error";
 export declare function useMobileWalletPairing(enabled: boolean): {

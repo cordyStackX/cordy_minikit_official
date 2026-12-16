@@ -75,16 +75,102 @@ export function validateSolanaCctpWallet(cluster: SolanaCluster): void {
   solanaWallet(cluster);
 }
 
-async function submitSolanaTransaction(connection: Connection, signer: ReturnType<typeof solanaWallet>, instructions: TransactionInstruction[], extraSigner?: Keypair, onSubmitted?: (signature: string) => void): Promise<string> {
-  const latest = await connection.getLatestBlockhash("confirmed");
-  const transaction = new Transaction({ feePayer: signer.publicKey, recentBlockhash: latest.blockhash }).add(...instructions);
-  if (extraSigner) transaction.partialSign(extraSigner);
-  const signed = await signer.sign(transaction);
-  const signature = await connection.sendRawTransaction(signed.serialize());
-  onSubmitted?.(signature);
-  const confirmation = await connection.confirmTransaction({ ...latest, signature }, "confirmed");
-  if (confirmation.value.err) throw new Error(`Solana CCTP transaction failed: ${JSON.stringify(confirmation.value.err)}`);
-  return signature;
+/** Check the Solana destination before the source EVM wallet can approve or burn. */
+export async function preflightSolanaCctpDestination(params: {
+  mint: string;
+  cluster: SolanaCluster;
+  rpcUrl: string;
+}): Promise<void> {
+  const signer = solanaWallet(params.cluster);
+  const connection = new Connection(params.rpcUrl, "confirmed");
+  const mint = new PublicKey(params.mint);
+  const localToken = await pda("local_token", TOKEN_MESSENGER_MINTER_PROGRAM_ID, [mint]);
+  const [localTokenInfo, payerBalance] = await Promise.all([
+    connection.getAccountInfo(localToken, "confirmed"),
+    connection.getBalance(signer.publicKey, "confirmed"),
+  ]);
+
+  if (!localTokenInfo) {
+    const clusterName = params.cluster === "mainnet" ? "Mainnet" : params.cluster === "devnet" ? "Devnet" : "Testnet";
+    throw new Error(`This mint isn't supported by CCTP on Solana ${clusterName}.`);
+  }
+  const minimumLamports = 20_000_000;
+  if (payerBalance < minimumLamports) {
+    const solBalance = (payerBalance / 1_000_000_000).toFixed(4);
+    throw new Error(`The connected Solana wallet needs at least 0.02 SOL for CCTP on ${params.cluster}. Current balance: ${solBalance} SOL.`);
+  }
+}
+
+async function submitSolanaTransaction(connection: Connection, signer: ReturnType<typeof solanaWallet>, instructions: TransactionInstruction[], extraSigner?: Keypair, onSubmitted?: (signature: string) => void | Promise<void>): Promise<string> {
+  const isExpired = (e: unknown) => /blockhash not found|block height exceeded|expired/i.test(e instanceof Error ? e.message : String(e));
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const latest = await connection.getLatestBlockhash("confirmed");
+    const transaction = new Transaction({ feePayer: signer.publicKey, recentBlockhash: latest.blockhash }).add(...instructions);
+    if (extraSigner) transaction.partialSign(extraSigner);
+    const signed = await signer.sign(transaction); // the user may be slow here
+    let blockHeight: number;
+    try {
+      blockHeight = await connection.getBlockHeight("confirmed");
+    } catch (error) {
+      // Avoid asking the wallet to sign the same transaction a second time if
+      // the RPC cannot establish whether the signed blockhash is still valid.
+      throw new Error(`Could not verify the Solana transaction blockhash after wallet approval: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    if (blockHeight > latest.lastValidBlockHeight) {
+      lastError = new Error("The blockhash expired while the wallet approval was open.");
+      continue; // it was not broadcast; rebuild and request a fresh signature
+    }
+    let signature: string;
+    try {
+      signature = await connection.sendRawTransaction(signed.serialize(), { preflightCommitment: "confirmed" });
+    } catch (error) {
+      if (!isExpired(error)) throw error;
+      lastError = error; continue; // preflight rejected it, nothing was broadcast
+    }
+    await onSubmitted?.(signature);
+    try {
+      let confirmation: Awaited<ReturnType<Connection["confirmTransaction"]>> | undefined;
+      let websocketError: unknown;
+      let timeout: ReturnType<typeof setTimeout> | undefined;
+      try {
+        confirmation = await Promise.race([
+          connection.confirmTransaction({ ...latest, signature }, "confirmed"),
+          new Promise<never>((_, reject) => {
+            timeout = setTimeout(() => reject(new Error("Timed out waiting for Solana websocket confirmation.")), 15_000);
+          }),
+        ]);
+      } catch (error) {
+        websocketError = error;
+      } finally {
+        if (timeout !== undefined) clearTimeout(timeout);
+      }
+      if (confirmation?.value.err) throw new Error(`Solana CCTP transaction failed: ${JSON.stringify(confirmation.value.err)}`);
+      if (confirmation) return signature;
+
+      // Some wallet/RPC combinations submit the transaction successfully but
+      // never deliver the websocket confirmation. Fall back to HTTP status.
+      for (let statusAttempt = 0; statusAttempt < 30; statusAttempt += 1) {
+        const statuses = await connection.getSignatureStatuses([signature], { searchTransactionHistory: true });
+        const status = statuses.value[0];
+        if (status?.err) throw new Error(`Solana CCTP transaction failed: ${JSON.stringify(status.err)}`);
+        if (status?.confirmationStatus === "confirmed" || status?.confirmationStatus === "finalized") return signature;
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+      }
+      if (isExpired(websocketError)) {
+        lastError = websocketError;
+        if (attempt < 2) continue;
+      }
+      throw new Error(`Solana transaction ${signature} was submitted, but confirmation is still pending. Check this signature in the Solana explorer before retrying.`);
+    } catch (error) {
+      if (attempt < 2 && isExpired(error)) {
+        lastError = error;
+        continue;
+      }
+      throw error;
+    }
+  }
+  throw new Error(`The wallet approval took too long and the transaction expired. Try again and approve within a minute. ${lastError instanceof Error ? lastError.message : ""}`);
 }
 
 export async function solanaCctpBurn(params: {
@@ -94,7 +180,7 @@ export async function solanaCctpBurn(params: {
   evmRecipient: string;
   cluster: SolanaCluster;
   rpcUrl: string;
-  onSubmitted?: (signature: string) => void;
+  onSubmitted?: (signature: string) => void | Promise<void>;
 }): Promise<string> {
   const signer = solanaWallet(params.cluster);
   const connection = new Connection(params.rpcUrl, "confirmed");

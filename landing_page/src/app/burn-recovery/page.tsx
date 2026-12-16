@@ -1,0 +1,48 @@
+import Image from "next/image";
+import Link from "next/link";
+import BurnRecoveryForm from "./recovery-form";
+
+export default function BurnRecoveryPage() {
+  return (
+    <main className="site-shell">
+      <header className="site-header">
+        <Link className="brand" href="/" aria-label="Cordy Minikit home">
+          <Image className="brand-logo" src="/cordy-logo.svg" alt="" width={34} height={34} priority />
+          <span>Cordy<span className="brand-light"> Minikit</span></span>
+          <span className="brand-version">3.5</span>
+        </Link>
+        <nav className="header-nav" aria-label="Main navigation">
+          <Link className="header-recovery-link active" href="/burn-recovery" aria-current="page">Burn Recovery</Link>
+          <Link className="header-cta" href="/docs">Get started</Link>
+        </nav>
+      </header>
+
+      <section className="recovery-page" aria-labelledby="recovery-title">
+        <div className="section-kicker"><span /> CCTP DELIVERY</div>
+        <h1 id="recovery-title">Recover a pending burn.</h1>
+        <p className="recovery-lead">Connect the wallet that should receive the USDC, choose the route used for the burn, and enter the <strong>Deposit For Burn transaction hash</strong>. Cordy verifies the onchain message and continues the supported destination step without burning again.</p>
+
+        <div className="recovery-panel">
+          <BurnRecoveryForm />
+        </div>
+
+        <aside className="recovery-notes">
+          <h2>Before you recover</h2>
+          <ul>
+            <li>This page is configured for the Sepolia ↔ Solana Devnet and Sepolia ↔ Stellar Testnet USDC routes.</li>
+            <li>Circle attestation can take time. A pending response is safe to retry with the same burn hash and route.</li>
+            <li>Solana claims require a wallet signature and Devnet SOL for fees. EVM mints require an EVM transaction approval.</li>
+            <li>EVM → Stellar destination delivery is not currently completed by the SDK recovery flow.</li>
+          </ul>
+          <Link className="text-link" href="/docs#bridge-api">Read the bridge and recovery docs <span aria-hidden="true">→</span></Link>
+        </aside>
+      </section>
+
+      <footer className="site-footer">
+        <Link className="brand footer-brand" href="/"><Image className="brand-logo" src="/cordy-logo.svg" alt="" width={30} height={30} /><span>Cordy<span className="brand-light"> Minikit</span></span></Link>
+        <span>Open source tools for onchain builders.</span>
+        <Link href="/docs">Documentation</Link>
+      </footer>
+    </main>
+  );
+}

@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { DocsToc } from "./docs-toc";
 
 const sections = [
   { id: "install", label: "Install" },
@@ -105,8 +106,10 @@ export default function DocsHome() {
             <p>Install the package, then add <code>ProvidersClientWrapper</code> to your client provider tree. Pass separated JSON config files via <code>config</code>, <code>evm</code>, <code>nonEvm</code>, and <code>bridge</code>—or pass a single unified object via <code>assets</code>.</p>
             <h3>1. Create the client provider</h3>
             <p>In a Next.js app, create <code>app/providers.tsx</code>:</p>
+            <p>Import the SDK wallet UI stylesheet in this client provider so the wallet picker and its panels receive their styles:</p>
             <CodeBlock language="tsx">{`"use client";
 
+import "@cordystackx/cordy_minikit/dist/css/UI_Comp/styles.module.css";
 import dynamic from "next/dynamic";
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -189,9 +192,18 @@ export function WalletAccess() {
             <CodeBlock language="json">{`{
   "walletConnectProjectId": "your-public-project-id",
   "stellarWalletConnectProjectId": "your-public-project-id",
-  "walletTheme": ""
+  "walletTheme": "theme-1"
 }
 `}</CodeBlock>
+            <h3>Choose a wallet picker theme</h3>
+            <p><code>walletTheme</code> accepts <code>&quot;theme-1&quot;</code> or <code>&quot;theme-2&quot;</code> and defaults to <code>&quot;theme-1&quot;</code>. Both themes use the same wallet connections, enabled-family settings, and Cordy APIs.</p>
+            <ul>
+              <li><strong>Theme 1</strong> is the centered modal. Users first choose EVM or Non-EVM, then select a wallet. It supports embedded WalletConnect QR pairing for EVM and Varial Mobile/Stellar.</li>
+              <li><strong>Theme 2</strong> is a bottom sheet with EVM and Non-EVM tabs in its header and wallet choices shown in the selected tab. EVM WalletConnect opens its WalletConnect modal; the embedded Varial Mobile QR panel is available in Theme 1.</li>
+            </ul>
+            <CodeBlock language="json">{`{
+  "walletTheme": "theme-2"
+}`}</CodeBlock>
             <h3><code>evm.json</code></h3>
             <CodeBlock language="json">{`{
   "networks": [
@@ -246,25 +258,26 @@ export function WalletAccess() {
 }`}</CodeBlock>
             <h3><code>bridge.json</code></h3>
             <CodeBlock language="json">{`{
+  {
   "routes": [
     {
       "id": "sepolia-bsc-testnet-usdt",
       "name": "Ethereum Sepolia ↔ BNB Smart Chain Testnet · USDT",
-      "resourceId": "<RESOURCE_ID>",
+      "resourceId": "0xac589789ed8c9d2c61f17b13369864b5f181e58eba230a6ee4ec4c3e7750cd1d",
       "internal": {
         "networkType": "evm",
         "chainId": 11155111,
         "networkName": "Ethereum Sepolia",
-        "bridgeAddress": "<BRIDGE_ADDRESS>",
-        "tokenAddress": "<TOKEN_ADDRESS>",
+        "bridgeAddress": "0xc83AE6F73e8918750b87DD001E36093A1AB7b272",
+        "tokenAddress": "0x7B1e05a39adF207a759EAf89E867dBcC1C615130",
         "assetSymbol": "USDT"
       },
       "external": {
         "networkType": "evm",
         "chainId": 97,
         "networkName": "BNB Smart Chain Testnet",
-        "bridgeAddress": "<BRIDGE_ADDRESS>",
-        "tokenAddress": "<TOKEN_ADDRESS>",
+        "bridgeAddress": "0xbCAA929FdB16f5a7185C96A4Ed0CC4F25ab86E40",
+        "tokenAddress": "0x5d012516D129Ab3aE7673FE32E5ABFCD9be4d086",
         "assetSymbol": "USDT"
       }
     },
@@ -278,11 +291,11 @@ export function WalletAccess() {
         "networkName": "Stellar Testnet",
         "domain": 27,
         "assetSymbol": "USDC",
-        "tokenAddress": "STELLAR_USDC_CONTRACT",
-        "tokenMessengerMinter": "STELLAR_TOKEN_MESSENGER_MINTER",
-        "messageTransmitter": "STELLAR_MESSAGE_TRANSMITTER",
-        "cctpForwarder": "STELLAR_CCTP_FORWARDER",
-        "tokenIssuer": "STELLAR_USDC_ISSUER"
+        "tokenAddress": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+        "tokenMessengerMinter": "CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP",
+        "messageTransmitter": "CBJ6MTCKKZG73PMDZCJMSFRD7DQEMI4FKDH7CGDSV4W6FHCRBCQAVVJY",
+        "cctpForwarder": "CA66Q2WFBND6V4UEB7RD4SAXSVIWMD6RA4X3U32ELVFGXV5PJK4T4VSZ",
+        "tokenIssuer": "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
       },
       "external": {
         "networkType": "evm",
@@ -290,12 +303,66 @@ export function WalletAccess() {
         "chainId": 11155111,
         "domain": 0,
         "assetSymbol": "USDC",
-        "tokenMessenger": "0xEVM_TOKEN_MESSENGER",
-        "messageTransmitter": "0xEVM_MESSAGE_TRANSMITTER",
-        "tokenAddress": "0xEVM_USDC"
+        "tokenMessenger": "0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA",
+        "messageTransmitter": "0xE737e5cEBEEBa77EFE34D4aa090756590b1CE275",
+        "tokenAddress": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238"
+      }
+    },
+    {
+      "id": "solana-devnet-sepolia-usdc",
+      "name": "Solana Devnet ↔ Ethereum Sepolia · USDC",
+      "protocol": "cctp",
+      "resourceId": "cctp-solana-devnet-sepolia",
+      "internal": {
+        "networkType": "solana",
+        "cluster": "devnet",
+        "networkName": "Solana Devnet",
+        "domain": 5,
+        "assetSymbol": "USDC",
+        "tokenAddress": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+        "tokenMessengerMinter": "CCTPV2vPZJS2u2BBsUoscuikbYjnpFmbFsvVuJdgUMQe",
+        "messageTransmitter": "CCTPV2Sm4AdWt5296sk4P66VBZ7bEhcARwFaaS9YPbeC"
+      },
+      "external": {
+        "networkType": "evm",
+        "networkName": "Ethereum Sepolia",
+        "chainId": 11155111,
+        "domain": 0,
+        "assetSymbol": "USDC",
+        "tokenMessenger": "0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA",
+        "messageTransmitter": "0xE737e5cEBEEBa77EFE34D4aa090756590b1CE275",
+        "tokenAddress": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238"
+      }
+    },
+    {
+      "id": "solana-mainnet-ethereum-usdc",
+      "name": "Solana Mainnet ↔ Ethereum Mainnet · USDC",
+      "protocol": "cctp",
+      "resourceId": "cctp-solana-mainnet-ethereum",
+      "internal": {
+        "networkType": "solana",
+        "cluster": "mainnet",
+        "networkName": "Solana Mainnet",
+        "domain": 5,
+        "assetSymbol": "USDC",
+        "tokenAddress": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "tokenMessengerMinter": "CCTPV2vPZJS2u2BBsUoscuikbYjnpFmbFsvVuJdgUMQe",
+        "messageTransmitter": "CCTPV2Sm4AdWt5296sk4P66VBZ7bEhcARwFaaS9YPbeC"
+      },
+      "external": {
+        "networkType": "evm",
+        "networkName": "Ethereum Mainnet",
+        "chainId": 1,
+        "domain": 0,
+        "assetSymbol": "USDC",
+        "tokenMessenger": "0x28b5a0e9C621a5BadaA536219b3a228C8168cf5d",
+        "messageTransmitter": "0x81D40F21F12A8F0E3252Bccb954D722d4c464B64",
+        "tokenAddress": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48"
       }
     }
   ]
+}
+
 }`}</CodeBlock>
             <p>Native EVM currencies come from <code>networks[].nativeCurrency</code>; group ERC-20 assets under <code>evm[&quot;&lt;chainId&gt;&quot;]</code>. Wallets may connect on another chain, but balance, transfer, and swap operations reject chains absent from <code>networks</code>. Use a Horizon URL and passphrase for the same Stellar network, and make sure the connected wallet matches its configured network. For Solana, declare native <code>SOL</code> and SPL tokens (<code>type: &quot;spl&quot;</code>, <code>mint</code>, <code>decimals</code>, optional <code>cluster</code>/<code>programId</code>) in <code>solana[]</code>; Solana currently supports wallet connection and SIWS sign-in, with balance and transfer support planned. See the <a href="https://github.com/cordyStackX/cordy_minikit_official/blob/main/docs/environment.md" target="_blank" rel="noreferrer">configuration reference</a> for all supported fields.</p>
             <p><code>bridge.json</code> can define <code>{`{ "routes": [...] }`}</code> directly or wrap it in <code>{`{ "bridge": { "routes": [...] } }`}</code>. Every route has an ID, two sides (<code>internal</code> and <code>external</code>), and a <code>networkType</code> for each side. EVM validator routes need a registered <code>resourceId</code>, deployed bridge and token addresses on both chains, and a relayer/validator service. The wallet signs the source approval and deposit; the destination release is asynchronous.</p>
@@ -383,10 +450,9 @@ if (wallet.authenticated) {
   amount,
   "internal",
   "external",
-  recipient,
   { routeId: "sepolia-bsc-testnet-usdt" },
 );`}</CodeBlock>
-            <p>Choose the route ID from <code>bridge.json</code> (or <code>assets.bridge.routes</code>). Mount <code>BridgeEvmWalletModal</code> once if you want Cordy to open its EVM wallet dialog and prepare the route network when needed. Bridge success confirms the source transaction; destination delivery follows the configured protocol.</p>
+            <p>Choose the route ID from <code>bridge.json</code> (or <code>assets.bridge.routes</code>). Cordy uses the connected destination wallet as the recipient; a supplied recipient must match it. Mount <code>BridgeEvmWalletModal</code> once if you want Cordy to open its EVM wallet dialog and prepare the route network when needed. For CCTP, bridge success means the source burn is confirmed; destination delivery is still pending.</p>
             <p>For full examples with imports, session handling, errors, and logout, follow the <a href="https://github.com/cordyStackX/cordy_minikit_official/blob/main/docs/recipes.md" target="_blank" rel="noreferrer">Use Cordy in your app guide</a>.</p>
           </section>
 
@@ -445,30 +511,68 @@ if (!result.success) console.error(result.error);`}</CodeBlock>
           <section id="bridge-api" className="article-section">
             <h2>Bridge assets</h2>
             <h3><code>cordy.bridge()</code></h3>
-            <p>Choose a route from <code>bridge.json</code> (<code>routes[]</code>), then choose its direction. In a call, <code>internal</code> and <code>external</code> refer to the sides in that route. The demo offers Ethereum Sepolia ↔ BNB Smart Chain Testnet and Stellar Testnet ↔ Sepolia CCTP. These route configurations are under development and may change. See the <a href="https://github.com/cordyStackX/cordy_minikit_official/blob/main/docs/environment.md#bridge-routes" target="_blank" rel="noreferrer">route configuration guide</a>.</p>
+            <p>Choose a route from <code>bridge.json</code> (<code>routes[]</code>), then choose its direction. In a call, <code>internal</code> and <code>external</code> refer to the sides in that route. The demo offers Ethereum Sepolia ↔ BNB Smart Chain Testnet, Stellar Testnet ↔ Sepolia CCTP, and Solana Devnet ↔ Sepolia CCTP. These route configurations are under development and may change. See the <a href="https://github.com/cordyStackX/cordy_minikit_official/blob/main/docs/environment.md#bridge-routes" target="_blank" rel="noreferrer">route configuration guide</a>.</p>
             <CodeBlock language="ts">{`const result = await cordy.bridge(
   "10.5",
   "internal",
   "external",
-  recipient,
   { routeId: "sepolia-bsc-testnet-usdt" },
 );`}</CodeBlock>
             <p>EVM validator routes and Stellar/EVM CCTP routes use different contract fields; configure both sides under one route in <code>bridge.json</code>. EVM routes use <code>networkType: &quot;evm&quot;</code>, chain IDs, token/bridge addresses, and a validator-registered resource ID. Stellar CCTP uses <code>networkType: &quot;stellar&quot;</code> plus Circle domains and Soroban contract addresses; Stellar also needs a Soroban RPC and USDC trustline. See the <a href="https://github.com/cordyStackX/cordy_minikit_official/blob/main/docs/environment.md#bridge-routes" target="_blank" rel="noreferrer">full setup guide</a>.</p>
-            <p>For Stellar → EVM CCTP, the user starts with a connected Stellar wallet (Varial Mobile or the browser extension). If no EVM wallet is connected, Cordy pauses the request, opens <code>BridgeEvmWalletModal</code>, switches the connected EVM wallet to the configured destination chain, then resumes the bridge automatically. Mount <code>&lt;BridgeEvmWalletModal /&gt;</code> once beside the bridge UI; the user does not need to click the bridge button again. Stellar signs the source approval/burn, Circle attestation is awaited, then the EVM wallet submits the destination mint. For EVM → Stellar, the EVM wallet is the source and the modal is needed only if that EVM wallet is not connected. EVM → Stellar currently returns after submitting the EVM burn with <code>status: &quot;pending&quot;</code>; the SDK call does not complete the Stellar mint/forward, so verify destination delivery separately.</p>
+            <p>For Stellar → EVM and Solana → EVM CCTP, Cordy saves the source burn hash as soon as it is submitted. After source-chain confirmation, <code>cordy.bridge()</code> returns <code>success: true</code> with <code>status: &quot;pending&quot;</code>; it does not wait for Circle attestation or the destination mint. If confirmation is still unknown, the result remains pending and includes the saved hash. Once attestation is ready, use <code>cordy.burn_recovery(&#123; burnTransactionHash, routeId &#125;)</code> to verify the burn and continue delivery in one call. If needed, the mounted <code>BridgeEvmWalletModal</code> reconnects the destination EVM wallet; the EVM mint still needs transaction approval.</p>
+            <p>For EVM → Solana and EVM → Stellar, the SDK saves the hash before waiting for the EVM receipt, then disconnects the EVM wallet after <code>depositForBurn</code> is confirmed. <code>cordy.burn_recovery()</code> reconnects it if needed. For EVM → Solana, once Circle attestation is ready, the connected Solana wallet signs and pays SOL for <code>receiveMessage</code>. EVM → Stellar currently saves the burn but does not submit the Stellar mint/forward; that destination delivery flow must be operational separately. New local recovery records are AES-GCM encrypted in <code>localStorage</code> with a non-exportable per-wallet key in IndexedDB; they do not need a separate wallet message signature. Clearing this site's browser data deletes the local recovery copy but does not undo the on-chain burn.</p>
+            <h3>Recover a CCTP burn</h3>
+            <p>Call <code>cordy.burn_recovery()</code> with the source burn hash (not an ERC-20 approval hash) and its configured route ID. Cordy checks Circle&apos;s message and recipient, restores the local record, and performs the supported destination step. If Circle has not indexed the burn yet, retry after it appears. If the message is indexed but attestation is not ready, the result is pending; retry the same call later. EVM mint and Solana <code>receiveMessage</code> still require the destination wallet to approve their transaction.</p>
+            <CodeBlock language="ts">{`const result = await cordy.burn_recovery({
+  burnTransactionHash,
+  routeId: "stellar-testnet-sepolia-usdc",
+});
+
+if (!result.success) {
+  console.error(result.error);
+} else if (result.status === "pending") {
+  // Circle is indexing or attesting the burn. Retry this same call later.
+  console.log(result.burnTransactionHash);
+} else {
+  console.log("Destination transaction:", result.transactionHash);
+}`}</CodeBlock>
+            <h3>List the local recovery vault</h3>
+            <p><code>CordyBridgeVaultRecord</code> is an exported TypeScript type for one saved recovery entry; it is not a function. <code>cordy.fetchBridgeVault(walletAddress)</code> returns an array of these records for the address you provide. Records contain public recovery metadata such as the burn hash, route and direction, amount, recipient, asset, source/destination networks, and pending status. The encrypted local copy is scoped by wallet address; the address itself is not an authorization boundary.</p>
+            <CodeBlock language="ts">{`import { cordy } from "@cordystackx/cordy_minikit";
+import type { CordyBridgeVaultRecord } from "@cordystackx/cordy_minikit";
+
+const records: CordyBridgeVaultRecord[] = await cordy.fetchBridgeVault(walletAddress);
+for (const record of records) {
+  console.log(record.burnTransactionHash, record.routeId, record.status);
+}`}</CodeBlock>
+            <CodeBlock language="ts">{`type CordyBridgeVaultRecord = {
+  ownerAddress?: string;
+  burnTransactionHash: string;
+  from: "internal" | "external";
+  to: "internal" | "external";
+  routeId: string;
+  routeName?: string;
+  amount: string;
+  recipient: string;
+  asset: string;
+  fromNetwork: string;
+  toNetwork: string;
+  fromNetworkType: "evm" | "stellar" | "solana";
+  toNetworkType: "evm" | "stellar" | "solana";
+  status: "pending";
+  createdAt?: string;
+  mintTransactionHash?: string;
+};`}</CodeBlock>
             <CodeBlock language="tsx">{`"use client";
 
 import { BridgeEvmWalletModal, cordy } from "@cordystackx/cordy_minikit";
 
-export function StellarToEvmBridge({ amount, evmRecipient }: {
-  amount: string;
-  evmRecipient: string;
-}) {
+export function StellarToEvmBridge({ amount }: { amount: string }) {
   async function startBridge() {
     const result = await cordy.bridge(
       amount,
       "internal", // Stellar source
       "external", // EVM destination
-      evmRecipient,
       { routeId: "stellar-testnet-sepolia-usdc" },
     );
     if (!result.success) console.error(result.error);
@@ -496,11 +600,7 @@ export function StellarToEvmBridge({ amount, evmRecipient }: {
           <div className="article-footer"><Link href="/">← Back to Cordy Minikit</Link><a href="#configuration">Configure assets →</a></div>
         </main>
 
-        <aside className="documentation-toc" aria-label="On this page">
-          <p>ON THIS PAGE</p>
-          {sections.map((section) => <a key={section.id} href={`#${section.id}`}>{section.label}</a>)}
-          <a className="toc-github" href="https://github.com/cordyStackX/cordy_minikit_official/blob/main/README.md" target="_blank" rel="noreferrer">View README <ExternalIcon /></a>
-        </aside>
+        <DocsToc sections={sections} />
       </div>
     </div>
   );

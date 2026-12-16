@@ -58,8 +58,8 @@
         "cluster": "devnet",
         "networkName": "Solana Devnet",
         "domain": 5,
-        "assetSymbol": "devUSDC",
-        "tokenAddress": "BRjpCHtyQLNCo8gqRUr8jtdAj5AjPYQaoqbvcZiHok1k",
+        "assetSymbol": "USDC",
+        "tokenAddress": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
         "tokenMessengerMinter": "CCTPV2vPZJS2u2BBsUoscuikbYjnpFmbFsvVuJdgUMQe",
         "messageTransmitter": "CCTPV2Sm4AdWt5296sk4P66VBZ7bEhcARwFaaS9YPbeC"
       },

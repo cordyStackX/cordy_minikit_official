@@ -3,6 +3,7 @@ import type { CordyBridgeResult } from "../client/transfer";
 type CordyBridgeSide = "internal" | "external";
 export declare function disconnectCctpEvmWallets(): Promise<void>;
 export type StellarCctpRecoveryRecord = {
+    ownerAddress?: string;
     burnTransactionHash: string;
     from: CordyBridgeSide;
     to: CordyBridgeSide;
@@ -17,11 +18,14 @@ export type StellarCctpRecoveryRecord = {
 };
 export declare function getStellarCctpRecoveryRecords(): StellarCctpRecoveryRecord[];
 export declare function removeStellarCctpRecoveryRecord(burnHash: string): void;
+/** Rebuild local recovery metadata from a Circle message after browser data was cleared. */
+export declare function cctpRecoverBurn(burnTransactionHash: string, route: CordyBridgeRouteConfig): Promise<CordyBridgeResult>;
 export declare function cctpResumeStellarToEvm(burnHash: string, route: CordyBridgeRouteConfig, from: CordyBridgeSide, to: CordyBridgeSide): Promise<{
     transactionHash?: string;
     alreadyReceived?: boolean;
 }>;
-export declare function cctpResumeEvmToSolana(burnHash: string, route: CordyBridgeRouteConfig, from: CordyBridgeSide, to: CordyBridgeSide, recipient: string): Promise<string>;
+export declare function cctpIsStellarToEvmAttestationReady(burnHash: string, route: CordyBridgeRouteConfig, from: CordyBridgeSide, to: CordyBridgeSide): Promise<boolean>;
+export declare function cctpResumeEvmToSolana(burnHash: string, route: CordyBridgeRouteConfig, from: CordyBridgeSide, to: CordyBridgeSide, recipient: string): Promise<string | undefined>;
 export declare function cctpBridge(amount: string, from: CordyBridgeSide, to: CordyBridgeSide, recipient: string, route: CordyBridgeRouteConfig): Promise<CordyBridgeResult>;
 export {};
 //# sourceMappingURL=cctpBridge.d.ts.map

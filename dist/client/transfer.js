@@ -8,9 +8,10 @@ import { Connection, PublicKey, SystemProgram, Transaction, VersionedTransaction
 import { getActiveWagmiConfig } from "../config/walletConfig";
 import { readTokenBalance } from "../controllers/Get_Balance";
 import loadStellarBalance from "../controllers/loadStellarBalance";
-import { cctpBridge, cctpResumeEvmToSolana, cctpResumeStellarToEvm, disconnectCctpEvmWallets, getStellarCctpRecoveryRecords, removeStellarCctpRecoveryRecord } from "../controllers/cctpBridge";
+import { cctpBridge, cctpIsStellarToEvmAttestationReady, cctpRecoverBurn, cctpResumeEvmToSolana, cctpResumeStellarToEvm, disconnectCctpEvmWallets, getStellarCctpRecoveryRecords, removeStellarCctpRecoveryRecord } from "../controllers/cctpBridge";
 import tokenAbi from "../config/ERC20_ABI.json";
 import { setCordyRuntimeConfig } from "./runtimeConfig";
+import { cordy_findBridgeVaultRecord, cordy_removeBridgeVaultRecord } from "./bridgeVaultApi";
 import { waitForBridgeEvmWallet } from "../controllers/bridgeWalletSession";
 import { getActiveSolanaAddress, getConfiguredEvmAssets, isCordyWalletEnabled, mergeCordyConfig, requireConfiguredEvmNetwork } from "./runtimeConfig";
 export { mergeCordyConfig } from "./runtimeConfig";
@@ -472,9 +473,10 @@ async function bridgeStellar(amount, from, to, recipient, options = {}) {
         status: "submitted",
     };
 }
-/** Bridge a configured ERC-20 asset between the configured internal and external EVM sides. */
-export async function cordy_bridge(amount, from, to, recipient, options = {}) {
-    let disconnectEvmAfterCctp = false;
+/** Bridge a configured asset using the connected wallet for the destination network. */
+export async function cordy_bridge(amount, from, to, recipientOrOptions = {}, legacyOptions = {}) {
+    let recipient = typeof recipientOrOptions === "string" ? recipientOrOptions.trim() : "";
+    const options = typeof recipientOrOptions === "string" ? legacyOptions : recipientOrOptions;
     try {
         const normalized = normalizedAmount(amount);
         const route = resolveBridgeRoute(configuredAssets?.bridge, options.routeId);
@@ -490,10 +492,8 @@ export async function cordy_bridge(amount, from, to, recipient, options = {}) {
             requireWalletFamilyEnabled("evm");
         if (sourceConfig.networkType === "stellar" || destinationConfig.networkType === "stellar")
             requireWalletFamilyEnabled("stellar");
-        // CCTP may use an EVM wallet on either side. Always release it after the
-        // bridge settles, including when a wallet transaction is rejected/cancelled.
-        disconnectEvmAfterCctp = route.protocol === "cctp" && (((sourceConfig.networkType === "stellar" || sourceConfig.networkType === "solana") && destinationConfig.networkType === "evm") ||
-            (sourceConfig.networkType === "evm" && (destinationConfig.networkType === "stellar" || destinationConfig.networkType === "solana")));
+        if (sourceConfig.networkType === "solana" || destinationConfig.networkType === "solana")
+            requireWalletFamilyEnabled("solana");
         const needsEvmWallet = sourceConfig.networkType === "evm"
             || (route.protocol === "cctp" && (sourceConfig.networkType === "stellar" || sourceConfig.networkType === "solana") && destinationConfig.networkType === "evm");
         if (needsEvmWallet) {
@@ -513,14 +513,25 @@ export async function cordy_bridge(amount, from, to, recipient, options = {}) {
                     destinationNetworkType: destinationConfig.networkType,
                 });
             }
-            if (!recipient && destinationConfig.networkType === "evm") {
-                recipient = connectedAddress;
+            if (destinationConfig.networkType === "evm") {
+                if (!connectedAddress)
+                    throw new Error(`Connect the destination EVM wallet for ${destinationConfig.networkName}.`);
+                recipient = resolveRecipientOverride(recipient, connectedAddress, destinationConfig.networkName, destinationConfig.networkType);
             }
         }
-        if (!recipient && destinationConfig.networkType === "solana") {
-            recipient = getActiveSolanaAddress() ?? "";
-            if (!recipient)
-                throw new Error("Connect the destination Solana wallet before starting the CCTP bridge.");
+        if (destinationConfig.networkType === "solana") {
+            const connectedAddress = getActiveSolanaAddress();
+            if (!connectedAddress)
+                throw new Error("Connect the destination Solana wallet before starting the bridge.");
+            recipient = resolveRecipientOverride(recipient, connectedAddress, destinationConfig.networkName, destinationConfig.networkType);
+        }
+        else if (destinationConfig.networkType === "stellar") {
+            const { mobileAddress, mobileSelected } = await getMobileStellarWalletSelection();
+            const access = mobileSelected ? undefined : await requestAccess();
+            const connectedAddress = mobileSelected ? mobileAddress : access?.address;
+            if (!connectedAddress)
+                throw new Error("Connect the destination Stellar wallet before starting the bridge.");
+            recipient = resolveRecipientOverride(recipient, connectedAddress, destinationConfig.networkName, destinationConfig.networkType);
         }
         if (route.protocol === "cctp") {
             return await cctpBridge(normalized, from, to, recipient, route);
@@ -543,34 +554,68 @@ export async function cordy_bridge(amount, from, to, recipient, options = {}) {
             errorDetail,
         };
     }
-    finally {
-        if (disconnectEvmAfterCctp)
-            await disconnectCctpEvmWallets();
-    }
 }
-/** Resume destination delivery for the most recent Stellar-to-EVM CCTP burn saved in this browser. */
-export async function cordy_resumeBridge() {
+function resolveRecipientOverride(requested, connected, networkName, networkType) {
+    const matches = networkType === "evm"
+        ? requested.toLowerCase() === connected.toLowerCase()
+        : requested === connected;
+    if (requested && !matches) {
+        throw new Error(`The bridge recipient must be the connected wallet for ${networkName}.`);
+    }
+    return connected;
+}
+/** Resume destination delivery for a non-EVM-to-EVM CCTP burn saved in this browser. */
+export async function cordy_resumeBridge(burnTransactionHash) {
+    return resumeBridgeWithRecord(burnTransactionHash);
+}
+async function resumeBridgeWithRecord(burnTransactionHash, restoredRecord) {
     let disconnectEvmAfterResume = false;
     try {
-        const recovery = getStellarCctpRecoveryRecords()[0];
+        const vaultRecord = restoredRecord ?? (burnTransactionHash ? await cordy_findBridgeVaultRecord(burnTransactionHash) : undefined);
+        const localRecovery = getStellarCctpRecoveryRecords().find((candidate) => {
+            if (burnTransactionHash)
+                return candidate.burnTransactionHash.toLowerCase() === burnTransactionHash.toLowerCase();
+            try {
+                const candidateRoute = resolveBridgeRoute(configuredAssets?.bridge, candidate.routeId);
+                const candidateSource = candidateRoute[candidate.from];
+                const candidateDestination = candidateRoute[candidate.to];
+                return (candidateSource?.networkType === "stellar" || candidateSource?.networkType === "solana") && candidateDestination?.networkType === "evm";
+            }
+            catch {
+                return false;
+            }
+        });
+        if (burnTransactionHash && !vaultRecord && !localRecovery)
+            throw new Error("This burn was not found in this browser's pending bridge recovery records.");
+        const recovery = vaultRecord ?? localRecovery;
         if (!recovery)
             throw new Error("No recoverable Stellar CCTP burn was found in this browser.");
         const route = resolveBridgeRoute(configuredAssets?.bridge, recovery.routeId);
         const source = route[recovery.from];
         const destination = route[recovery.to];
-        if (source?.networkType === "evm" && destination?.networkType === "solana") {
-            requireWalletFamilyEnabled("solana");
-            if (!recovery.recipient)
-                throw new Error("The saved EVM-to-Solana CCTP recovery record has no destination address.");
-            const transactionHash = await cctpResumeEvmToSolana(recovery.burnTransactionHash, route, recovery.from, recovery.to, recovery.recipient);
-            removeStellarCctpRecoveryRecord(recovery.burnTransactionHash);
-            return { success: true, from: recovery.from, to: recovery.to, routeId: route.id, routeName: route.name, amount: recovery.amount, asset: recovery.asset, fromNetwork: recovery.fromNetwork, toNetwork: recovery.toNetwork, burnTransactionHash: recovery.burnTransactionHash, transactionHash, status: "submitted" };
-        }
         if (!source || (source.networkType !== "stellar" && source.networkType !== "solana") || !destination || destination.networkType !== "evm") {
             throw new Error("The saved recovery record does not match a non-EVM-to-EVM CCTP route.");
         }
         requireWalletFamilyEnabled(source.networkType);
         requireWalletFamilyEnabled("evm");
+        if (!await cctpIsStellarToEvmAttestationReady(recovery.burnTransactionHash, route, recovery.from, recovery.to)) {
+            return {
+                success: true,
+                from: recovery.from,
+                to: recovery.to,
+                routeId: route.id,
+                routeName: route.name,
+                asset: recovery.asset,
+                amount: recovery.amount,
+                recipient: recovery.recipient,
+                ownerAddress: recovery.ownerAddress,
+                fromNetwork: recovery.fromNetwork,
+                toNetwork: recovery.toNetwork,
+                burnTransactionHash: recovery.burnTransactionHash,
+                status: "pending",
+                warning: "The burn was verified and saved. Circle attestation is not ready yet; run cordy.burn_recovery() again later to continue the EVM mint.",
+            };
+        }
         disconnectEvmAfterResume = true;
         const walletConfig = getActiveWagmiConfig();
         const current = walletConfig.state.current;
@@ -589,6 +634,10 @@ export async function cordy_resumeBridge() {
         }
         const resumed = await cctpResumeStellarToEvm(recovery.burnTransactionHash, route, recovery.from, recovery.to);
         removeStellarCctpRecoveryRecord(recovery.burnTransactionHash);
+        try {
+            await cordy_removeBridgeVaultRecord(recovery.burnTransactionHash);
+        }
+        catch { /* Keep the successful on-chain delivery result. */ }
         return { success: true, from: recovery.from, to: recovery.to, routeId: route.id, routeName: route.name, amount: recovery.amount, asset: recovery.asset, fromNetwork: recovery.fromNetwork, toNetwork: recovery.toNetwork, burnTransactionHash: recovery.burnTransactionHash, transactionHash: resumed.transactionHash, status: "submitted", ...(resumed.alreadyReceived ? { warning: "This CCTP message was already received on the destination. No additional mint was submitted." } : {}) };
     }
     catch (error) {
@@ -602,6 +651,113 @@ export async function cordy_resumeBridge() {
     finally {
         if (disconnectEvmAfterResume)
             await disconnectCctpEvmWallets();
+    }
+}
+/** Claim a pending EVM-to-Solana CCTP transfer by signing receiveMessage in the connected Solana wallet. */
+async function cordy_claimBridge(burnTransactionHash, restoredRecord) {
+    try {
+        if (typeof burnTransactionHash !== "string" || !burnTransactionHash.trim())
+            throw new Error("Provide the burn transaction hash to claim.");
+        const record = restoredRecord ?? await cordy_findBridgeVaultRecord(burnTransactionHash);
+        if (!record)
+            throw new Error("This burn was not found in this browser's pending bridge recovery records.");
+        if (record.fromNetworkType !== "evm" || record.toNetworkType !== "solana") {
+            throw new Error("Claim is currently supported for pending EVM-to-Solana CCTP transfers.");
+        }
+        const route = resolveBridgeRoute(configuredAssets?.bridge, record.routeId);
+        const source = route[record.from];
+        const destination = route[record.to];
+        if (source?.networkType !== "evm" || destination?.networkType !== "solana") {
+            throw new Error("The saved bridge record does not match its configured EVM-to-Solana route.");
+        }
+        requireWalletFamilyEnabled("solana");
+        const transactionHash = await cctpResumeEvmToSolana(record.burnTransactionHash, route, record.from, record.to, record.recipient);
+        if (!transactionHash) {
+            return {
+                success: true,
+                asset: record.asset,
+                from: record.from,
+                to: record.to,
+                fromNetwork: record.fromNetwork,
+                toNetwork: record.toNetwork,
+                routeId: record.routeId,
+                routeName: record.routeName,
+                amount: record.amount,
+                burnTransactionHash: record.burnTransactionHash,
+                status: "pending",
+                warning: "Circle attestation is still pending. No Solana transaction was sent; check again later to claim.",
+            };
+        }
+        removeStellarCctpRecoveryRecord(record.burnTransactionHash);
+        try {
+            await cordy_removeBridgeVaultRecord(record.burnTransactionHash);
+        }
+        catch { /* Keep the successful on-chain claim result. */ }
+        return {
+            success: true,
+            asset: record.asset,
+            from: record.from,
+            to: record.to,
+            fromNetwork: record.fromNetwork,
+            toNetwork: record.toNetwork,
+            routeId: record.routeId,
+            routeName: record.routeName,
+            amount: record.amount,
+            burnTransactionHash: record.burnTransactionHash,
+            transactionHash,
+            status: "submitted",
+        };
+    }
+    catch (error) {
+        const errorDetail = error instanceof Error ? error.message : String(error);
+        return { success: false, status: "burned", burnTransactionHash, error: errorDetail, errorDetail };
+    }
+}
+/** Verify a burn, restore its local record, and continue its supported destination claim/resume step. */
+export async function cordy_burn_recovery(options) {
+    try {
+        if (!options || typeof options !== "object")
+            throw new Error("Provide the burn hash and configured route ID.");
+        if (typeof options.routeId !== "string" || !options.routeId.trim())
+            throw new Error("Choose the bridge route used for this burn.");
+        const route = resolveBridgeRoute(configuredAssets?.bridge, options.routeId);
+        const recovered = await cctpRecoverBurn(options.burnTransactionHash, route);
+        if (!recovered.success || !recovered.from || !recovered.to || !recovered.burnTransactionHash)
+            return recovered;
+        const source = route[recovered.from];
+        const destination = route[recovered.to];
+        if (!source || !destination || !recovered.recipient) {
+            throw new Error("Circle recovery did not return the destination wallet details for this burn.");
+        }
+        const restoredRecord = {
+            ...(recovered.ownerAddress ? { ownerAddress: recovered.ownerAddress } : {}),
+            burnTransactionHash: recovered.burnTransactionHash,
+            from: recovered.from,
+            to: recovered.to,
+            routeId: recovered.routeId ?? route.id,
+            ...(recovered.routeName ? { routeName: recovered.routeName } : {}),
+            amount: recovered.amount ?? "",
+            recipient: recovered.recipient,
+            asset: recovered.asset ?? source.assetSymbol,
+            fromNetwork: recovered.fromNetwork ?? source.networkName,
+            toNetwork: recovered.toNetwork ?? destination.networkName,
+            fromNetworkType: source.networkType,
+            toNetworkType: destination.networkType,
+            status: "pending",
+        };
+        if (source?.networkType === "evm" && destination?.networkType === "solana") {
+            const claimed = await cordy_claimBridge(recovered.burnTransactionHash, restoredRecord);
+            return { ...claimed, ownerAddress: recovered.ownerAddress };
+        }
+        if ((source?.networkType === "solana" || source?.networkType === "stellar") && destination?.networkType === "evm") {
+            const resumed = await resumeBridgeWithRecord(recovered.burnTransactionHash, restoredRecord);
+            return { ...resumed, ownerAddress: recovered.ownerAddress };
+        }
+        return recovered;
+    }
+    catch (error) {
+        const errorDetail = error instanceof Error ? error.message : String(error);
+        return { success: false, status: "burned", burnTransactionHash: options?.burnTransactionHash, error: errorDetail, errorDetail };
     }
 }
 async function transferEvm(amount, recipient, requestedSymbol) {

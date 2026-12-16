@@ -1,13 +1,26 @@
-## [3.2.0] - In Progress
+## Cordy Minikit milestones
+
+- **1.0 — EVM wallet toolkit:** The first release focused on connecting EVM wallets and providing reusable wallet UI and transaction helpers.
+- **2.0 — Stellar and Soroban:** Added Stellar support through Freighter, including XLM transfers, Horizon balances, wallet status, and disconnect helpers.
+- **3.0 — Unified SDK:** Introduced the `cordy.*` API and JSON-based configuration for balances, transfers, swaps, and experimental bridging across configured networks.
+- **3.5 — Solana and cross-chain recovery:** Expands wallet support to Solana alongside EVM and Stellar, adds Solana balances, transfers, and swaps, and improves CCTP bridge recovery and wallet themes.
+- **4.0 — Planned community themes:** Make wallet-panel themes available online so developers can browse and reuse designs shared by other developers. Theme selection will let apps customize the wallet panels while keeping the same Cordy wallet connections and SDK behavior. This is a planned direction, not a feature of 3.5.
+
+## [3.5.0] - In Progress
 
 ### Fixed
 
 - Added Solana native SOL and configured SPL token transfers using the connected Wallet Standard wallet; recipient token accounts are created when needed.
 - Fixed EVM-to-Solana CCTP burns to encode the destination USDC associated token account (ATA), as required by Circle's Solana receiver. This applies to configured Devnet and Mainnet routes; it cannot change recipients in burns already submitted.
+- Fixed CCTP bridge timing so Stellar → EVM and Solana → EVM calls return after the source burn is confirmed instead of waiting for Circle attestation and destination minting. These return `success: true` with `status: "pending"` and the burn hash; destination delivery is a later recovery step.
+- Fixed recovery persistence for slow or interrupted CCTP submissions: Stellar and Solana source burn hashes are saved as soon as the wallet submits them, and EVM → Stellar/Solana hashes are saved before waiting for the EVM receipt. Unknown confirmation results retain the hash and report `pending` so callers can recover instead of starting another burn.
+- Fixed non-EVM-to-EVM CCTP recovery to derive and verify the EVM recipient from Circle's burn message, without requiring an already-connected EVM wallet just to look up the burn. `cordy.burn_recovery({ burnTransactionHash, routeId })` now verifies/restores the burn and handles the supported destination claim or mint; it returns pending when attestation is not ready and can be retried later. Solana claims still require the connected Solana wallet to approve `receiveMessage`; EVM mints require an EVM wallet transaction approval.
+- Fixed the recovery prompt loop for new local vault records. New records use a random non-exportable AES-GCM key stored in IndexedDB, so bridge, recovery, and vault refresh do not request an extra wallet message signature. The encrypted record remains in localStorage and is partitioned by wallet address.
+- EVM-to-Stellar/Solana CCTP now disconnects the EVM wallet after the `depositForBurn` is confirmed (or confirmation becomes unknown after saving the hash). `cordy.burn_recovery()` reconnects an EVM wallet later if the destination action needs one.
 - Corrected the Sepolia demo swap configuration to use the `SwapRouter02` call format for its configured Uniswap router.
 - Added the 0.01% V3 fee tier to the Sepolia demo and set its swap example to ETH → USDC; bridge-test USDT may not have a Uniswap pool.
 - Stellar-origin bridge transactions now use the paired Varial Mobile wallet to sign standard Stellar bridge deposits and Stellar CCTP approvals/burns when mobile pairing is active.
-- Failed Stellar CCTP burns now remove their stale recovery record; starting a new bridge no longer silently resumes an older burn, and automatic recovery selects the newest saved burn first.
+- Failed Stellar CCTP burns now remove their stale recovery record; starting a new bridge no longer silently resumes an older burn, and automatic recovery selects the newest saved burn first. This resolves the stale-record and cross-attempt timing issues tracked in #7, #8, and #9.
 
 ### Cordy Minikit × Pulsar and Solana
 

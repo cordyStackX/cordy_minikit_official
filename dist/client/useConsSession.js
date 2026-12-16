@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { getConsUrl } from "./consRuntime";
+import { setActiveConsWallet } from "./runtimeConfig";
 export function useConsSession() {
     const [session, setSession] = useState({ loading: true, authenticated: false });
     const refresh = useCallback(async () => {
@@ -14,17 +15,24 @@ export function useConsSession() {
                 ...(typeof body.address === "string" ? { address: body.address } : {}),
                 ...(body.chain === "evm" || body.chain === "stellar" || body.chain === "solana" ? { chain: body.chain } : {}),
             });
+            setActiveConsWallet(authenticated && typeof body.address === "string" && (body.chain === "evm" || body.chain === "stellar" || body.chain === "solana")
+                ? { address: body.address, chain: body.chain }
+                : null);
             if (authenticated && typeof window !== "undefined")
                 window.dispatchEvent(new Event("cordy:cons-session-active"));
         }
         catch {
             setSession({ loading: false, authenticated: false });
+            setActiveConsWallet(null);
         }
     }, []);
     useEffect(() => {
         void refresh();
         const handleAuthenticated = () => { void refresh(); };
-        const handleCleared = () => setSession({ loading: false, authenticated: false });
+        const handleCleared = () => {
+            setSession({ loading: false, authenticated: false });
+            setActiveConsWallet(null);
+        };
         window.addEventListener("cordy:cons-session-authenticated", handleAuthenticated);
         window.addEventListener("cordy:cons-session-cleared", handleCleared);
         return () => {

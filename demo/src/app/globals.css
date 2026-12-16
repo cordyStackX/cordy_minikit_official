@@ -51,6 +51,7 @@ button { font: inherit; }
 .demo-form-grid { display: grid; grid-template-columns: 0.7fr 1fr; gap: 0.85rem; }
 .demo-form-grid label { display: grid; gap: 0.45rem; color: #c7d0dc; font-size: 0.78rem; font-weight: 600; }
 .demo-form-grid label span { color: var(--muted); font-weight: 400; }
+.demo-vault-address { display: grid; gap: 0.45rem; margin: 1rem 0; color: #c7d0dc; font-size: 0.78rem; font-weight: 600; }
 .demo-auth-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; }
 .demo-auth-grid label { display: grid; gap: 0.45rem; color: #c7d0dc; font-size: 0.78rem; font-weight: 600; }
 .demo-auth-grid label span { color: var(--muted); font-weight: 400; }
@@ -59,6 +60,7 @@ button { font: inherit; }
 .demo-auth-grid input:focus, .demo-auth-grid textarea:focus { border-color: var(--accent); }
 .demo-auth-grid .demo-primary-button { align-self: end; margin-top: 0; }
 .demo-form-grid input, .demo-form-grid select { width: 100%; min-height: 2.7rem; padding: 0.65rem 0.75rem; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 0.65rem; outline: none; background: #0c1117; color: var(--foreground); font: inherit; }
+.demo-vault-address input { width: 100%; min-height: 2.7rem; padding: 0.65rem 0.75rem; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 0.65rem; outline: none; background: #0c1117; color: var(--foreground); font: inherit; }
 .demo-form-grid input:focus, .demo-form-grid select:focus { border-color: var(--accent); }
 .demo-fee-tier-fieldset { margin: 0.9rem 0 0; padding: 0.8rem 0.9rem; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 0.7rem; }
 .demo-fee-tier-fieldset legend { padding: 0 0.35rem; color: #c7d0dc; font-size: 0.78rem; font-weight: 600; }

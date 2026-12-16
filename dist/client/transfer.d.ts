@@ -47,6 +47,10 @@ export type CordyBridgeOptions = {
     /** Select a configured route. Required when assets.bridge.routes contains multiple routes. */
     routeId?: string;
 };
+export type CordyBurnRecoveryOptions = {
+    burnTransactionHash: string;
+    routeId: string;
+};
 export type CordyBridgeResult = {
     success: boolean;
     asset?: string;
@@ -57,6 +61,9 @@ export type CordyBridgeResult = {
     routeId?: string;
     routeName?: string;
     amount?: string;
+    recipient?: string;
+    /** Connected Cordy wallet address used to partition this local recovery record. */
+    ownerAddress?: string;
     approvalTransactionHash?: string;
     transactionHash?: string;
     status?: "submitted" | "pending" | "burned";
@@ -66,10 +73,12 @@ export type CordyBridgeResult = {
     warning?: string;
 };
 export declare function configureCordyAssets(input: CordyConfigInput): void;
-/** Bridge a configured ERC-20 asset between the configured internal and external EVM sides. */
-export declare function cordy_bridge(amount: number | string, from: CordyBridgeSide, to: CordyBridgeSide, recipient: string, options?: CordyBridgeOptions): Promise<CordyBridgeResult>;
-/** Resume destination delivery for the most recent Stellar-to-EVM CCTP burn saved in this browser. */
-export declare function cordy_resumeBridge(): Promise<CordyBridgeResult>;
+/** Bridge a configured asset using the connected wallet for the destination network. */
+export declare function cordy_bridge(amount: number | string, from: CordyBridgeSide, to: CordyBridgeSide, recipientOrOptions?: string | CordyBridgeOptions, legacyOptions?: CordyBridgeOptions): Promise<CordyBridgeResult>;
+/** Resume destination delivery for a non-EVM-to-EVM CCTP burn saved in this browser. */
+export declare function cordy_resumeBridge(burnTransactionHash?: string): Promise<CordyBridgeResult>;
+/** Verify a burn, restore its local record, and continue its supported destination claim/resume step. */
+export declare function cordy_burn_recovery(options: CordyBurnRecoveryOptions): Promise<CordyBridgeResult>;
 /** Read the full-precision balance for the active wallet and selected asset. */
 export declare function cordy_balance(options?: CordyBalanceOptions): Promise<CordyBalanceResult>;
 /** Swap two configured assets using the active EVM, Stellar, or Solana wallet. */

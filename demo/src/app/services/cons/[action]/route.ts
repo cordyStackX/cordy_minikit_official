@@ -33,3 +33,4 @@ async function logRequest(method: string, handler: RouteHandler, request: Reques
 
 export const GET = (request: Request, context: RouteContext) => logRequest("GET", handlers.GET, request, context);
 export const POST = (request: Request, context: RouteContext) => logRequest("POST", handlers.POST, request, context);
+export const DELETE = (request: Request, context: RouteContext) => logRequest("DELETE", handlers.DELETE, request, context);

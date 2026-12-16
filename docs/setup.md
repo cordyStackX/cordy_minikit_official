@@ -15,6 +15,7 @@ Create a client component such as `app/providers.tsx`:
 ```tsx
 "use client";
 
+import "@cordystackx/cordy_minikit/dist/css/UI_Comp/styles.module.css";
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -36,6 +37,8 @@ export default function Providers({ children }: { children: ReactNode }) {
   );
 }
 ```
+
+The stylesheet import is required for the SDK wallet picker and its panels to render with their intended styles.
 
 Wrap the application in `app/layout.tsx`:
 
@@ -236,13 +239,12 @@ Mount the SDK modal once in a client component:
 
 import { BridgeEvmWalletModal, cordy } from "@cordystackx/cordy_minikit";
 
-export function BridgeAccess({ recipient }: { recipient: string }) {
+export function BridgeAccess() {
   async function startBridge() {
     const result = await cordy.bridge(
       "10.5",
       "internal",
       "external",
-      recipient,
       { routeId: "bot-testnet-sepolia-usdt" },
     );
     console.log(result);
@@ -259,7 +261,7 @@ export function BridgeAccess({ recipient }: { recipient: string }) {
 
 When a bridge needs an EVM wallet and none is connected, `cordy.bridge()`
 opens the modal, waits for connection, prepares the configured route network,
-and continues without a second click. The exported `useBridgeEvmWallet()`
+uses the connected destination wallet as recipient, and continues without a second click. The exported `useBridgeEvmWallet()`
 hook remains available for applications requiring custom behavior.
 
 ## Use the functions from your UI

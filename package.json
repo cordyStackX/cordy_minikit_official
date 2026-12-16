@@ -1,6 +1,6 @@
 {
   "name": "@cordystackx/cordy_minikit",
-  "version": "3.2.0",
+  "version": "3.5.0",
   "publishConfig": {
     "access": "public"
   },
@@ -11,7 +11,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc && pnpm run copy-assets",
+    "build": "node scripts/clean-package-output.mjs && tsc && pnpm run copy-assets",
     "copy-assets": "mkdir -p dist/css/UI_Comp dist/assets && cp css/UI_Comp/styles.module.css dist/css/UI_Comp/ && cp assets/varial-mark.svg assets/phantom.png dist/assets/",
     "npm-release": "pnpm publish --registry=https://registry.npmjs.org/ --access public",
     "github-release": "pnpm publish --registry=https://npm.pkg.github.com/"
@@ -89,6 +89,7 @@
     "./server": {
       "types": "./dist/server.d.ts",
       "import": "./dist/server.js"
-    }
+    },
+    "./dist/css/UI_Comp/styles.module.css": "./dist/css/UI_Comp/styles.module.css"
   }
 }

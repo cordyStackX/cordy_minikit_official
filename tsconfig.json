@@ -27,17 +27,26 @@
     }
   },
   "include": [
-    "**/*.ts",
-    "**/*.tsx",
-    "types/**/*.d.ts",
-    ".next/types/**/*.ts"
-, "components/Connect_wallet_bt.tsx", "components/index.ts", "components/UI_Comp.tsx", "config/walletConfig.ts", "controllers/Disconnect.tsx", "controllers/Get_Balance.tsx", "controllers/index.ts", "controllers/Transactions.tsx", "controllers/WagmiButton.tsx"  ],
+    "*.ts",
+    "*.tsx",
+    "client/**/*.ts",
+    "client/**/*.tsx",
+    "components/**/*.ts",
+    "components/**/*.tsx",
+    "config/**/*.ts",
+    "controllers/**/*.ts",
+    "controllers/**/*.tsx",
+    "css/**/*.ts",
+    "css/**/*.tsx",
+    "server/**/*.ts",
+    "types/**/*.d.ts"
+  ],
   "exclude": [
     "node_modules",
     "dist",
-    ".next",
-    "demo",
-    "landing_page",
-    "demo2copy"
+    "**/.next/**",
+    "demo/**",
+    "demo2copy/**",
+    "landing_page/**"
   ]
 }

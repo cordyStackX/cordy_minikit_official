@@ -1,8 +1,9 @@
 "use client";
-import { configureCordyAssets, cordy_balance, cordy_bridge, cordy_swap, cordy_transfer } from "./transfer";
+import { configureCordyAssets, cordy_balance, cordy_bridge, cordy_burn_recovery, cordy_resumeBridge, cordy_swap, cordy_transfer } from "./transfer";
 import { getConsUrl } from "./consRuntime";
 import { setActiveSolanaAddress } from "./runtimeConfig";
 import { disconnect as disconnectVarial } from "@stellar/varial-sdk";
+import { cordy_fetchBridgeVault } from "./bridgeVaultApi";
 const STELLAR_WALLET_STORAGE_KEY = "cordy_minikit_stellar_wallet";
 const STELLAR_WALLET_SOURCE_KEY = "cordy_minikit_stellar_wallet_source";
 const SOLANA_WALLET_STORAGE_KEY = "cordy_minikit_solana_wallet";
@@ -89,4 +90,7 @@ export const cordy = {
     transfer: cordy_transfer,
     swap: cordy_swap,
     bridge: cordy_bridge,
+    burn_recovery: cordy_burn_recovery,
+    resumeBridge: cordy_resumeBridge,
+    fetchBridgeVault: cordy_fetchBridgeVault,
 };

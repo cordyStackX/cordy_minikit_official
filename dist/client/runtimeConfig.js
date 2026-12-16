@@ -31,6 +31,13 @@ export function isCordyWalletEnabled(family) {
 }
 let activeConfig;
 let activeSolanaAddress = null;
+let activeConsWallet = null;
+export function setActiveConsWallet(wallet) {
+    activeConsWallet = wallet;
+}
+export function getActiveConsWallet() {
+    return activeConsWallet;
+}
 export function setActiveSolanaAddress(address) {
     activeSolanaAddress = address;
 }

@@ -18,7 +18,7 @@ export function getConsPath(): string {
   return activeConsPath;
 }
 
-export function getConsUrl(action: "challenge" | "verify" | "disconnect" | "session", base = activeConsPath): string {
+export function getConsUrl(action: "challenge" | "verify" | "disconnect" | "session" | "vault", base = activeConsPath): string {
   return `${base}/${action}`;
 }
 

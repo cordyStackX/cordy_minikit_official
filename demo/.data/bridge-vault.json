@@ -1,0 +1,21 @@
+[
+  {
+    "ownerKey": "solana:66Txgakm61cfeknToUTRrAbuvxUjhmvqkrLXsYsw5YVE",
+    "record": {
+      "burnTransactionHash": "0xf476bbaf74d76f27da57d02bfee189c4292ee82d8c3d5d5ea7c0877c8c12b3fe",
+      "from": "external",
+      "to": "internal",
+      "routeId": "solana-devnet-sepolia-usdc",
+      "routeName": "Solana Devnet ↔ Ethereum Sepolia · USDC",
+      "amount": "10.5",
+      "recipient": "66Txgakm61cfeknToUTRrAbuvxUjhmvqkrLXsYsw5YVE",
+      "asset": "USDC",
+      "fromNetwork": "Ethereum Sepolia",
+      "toNetwork": "Solana Devnet",
+      "fromNetworkType": "evm",
+      "toNetworkType": "solana",
+      "status": "pending",
+      "createdAt": "2026-12-16T00:20:40.873Z"
+    }
+  }
+]

@@ -1,8 +1,11 @@
 import type { SolanaSignInInput } from "@solana/wallet-standard-features";
+import type { CordyBridgeVaultStore } from "../client/bridgeVaultTypes";
 export type CreateCordyServerOptions = {
     signingSecret?: string;
     jwtKey?: string | Uint8Array;
     allowedDomains?: string[];
+    /** Durable storage for signed-in users' pending Stellar/Solana CCTP transfers. */
+    bridgeVaultStore?: CordyBridgeVaultStore;
 };
 export type ConsResult = {
     success: true;

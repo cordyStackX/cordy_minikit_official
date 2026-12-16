@@ -145,6 +145,14 @@ export type CordyConfigInput = {
 /** Merge separated config files (`config`, `evm`, `nonEvm`, `bridge`) or a unified `assets` object. */
 export declare function mergeCordyConfig(input: CordyConfigInput): CordyAssetsConfig;
 export declare function isCordyWalletEnabled(family: keyof CordyWalletFamilies): boolean;
+export declare function setActiveConsWallet(wallet: {
+    address: string;
+    chain: "evm" | "stellar" | "solana";
+} | null): void;
+export declare function getActiveConsWallet(): {
+    address: string;
+    chain: "evm" | "stellar" | "solana";
+} | null;
 export declare function setActiveSolanaAddress(address: string | null): void;
 export declare function getActiveSolanaAddress(): string | null;
 export declare function setCordyRuntimeConfig(config: CordyAssetsConfig): void;

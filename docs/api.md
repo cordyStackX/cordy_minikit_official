@@ -78,10 +78,10 @@ For Next.js App Router, create a single route file:
 // app/services/cons/[action]/route.ts
 import { cordyServer } from "@/lib/cordy-server";
 
-export const { GET, POST } = cordyServer.handler();
+export const { GET, POST, DELETE } = cordyServer.handler();
 ```
 
-The folder path before `[action]` sets the URL prefix. This example serves `POST /services/cons/challenge`, `POST /services/cons/verify`, `POST /services/cons/disconnect`, and `GET /services/cons/session`. Unknown actions return 404; unsupported methods return 405.
+The folder path before `[action]` sets the URL prefix. This example serves `POST /services/cons/challenge`, `POST /services/cons/verify`, `POST /services/cons/disconnect`, `GET /services/cons/session`, and optional server bridge vault endpoints when configured. Those endpoints are for host apps that want a server-managed copy; Cordy's built-in temporary recovery uses browser storage. Unknown actions return 404; unsupported methods return 405.
 
 The SDK uses `/services/cons` by default, so you do not need an extra prop when you keep the example path. If you move the route to `app/api/cons/[action]/route.ts`, its URL prefix becomes `/api/cons`; set the same value on the provider:
 
@@ -103,7 +103,7 @@ The handler file contents are identical in both locations:
 ```ts
 import { cordyServer } from "@/lib/cordy-server";
 
-export const { GET, POST } = cordyServer.handler();
+export const { GET, POST, DELETE } = cordyServer.handler();
 ```
 
 ### 3. Enable sign-in and read the session
@@ -207,7 +207,7 @@ For EVM, configure a V2-compatible `swapRouterAddress`, a V3-compatible `swapV3`
 
 For Solana, the `solanaNetwork.cluster` selects the route: Jupiter on `mainnet` or Orca on `devnet`. `orcaPools` contains Whirlpool addresses; Cordy reads each pool's token mints and matches the selected assets using their `solana[]` configuration. The fourth argument controls slippage for either route. The demo's Devnet pool uses `SOL` and `devUSDC`; its Circle Devnet `USDC` mint is a separate asset without a configured Orca pool. To use another pair, configure both assets and add the corresponding pool address. Solana `options.version` and `options.feeTiers` are EVM-only and ignored by the Solana route. Solana Testnet swaps are not configured.
 
-## `cordy.bridge(amount, from, to, recipient, options?)`
+## `cordy.bridge(amount, from, to, options?)`
 
 Bridges assets using one route from `assets.bridge.routes`. `from` and `to`
 select the route's `"internal"` and `"external"` sides. The side's
@@ -219,7 +219,6 @@ const result = await cordy.bridge(
   "10.5",
   "internal",
   "external",
-  "0xEvmRecipient",
   { routeId: "my-evm-route" },
 );
 
@@ -227,11 +226,69 @@ if (!result.success) console.error(result.error);
 else console.log(result.status, result.transactionHash);
 ```
 
-Use an EVM `0x...` recipient for EVM destinations and a Stellar `G...`
-recipient for a Stellar destination. Configure both sides and the relevant
-networks/assets under the same `assets.json` passed to
+Cordy resolves the recipient from the wallet connected for the destination
+network. For EVM-to-EVM routes, the connected source EVM account is also the
+destination recipient. Cross-family routes require a connected wallet for the
+destination family. The older `(amount, from, to, recipient, options?)` call
+shape remains supported, but a supplied recipient must match that connected
+destination wallet. Configure both sides and the relevant networks/assets under the same `assets.json` passed to
 `ProvidersClientWrapper`; see [Bridge route setup](./environment.md#bridge-routes)
 for complete EVM and Stellar/CCTP configuration examples.
+
+For Stellar/Solana CCTP routes, `cordy.bridge()` saves temporary recovery
+metadata in this browser's `localStorage`, partitioned by the main connected
+Cordy wallet and encrypted with AES-GCM. Cordy generates a random, non-exportable encryption key and stores it in this origin's IndexedDB, scoped to that wallet address. New bridge, recovery, and `fetchBridgeVault` calls do not request a separate wallet message signature, including after a page reload. Call `await cordy.fetchBridgeVault(walletAddress)` to list only that wallet's records as a JSON array. Older version-1 records may request one signature if their prior key was not persisted; newly written records use the prompt-free format. The SDK removes a record after delivery succeeds. No
+server vault or database setup is required. If the user clears this site's
+browser/app data, changes browser or device, or removes the record or its
+IndexedDB key, the kit's
+recovery entry is lost. The on-chain burn is not undone or erased, and its
+transaction hash remains valid; recovery can still be attempted from the hash
+and chain/Circle data, though automatic kit recovery may need route details
+that were in the deleted record.
+
+Encryption protects a copied localStorage file by itself. It does not protect
+against malicious same-origin JavaScript, browser extensions, or a compromised
+page that can access the origin's IndexedDB key. The wallet address partitions
+records for convenience; it is not an authorization boundary. Do not treat it as a
+server-side vault or a replacement for wallet authorization. Old unencrypted
+recovery entries created by earlier SDK versions are not read or migrated by
+the encrypted vault, and remain under their old localStorage keys until the
+site's browser data is cleared. Use `cordy.burn_recovery()` to restore a record
+from the burn hash into the encrypted vault.
+
+The localStorage key uses the form
+`cordy_minikit_bridge_recovery_<wallet address>_<burn hash>`. The address is
+the main connected wallet used to partition the record; it does not unlock or
+authorize access to it. A different destination wallet may still pay gas and
+sign the destination step. Records created by older SDK versions without a saved source
+address are not included in an account-specific list; use
+`cordy.burn_recovery()` to verify and restore those records.
+
+If the local record was cleared, `cordy.burn_recovery()` takes the burn hash
+and configured route ID. Connect the wallet that received the original burn;
+Cordy reads its address and checks it against Circle's CCTP message (including
+the derived Solana USDC token account or Stellar forwarder hook, where
+applicable), restores the encrypted local record, then continues delivery for
+supported routes. For EVM → Solana, the SDK submits the Solana claim step;
+Phantom asks you to sign `receiveMessage` and pays the Solana network fee. If
+Circle has not finished attesting, the result is `status: "pending"`; call
+`cordy.burn_recovery()` again with the same hash, route, and connected wallet
+after the attestation is ready. For non-EVM → EVM, it calls
+`cordy.resumeBridge()` internally. A route
+without a supported claim/resume path returns the restored pending record.
+
+```ts
+const result = await cordy.burn_recovery({
+  burnTransactionHash,
+  routeId: "solana-devnet-sepolia-usdc",
+});
+// For EVM → Solana, this also requests the Solana claim transaction.
+```
+
+The saved record can be listed for a wallet address without reconnecting that
+source wallet. A
+destination wallet is still needed when the destination step requires a wallet
+signature, such as claiming an EVM-to-Solana CCTP transfer.
 
 ### EVM validator routes
 
@@ -267,14 +324,33 @@ notes.
 
 Direction changes which wallets and completion steps are needed:
 
+For EVM-to-Solana records, connect the original destination Solana wallet and
+call `cordy.burn_recovery()` with the burn hash and route ID. It verifies
+Circle's CCTP message,
+restores the encrypted record, and handles the claim step internally. If
+attestation is pending, it returns `status: "pending"`; call
+`cordy.burn_recovery()` again with the same hash, route, and connected wallet
+after Circle completes it.
+Phantom then asks the connected Solana wallet to sign `receiveMessage` and pay
+SOL. USDC is minted to the recipient encoded in the confirmed burn. The initial
+`cordy.bridge(...)` call returns after the EVM burn confirms and does not open
+Phantom to claim automatically.
+
 - **Stellar → EVM:** Cordy requires a connected Stellar wallet with the USDC
-  trustline and an EVM wallet on the destination chain. It signs Stellar
-  approval/burn calls, waits for Circle attestation, and submits the EVM mint.
-  If delivery fails after the burn, the response has `status: "burned"` and
-  `burnTransactionHash`; `cordy_resumeBridge()` retries attestation and minting
-  from the recovery record saved in that browser, without burning again.
-  When `<BridgeEvmWalletModal />` is mounted, the SDK automatically checks for
-  a saved burn on load and resumes delivery. Listen for
+  trustline. It signs the Stellar approval and burn, stores the burn hash in
+  the local recovery vault as soon as submitted, and returns
+  `{ success: true, status: "pending", burnTransactionHash }` after the burn
+  confirms. It does not wait for Circle attestation or the EVM mint in this
+  call. Once attestation is ready, `cordy.burn_recovery({ burnTransactionHash,
+  routeId })` resumes delivery without burning again. The destination EVM
+  wallet stays connected after the source burn when possible; if it was
+  disconnected, recovery reconnects it before submitting the mint. If the burn confirmation itself is still unknown, Cordy
+  returns `status: "pending"` with the hash so it can be checked later.
+  `cordy.fetchBridgeVault(walletAddress)` lists saved records after reload.
+  Calling resume without a hash only uses a recovery created in the current
+  page session.
+  When `<BridgeEvmWalletModal />` is mounted, the SDK checks current-session
+  recovery state. Listen for
   `cordy:stellar-cctp-recovery-result` on `window` to receive the resulting
   `CordyBridgeResult` in your app UI. The burn submission is also announced by
   `cordy:stellar-cctp-burn-submitted` with its transaction hash. Recovery
@@ -282,20 +358,34 @@ Direction changes which wallets and completion steps are needed:
   nonce before retrying, so reloading does not submit the same mint twice.
   Recovery records are keyed by burn hash. Starting a new bridge call submits
   a new burn; it does not silently resume an older one. Use
-  `cordy_resumeBridge()` to resume the newest saved burn. A Stellar burn that
+  `cordy.burn_recovery()` with a hash from `cordy.fetchBridgeVault(walletAddress)`
+  to verify and resume a saved burn. `cordy.resumeBridge()` remains available
+  for apps already using the lower-level recovery API. A
+  Stellar burn that
   reaches a confirmed failed state is removed from recovery; a burn with an
   unknown or pending confirmation stays saved. CCTP EVM transaction waits follow wallet speed-ups
   and use the replacement receipt; cancelling a pending mint clears its lock
   so the saved burn can be resumed.
   Stellar Soroban confirmation polling is bounded to two minutes. If the
-  transaction is still unconfirmed, the result has `status: "pending"` and
-  includes its transaction hash; a pending CCTP burn remains available for
-  recovery.
+  transaction is still unconfirmed, the result has `success: false`,
+`status: "pending"`, and its transaction hash; the submitted burn remains
+  available for recovery.
+- **Solana → EVM:** Cordy stores the Solana burn hash immediately after
+  submission and returns `{ success: true, status: "pending" }` once the burn
+  confirms. It does not wait for Circle attestation or the EVM mint. Call
+  `cordy.burn_recovery({ burnTransactionHash, routeId })` after attestation is
+  ready to finish delivery. If Solana confirmation is still unknown, the submitted hash
+  remains saved and the result reports a pending confirmation.
 - **EVM → Stellar:** Cordy submits the EVM CCTP burn and returns with
-  `status: "pending"`. The current SDK call does not submit the Stellar
-  destination mint/forward. Confirm that the destination CCTP forwarder flow
-  is operational and verify the Stellar balance separately; the burn hash by
-  itself does not mean delivery completed.
+  `status: "pending"`. Its encrypted recovery record is saved as soon as the
+  wallet returns the burn transaction hash, before receipt confirmation. The
+  EVM wallet disconnects after the burn is confirmed (or confirmation becomes
+  unknown); `cordy.burn_recovery()` reconnects it if a later EVM transaction
+  is needed. The
+  current SDK call does not submit a Stellar destination mint/forward or ask
+  Varial to sign that destination step. Confirm that the destination CCTP
+  forwarder/relayer flow is operational and verify the Stellar balance
+  separately; the burn hash by itself does not mean delivery completed.
 
 #### UI: connect the EVM wallet for a Stellar → EVM bridge
 
@@ -311,16 +401,14 @@ the client component that owns the bridge action:
 
 import { BridgeEvmWalletModal, cordy } from "@cordystackx/cordy_minikit";
 
-export function StellarToEvmBridge({ amount, evmRecipient }: {
+export function StellarToEvmBridge({ amount }: {
   amount: string;
-  evmRecipient: string;
 }) {
   async function startBridge() {
     const result = await cordy.bridge(
       amount,
       "internal", // Stellar side in this route
       "external", // Ethereum Sepolia side
-      evmRecipient,
       { routeId: "stellar-testnet-sepolia-usdc" },
     );
     if (!result.success) console.error(result.error);
@@ -338,10 +426,10 @@ export function StellarToEvmBridge({ amount, evmRecipient }: {
 }
 ```
 
-After a `burned` response, keep the user on the same browser and call
-`cordy_resumeBridge()` after the destination EVM wallet is available. A
-successful result includes both `burnTransactionHash` and the destination
-`transactionHash`.
+After the source burn, use `cordy.burn_recovery({ burnTransactionHash,
+routeId })` once Circle attestation is available. This verifies the burn and
+continues destination delivery in one call. A successful result includes both
+`burnTransactionHash` and the destination `transactionHash`.
 
 For this direction, the Stellar wallet signs the source approval/burn and the
 EVM wallet is needed to receive the attested destination mint. If the EVM

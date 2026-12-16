@@ -277,13 +277,20 @@ well. `domain` is Circle's domain ID, not an EVM chain ID. Stellar CCTP also
 requires `stellarNetwork.sorobanRpcUrl` and a connected Stellar account with
 USDC trustline and enough XLM for fees.
 
-On Stellar → EVM, Cordy asks for the Stellar approval and burn signatures,
-waits for Circle's attestation, then submits the EVM destination mint. An EVM
-wallet must also be connected on the destination chain. On EVM → Stellar, the
-current SDK submits the EVM burn and reports `status: "pending"`; it does not
-complete the Stellar-side mint/forward in that call. Do not treat that result
-as delivered USDC: the destination CCTP forwarder/relayer flow must be
-operational and the Stellar balance should be checked separately.
+On Stellar → EVM and Solana → EVM, Cordy saves the source burn hash in the
+local recovery vault as soon as the wallet submits it. After source-chain
+confirmation, `cordy.bridge()` returns `success: true` with `status: "pending"`;
+it does not wait for Circle's attestation or the EVM mint. Call
+`cordy.resumeBridge(burnTransactionHash)` after attestation is ready to finish
+delivery. If burn confirmation is still unknown, the result reports pending
+confirmation and includes the saved hash. Use `cordy.burn_recovery()` for both
+source directions; EVM → Stellar/Solana likewise saves
+the burn hash before waiting for its EVM receipt, then disconnects the EVM
+wallet and returns pending after confirmation. `cordy.burn_recovery()` reconnects
+it when a later EVM transaction is required. EVM → Stellar does not submit a Stellar destination mint/forward
+or ask Varial to sign a destination transaction in that call. Do not treat a
+pending result as delivered USDC; the destination delivery step must complete
+and the destination balance should be checked separately.
 
 ### Call a configured route
 
@@ -292,7 +299,6 @@ const result = await cordy.bridge(
   "10.5",
   "internal", // source side: "internal" or "external"
   "external", // destination side
-  "0xRecipient", // use a G... address when destination is Stellar
   { routeId: "my-evm-route" },
 );
 
@@ -303,9 +309,9 @@ if (!result.success) {
 }
 ```
 
-Replace `"0xRecipient"` with the address format for the destination network:
-EVM `0x...` for an EVM destination; Stellar `G...` (or a supported contract
-address for CCTP forwarding) for Stellar. For more than one configured route,
+The connected destination wallet supplies the recipient address. EVM-to-EVM
+uses the same connected EVM account on both chains; cross-family routes need a
+connected wallet for the destination family. For more than one configured route,
 `routeId` is required. Mount `BridgeEvmWalletModal` once in the client tree if
 the SDK should open its EVM connection dialog when a route needs an EVM wallet.
 

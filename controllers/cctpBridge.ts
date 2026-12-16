@@ -1,4 +1,4 @@
-import { BrowserProvider, Contract, isAddress, isError, parseUnits, type Eip1193Provider, type TransactionReceipt } from "ethers";
+import { BrowserProvider, Contract, formatUnits, isAddress, isError, parseUnits, type Eip1193Provider, type TransactionReceipt } from "ethers";
 import { ASSOCIATED_TOKEN_PROGRAM_ID, TOKEN_PROGRAM_ID, getAssociatedTokenAddress } from "@solana/spl-token";
 import { PublicKey } from "@solana/web3.js";
 import { Address, Contract as StellarContract, nativeToScVal, rpc, StrKey, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
@@ -8,11 +8,13 @@ import type {
   CordyBridgeRouteConfig,
 } from "../client/runtimeConfig";
 import type { CordyBridgeResult } from "../client/transfer";
-import { getCordyRuntimeConfig } from "../client/runtimeConfig";
+import { getActiveConsWallet, getActiveSolanaAddress, getConfiguredEvmAssets, getCordyRuntimeConfig, isCordyWalletEnabled } from "../client/runtimeConfig";
+import { cordy_prepareBridgeVault, cordy_removeBridgeVaultRecord, cordy_storeBridgeVaultRecord } from "../client/bridgeVaultApi";
+import type { CordyBridgeVaultRecord } from "../client/bridgeVaultTypes";
 
 type CordyBridgeSide = "internal" | "external";
 import { getActiveWagmiConfig } from "../config/walletConfig";
-import { solanaCctpBurn, solanaCctpReceive, validateSolanaCctpWallet } from "./solanaCctp";
+import { preflightSolanaCctpDestination, solanaCctpBurn, solanaCctpReceive, validateSolanaCctpWallet } from "./solanaCctp";
 
 export async function disconnectCctpEvmWallets(): Promise<void> {
   const walletConfig = getActiveWagmiConfig();
@@ -64,13 +66,15 @@ const MESSAGE_TRANSMITTER_ABI = [
   "function usedNonces(bytes32 nonce) view returns (bool)",
 ];
 const EMPTY_DESTINATION_CALLER = `0x${"00".repeat(32)}`;
-const STELLAR_CCTP_RECOVERY_KEY = "cordy_minikit_stellar_cctp_recovery";
+const stellarCctpRecoveryMemory: Record<string, StellarCctpRecoveryRecord> = {};
+const CCTP_MINT_LOCK_PREFIX = "cordy_minikit_stellar_cctp_mint";
 const STELLAR_CONFIRMATION_POLL_INTERVAL_MS = 2000;
 const STELLAR_CONFIRMATION_MAX_POLLS = 60;
 const CCTP_MINT_LOCK_TTL_MS = 15 * 60 * 1000;
 const activeCctpMints = new Set<string>();
 
 export type StellarCctpRecoveryRecord = {
+  ownerAddress?: string;
   burnTransactionHash: string;
   from: CordyBridgeSide;
   to: CordyBridgeSide;
@@ -84,19 +88,56 @@ export type StellarCctpRecoveryRecord = {
   mintTransactionHash?: string;
 };
 
-function readStellarCctpRecoveryMap(): Record<string, StellarCctpRecoveryRecord> {
-  try {
-    const stored = window.localStorage.getItem(STELLAR_CCTP_RECOVERY_KEY);
-    if (!stored) return {};
-    const parsed = JSON.parse(stored) as StellarCctpRecoveryRecord | Record<string, StellarCctpRecoveryRecord>;
-    const legacyRecord = parsed as Partial<StellarCctpRecoveryRecord>;
-    if (typeof legacyRecord.burnTransactionHash === "string") {
-      return { [legacyRecord.burnTransactionHash]: legacyRecord as StellarCctpRecoveryRecord };
-    }
-    return parsed as Record<string, StellarCctpRecoveryRecord>;
-  } catch {
-    return {};
+function getRecoveryWalletAddress(
+  source: CordyBridgeNetworkConfig,
+  destination: CordyBridgeNetworkConfig,
+  sourceWalletAddress: string,
+  recipient?: string,
+): string {
+  const connected = getActiveConsWallet();
+  if (connected && (connected.chain === source.networkType || connected.chain === destination.networkType) && connected.chain !== "evm") {
+    return connected.address;
   }
+  if (destination.networkType !== "evm" && recipient) return recipient;
+  if (source.networkType === "solana") return getActiveSolanaAddress() ?? sourceWalletAddress;
+  return sourceWalletAddress;
+}
+
+async function saveBridgeVaultRecord(recovery: StellarCctpRecoveryRecord, route: CordyBridgeRouteConfig): Promise<string | undefined> {
+  const source = route[recovery.from];
+  const destination = route[recovery.to];
+  if (!source || !destination || (source.networkType !== "stellar" && source.networkType !== "solana" && destination.networkType !== "stellar" && destination.networkType !== "solana")) return undefined;
+  const record: CordyBridgeVaultRecord = {
+    ...(recovery.ownerAddress ? { ownerAddress: recovery.ownerAddress } : {}),
+    burnTransactionHash: recovery.burnTransactionHash,
+    from: recovery.from,
+    to: recovery.to,
+    routeId: recovery.routeId,
+    ...(recovery.routeName ? { routeName: recovery.routeName } : {}),
+    amount: recovery.amount ?? "",
+    recipient: recovery.recipient ?? "",
+    asset: recovery.asset ?? source.assetSymbol,
+    fromNetwork: recovery.fromNetwork ?? source.networkName,
+    toNetwork: recovery.toNetwork ?? destination.networkName,
+    fromNetworkType: source.networkType,
+    toNetworkType: destination.networkType,
+    status: "pending",
+    ...(recovery.mintTransactionHash ? { mintTransactionHash: recovery.mintTransactionHash } : {}),
+  };
+  try {
+    await cordy_storeBridgeVaultRecord(record);
+    return undefined;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
+
+async function removeBridgeVaultRecord(burnHash: string): Promise<void> {
+  try { await cordy_removeBridgeVaultRecord(burnHash); } catch { /* The on-chain result remains authoritative. */ }
+}
+
+function readStellarCctpRecoveryMap(): Record<string, StellarCctpRecoveryRecord> {
+  return stellarCctpRecoveryMemory;
 }
 
 export function getStellarCctpRecoveryRecords(): StellarCctpRecoveryRecord[] {
@@ -106,18 +147,13 @@ export function getStellarCctpRecoveryRecords(): StellarCctpRecoveryRecord[] {
 }
 
 function saveStellarCctpRecoveryRecord(record: StellarCctpRecoveryRecord): void {
-  const records = readStellarCctpRecoveryMap();
-  records[record.burnTransactionHash] = record;
-  window.localStorage.setItem(STELLAR_CCTP_RECOVERY_KEY, JSON.stringify(records));
+  // Durable recovery records are stored by cordy_storeBridgeVaultRecord using
+  // wallet-signature-derived AES-GCM. Keep only this tab's working copy here.
+  stellarCctpRecoveryMemory[record.burnTransactionHash] = record;
 }
 
 export function removeStellarCctpRecoveryRecord(burnHash: string): void {
-  const records = readStellarCctpRecoveryMap();
-  delete records[burnHash];
-  try {
-    if (Object.keys(records).length) window.localStorage.setItem(STELLAR_CCTP_RECOVERY_KEY, JSON.stringify(records));
-    else window.localStorage.removeItem(STELLAR_CCTP_RECOVERY_KEY);
-  } catch { /* Ignore storage cleanup failures. */ }
+  delete stellarCctpRecoveryMemory[burnHash];
 }
 
 class CctpMintPendingError extends Error {
@@ -220,8 +256,8 @@ async function submitStellarSorobanTransaction(
     networkPassphrase: string,
     sourceAddress: string,
     mobileSelected: boolean,
-    onSubmitted?: (hash: string) => void,
-    onFailed?: (hash: string) => void,
+    onSubmitted?: (hash: string) => void | Promise<void>,
+    onFailed?: (hash: string) => void | Promise<void>,
   ): Promise<string> {
     const account = await server.getAccount(sourceAddress);
     const transaction = new TransactionBuilder(account, {
@@ -248,7 +284,7 @@ async function submitStellarSorobanTransaction(
     if (!signedTxXdr) throw new Error("Stellar wallet signing was rejected.");
     const result = await server.sendTransaction(TransactionBuilder.fromXDR(signedTxXdr, networkPassphrase));
     if (result.status === "ERROR") throw new Error(`Stellar transaction submission failed: ${JSON.stringify(result)}`);
-    onSubmitted?.(result.hash);
+    await onSubmitted?.(result.hash);
     let completed: Awaited<ReturnType<typeof server.getTransaction>>;
     try {
       completed = await server.getTransaction(result.hash);
@@ -262,26 +298,179 @@ async function submitStellarSorobanTransaction(
     }
     if (completed.status === "NOT_FOUND") throw new StellarTransactionPendingError(result.hash);
     if (completed.status !== "SUCCESS") {
-      onFailed?.(result.hash);
+      await onFailed?.(result.hash);
       throw new Error(`Stellar transaction failed: ${JSON.stringify(completed)}`);
     }
     return result.hash;
   }
 
-async function waitForCctpAttestation(sourceDomain: number, transactionHash: string, isTestnet: boolean, maxAttempts = 60): Promise<{ message: string; attestation: string }> {
+async function getCctpAttestation(sourceDomain: number, transactionHash: string, isTestnet: boolean): Promise<{ message: string; attestation: string } | undefined> {
     const baseUrl = `${isTestnet ? "https://iris-api-sandbox.circle.com" : "https://iris-api.circle.com"}/v2/messages`;
-    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-      const response = await fetch(`${baseUrl}/${sourceDomain}?transactionHash=${encodeURIComponent(transactionHash)}`);
-      if (response.ok) {
-        const data = await response.json() as { messages?: Array<{ status?: string; message?: string; attestation?: string }> };
-        const message = data.messages?.[0];
-        if (message?.status === "complete" && message.message && message.attestation) {
-          return { message: message.message, attestation: message.attestation };
-        }
-      } else if (response.status !== 404) {
-        throw new Error(`Circle attestation request failed with HTTP ${response.status}.`);
+    const response = await fetch(`${baseUrl}/${sourceDomain}?transactionHash=${encodeURIComponent(transactionHash)}`);
+    if (response.status === 404) return undefined;
+    if (!response.ok) throw new Error(`Circle attestation request failed with HTTP ${response.status}.`);
+    const data = await response.json() as { messages?: Array<{ status?: string; message?: string; attestation?: string }> };
+    const message = data.messages?.[0];
+    if (message?.status === "complete" && message.message && message.attestation) {
+      return { message: message.message, attestation: message.attestation };
+    }
+    return undefined;
+}
+
+/** Rebuild local recovery metadata from a Circle message after browser data was cleared. */
+export async function cctpRecoverBurn(
+  burnTransactionHash: string,
+  route: CordyBridgeRouteConfig,
+): Promise<CordyBridgeResult> {
+  if (route.protocol !== "cctp") throw new Error("Burn recovery only supports configured CCTP routes.");
+  if (!/^(0x)?[a-z\d]{32,128}$/i.test(burnTransactionHash)) throw new Error("Enter a valid source-chain burn transaction hash or signature.");
+
+  for (const from of ["internal", "external"] as const) {
+    const to = from === "internal" ? "external" : "internal";
+    const source = route[from];
+    const destination = route[to];
+    if (source.domain === undefined || destination.domain === undefined) continue;
+    if (destination.networkType === "stellar" && source.networkType !== "evm") continue;
+
+    const isTestnet = /testnet|devnet|sepolia/i.test(source.networkName);
+    const baseUrl = `${isTestnet ? "https://iris-api-sandbox.circle.com" : "https://iris-api.circle.com"}/v2/messages`;
+    const response = await fetch(`${baseUrl}/${source.domain}?transactionHash=${encodeURIComponent(burnTransactionHash)}`);
+    if (response.status === 404) continue;
+    if (!response.ok) throw new Error(`Circle recovery lookup failed with HTTP ${response.status}.`);
+    const data = await response.json() as { messages?: Array<{ status?: string; message?: string; attestation?: string }> };
+    const circleMessage = data.messages?.find((message) => typeof message.message === "string");
+    if (!circleMessage?.message) continue;
+
+    const rawMessage = circleMessage.message.replace(/^0x/, "");
+    if (!/^[\da-f]+$/i.test(rawMessage) || rawMessage.length < 560 || rawMessage.length % 2 !== 0) {
+      throw new Error("Circle returned a malformed CCTP message for this burn.");
+    }
+    const message = Buffer.from(rawMessage, "hex");
+    const readDomain = (offset: number) => message.readUInt32BE(offset);
+    if (readDomain(4) !== source.domain || readDomain(8) !== destination.domain) {
+      throw new Error("This burn hash does not match the selected CCTP route direction.");
+    }
+
+    const mintRecipient = `0x${message.subarray(184, 216).toString("hex")}`;
+    const rawAmount = BigInt(`0x${message.subarray(216, 248).toString("hex")}`);
+    // EVM mint recipients are encoded directly in the CCTP message, so burn
+    // recovery does not depend on the source bridge's auto-disconnected wallet.
+    const recipient = destination.networkType === "evm"
+      ? `0x${message.subarray(196, 216).toString("hex")}`
+      : await getConnectedCctpDestinationAddress(destination);
+    const sourceWalletBytes = message.subarray(248, 280);
+    let ownerAddress: string;
+    if (source.networkType === "evm") ownerAddress = `0x${sourceWalletBytes.subarray(12).toString("hex")}`;
+    else if (source.networkType === "solana") ownerAddress = new PublicKey(sourceWalletBytes).toBase58();
+    else ownerAddress = StrKey.encodeEd25519PublicKey(sourceWalletBytes);
+    const recoveryOwnerAddress = getRecoveryWalletAddress(source, destination, ownerAddress, recipient);
+    if (destination.networkType === "evm") {
+      if (!isAddress(recipient) || mintRecipient.toLowerCase() !== toBytes32(recipient).toLowerCase()) {
+        throw new Error("The entered EVM recipient does not match the recipient encoded in this CCTP burn.");
       }
-      await new Promise((resolve) => setTimeout(resolve, 5000));
+    } else if (destination.networkType === "solana") {
+      if (!destination.tokenAddress) throw new Error("The selected Solana route has no configured destination mint.");
+      let owner: PublicKey;
+      try { owner = new PublicKey(recipient); } catch { throw new Error("Enter the destination Solana wallet address used for this burn."); }
+      const mint = new PublicKey(destination.tokenAddress);
+      const tokenAccount = await getAssociatedTokenAddress(mint, owner, false, TOKEN_PROGRAM_ID, ASSOCIATED_TOKEN_PROGRAM_ID);
+      if (mintRecipient.toLowerCase() !== `0x${tokenAccount.toBuffer().toString("hex")}`.toLowerCase()) {
+        throw new Error("The entered Solana wallet is not the recipient encoded in this CCTP burn.");
+      }
+    } else if (destination.networkType === "stellar") {
+      if (!destination.cctpForwarder || mintRecipient.toLowerCase() !== stellarContractToBytes32(destination.cctpForwarder).toLowerCase()) {
+        throw new Error("This CCTP burn was not addressed to the configured Stellar forwarder.");
+      }
+      if (!StrKey.isValidEd25519PublicKey(recipient) && !StrKey.isValidContract(recipient) && !StrKey.isValidMed25519PublicKey(recipient)) {
+        throw new Error("Enter the destination Stellar address used for this burn.");
+      }
+      const hookData = message.subarray(148 + 228);
+      if (hookData.length < 32) throw new Error("The CCTP burn does not contain the expected Stellar recipient hook.");
+      const recipientLength = hookData.readUInt32BE(28);
+      const hookRecipient = hookData.subarray(32, 32 + recipientLength).toString("utf8");
+      if (hookRecipient !== recipient) throw new Error("The entered Stellar wallet is not the recipient encoded in this CCTP burn.");
+    }
+
+    const runtimeConfig = getCordyRuntimeConfig();
+    const amountDecimals = source.networkType === "stellar"
+      ? 7
+      : source.networkType === "solana"
+        ? runtimeConfig?.solana?.find((asset) => asset.type === "spl" && asset.mint === source.tokenAddress && (!asset.cluster || asset.cluster === source.cluster))?.decimals
+        : getConfiguredEvmAssets(runtimeConfig).find((asset) => asset.chainId === source.chainId && asset.contractAddress?.toLowerCase() === source.tokenAddress?.toLowerCase())?.decimals;
+    const amount = amountDecimals === undefined ? "unknown" : formatUnits(rawAmount, amountDecimals);
+    const record: CordyBridgeVaultRecord = {
+      ownerAddress: recoveryOwnerAddress,
+      burnTransactionHash,
+      from,
+      to,
+      routeId: route.id,
+      routeName: route.name,
+      amount,
+      recipient,
+      asset: source.assetSymbol,
+      fromNetwork: source.networkName,
+      toNetwork: destination.networkName,
+      fromNetworkType: source.networkType,
+      toNetworkType: destination.networkType,
+      status: "pending",
+    };
+    await cordy_storeBridgeVaultRecord(record);
+    return {
+      success: true,
+      from,
+      to,
+      routeId: route.id,
+      routeName: route.name,
+      asset: source.assetSymbol,
+      amount,
+      recipient,
+      ownerAddress: recoveryOwnerAddress,
+      fromNetwork: source.networkName,
+      toNetwork: destination.networkName,
+      burnTransactionHash,
+      status: "pending",
+      warning: "The burn recipient was verified and its local recovery record was restored. Destination delivery still needs its normal claim or resume step.",
+    };
+  }
+
+  throw new Error("No Circle CCTP burn message was found for this hash. Make sure you entered the later Deposit For Burn transaction, not the ERC-20 Approve transaction. If this is already a Deposit For Burn, Circle may still be indexing it; retry shortly.");
+}
+
+async function getConnectedCctpDestinationAddress(destination: CordyBridgeNetworkConfig): Promise<string> {
+  if (!isCordyWalletEnabled(destination.networkType)) {
+    throw new Error(`${destination.networkName} wallet support is disabled in the Cordy wallet configuration.`);
+  }
+  if (destination.networkType === "evm") {
+    const walletConfig = getActiveWagmiConfig();
+    const current = walletConfig.state.current;
+    const connection = current ? walletConfig.state.connections.get(current) : undefined;
+    const address = connection?.accounts[0];
+    if (!address) throw new Error(`Connect the EVM wallet that received the burn on ${destination.networkName} before recovering it.`);
+    return address;
+  }
+  if (destination.networkType === "solana") {
+    const address = getActiveSolanaAddress();
+    if (!address) throw new Error(`Connect the Solana wallet that received the burn on ${destination.networkName} before recovering it.`);
+    return address;
+  }
+
+  const mobileSelected = window.localStorage.getItem("cordy_minikit_stellar_wallet_source") === "walletconnect";
+  if (mobileSelected) {
+    const mobileWallet = await import("./useMobileWalletPairing");
+    const address = mobileWallet.getPairedStellarMobileAddress();
+    if (address) return address;
+    throw new Error(`Reconnect the Stellar wallet that received the burn on ${destination.networkName} before recovering it.`);
+  }
+  const access = await requestAccess();
+  if (!access?.address) throw new Error(`Connect the Stellar wallet that received the burn on ${destination.networkName} before recovering it.`);
+  return access.address;
+}
+
+async function waitForCctpAttestation(sourceDomain: number, transactionHash: string, isTestnet: boolean, maxAttempts = 60): Promise<{ message: string; attestation: string }> {
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      const attestation = await getCctpAttestation(sourceDomain, transactionHash, isTestnet);
+      if (attestation) return attestation;
+      if (attempt < maxAttempts - 1) await new Promise((resolve) => setTimeout(resolve, 5000));
     }
     const timeoutMinutes = Math.round(maxAttempts * 5 / 60);
     throw new Error(`Circle attestation was not available within ${timeoutMinutes} minutes. The source burn remains recoverable with cordy.resumeBridge().`);
@@ -341,7 +530,6 @@ async function waitForCctpAttestation(sourceDomain: number, transactionHash: str
     if (!stellarConfig?.sorobanRpcUrl) {
       throw new Error("Configure stellarNetwork.sorobanRpcUrl for Stellar CCTP.");
     }
-    const destinationWallet = await getDestinationEvmWallet(destination);
     const mobileSelected = window.localStorage.getItem("cordy_minikit_stellar_wallet_source") === "walletconnect";
     const mobileWallet = mobileSelected ? await import("./useMobileWalletPairing") : undefined;
     const mobileAddress = mobileWallet?.getPairedStellarMobileAddress();
@@ -349,6 +537,8 @@ async function waitForCctpAttestation(sourceDomain: number, transactionHash: str
     const access = mobileSelected ? undefined : await requestAccess();
     const sourceAddress = mobileSelected ? mobileAddress : access?.address;
     if (!sourceAddress) throw new Error("No Stellar wallet account is available.");
+    const recoveryOwnerAddress = getRecoveryWalletAddress(source, destination, sourceAddress, recipient);
+    await cordy_prepareBridgeVault(recoveryOwnerAddress);
     const network = mobileSelected ? undefined : await getNetworkDetails();
     const networkPassphrase = network?.networkPassphrase || stellarConfig.networkPassphrase;
     if (networkPassphrase !== stellarConfig.networkPassphrase) {
@@ -373,7 +563,8 @@ async function waitForCctpAttestation(sourceDomain: number, transactionHash: str
       }
       throw error;
     }
-    const recoveryForBurn = (burnTransactionHash: string) => ({ burnTransactionHash, from, to, routeId: route.id, routeName: route.name, amount, recipient, asset: source.assetSymbol, fromNetwork: source.networkName, toNetwork: destination.networkName });
+    const recoveryForBurn = (burnTransactionHash: string) => ({ burnTransactionHash, from, to, routeId: route.id, routeName: route.name, amount, recipient, ownerAddress: recoveryOwnerAddress, asset: source.assetSymbol, fromNetwork: source.networkName, toNetwork: destination.networkName });
+    let vaultError: string | undefined;
     let burnHash: string;
     try {
       burnHash = await submitStellarSorobanTransaction(server, source.tokenMessengerMinter, "deposit_for_burn", [
@@ -385,24 +576,28 @@ async function waitForCctpAttestation(sourceDomain: number, transactionHash: str
         xdr.ScVal.scvBytes(Buffer.alloc(32)),
         nativeToScVal(0n, { type: "i128" }),
         nativeToScVal(2000, { type: "u32" }),
-      ], networkPassphrase, sourceAddress, mobileSelected, (hash) => {
-        try { saveStellarCctpRecoveryRecord(recoveryForBurn(hash)); } catch { /* Recovery storage may be unavailable in restricted browsers. */ }
+      ], networkPassphrase, sourceAddress, mobileSelected, async (hash) => {
+        const recovery = recoveryForBurn(hash);
+        try { saveStellarCctpRecoveryRecord(recovery); } catch { /* Recovery storage may be unavailable in restricted browsers. */ }
+        vaultError = await saveBridgeVaultRecord(recovery, route);
         window.dispatchEvent(new CustomEvent("cordy:stellar-cctp-burn-submitted", { detail: { transactionHash: hash } }));
-      }, (hash) => removeStellarCctpRecoveryRecord(hash));
+      }, async (hash) => {
+        removeStellarCctpRecoveryRecord(hash);
+        await removeBridgeVaultRecord(hash);
+      });
     } catch (error) {
       if (error instanceof StellarTransactionPendingError) {
         const recovery = recoveryForBurn(error.transactionHash);
         try { saveStellarCctpRecoveryRecord(recovery); } catch { /* Recovery storage may be unavailable in restricted browsers. */ }
-        return { success: false, ...recovery, status: "pending", transactionHash: error.transactionHash, error: error.message, errorDetail: error.message };
+        vaultError = await saveBridgeVaultRecord(recovery, route) ?? vaultError;
+        return { success: false, ...recovery, status: "pending", transactionHash: error.transactionHash, error: error.message, errorDetail: error.message, ...(vaultError ? { warning: `The burn is pending, but its local recovery record could not be saved: ${vaultError}` } : {}) };
       }
       throw error;
     }
     const recovery = recoveryForBurn(burnHash);
     try { saveStellarCctpRecoveryRecord(recovery); } catch { /* Recovery storage may be unavailable in restricted browsers. */ }
-    try {
-      const result = await finishStellarToEvm(burnHash, source, destination, destinationWallet);
-      removeStellarCctpRecoveryRecord(burnHash);
-      return {
+    vaultError = await saveBridgeVaultRecord(recovery, route) ?? vaultError;
+    return {
       success: true,
       asset: source.assetSymbol,
       from,
@@ -412,19 +607,16 @@ async function waitForCctpAttestation(sourceDomain: number, transactionHash: str
       routeId: route.id,
       routeName: route.name,
       amount,
-      transactionHash: result.hash,
-      status: "submitted",
+      ownerAddress: recoveryOwnerAddress,
+      transactionHash: burnHash,
+      status: "pending",
       approvalTransactionHash: approveHash,
       burnTransactionHash: burnHash,
-      ...(result.alreadyReceived ? { warning: "This CCTP message was already received on the destination; no additional mint was submitted." } : {}),
-      };
-    } catch (error) {
-      const errorDetail = error instanceof Error ? error.message : String(error);
-      if (error instanceof CctpMintPendingError) {
-        return { success: false, ...recovery, status: "pending", transactionHash: error.mintTransactionHash, error: errorDetail, errorDetail };
-      }
-      return { success: false, ...recovery, status: "burned", error: `The Stellar burn succeeded (${burnHash}), but destination minting did not finish: ${errorDetail}`, errorDetail };
-    }
+      warning: [
+        "The Stellar burn is confirmed and saved. The EVM mint has not been submitted yet; call cordy.burn_recovery() after Circle attestation is ready.",
+        ...(vaultError ? [`The burn was confirmed, but its local recovery record could not be saved: ${vaultError}`] : []),
+      ].join(" "),
+    };
 }
 
 async function bridgeSolanaToEvm(
@@ -448,8 +640,11 @@ async function bridgeSolanaToEvm(
     throw new Error("Configure the Solana USDC mint, CCTP V2 program, source domain, and EVM destination transmitter.");
   }
   if (!isAddress(recipient)) throw new Error("The CCTP destination must be a valid EVM address.");
-  const destinationWallet = await getDestinationEvmWallet(destination);
   const amountIn = parseUnits(amount, 6);
+  const sourceWalletAddress = getActiveSolanaAddress();
+  if (!sourceWalletAddress) throw new Error("Connect the source Solana wallet before starting the CCTP bridge.");
+  const recoveryOwnerAddress = getRecoveryWalletAddress(source, destination, sourceWalletAddress, recipient);
+  await cordy_prepareBridgeVault(recoveryOwnerAddress);
   const recoveryForBurn = (burnTransactionHash: string) => ({
     burnTransactionHash,
     from,
@@ -458,11 +653,13 @@ async function bridgeSolanaToEvm(
     routeName: route.name,
     amount,
     recipient,
+    ownerAddress: recoveryOwnerAddress,
     asset: source.assetSymbol,
     fromNetwork: source.networkName,
     toNetwork: destination.networkName,
   } satisfies StellarCctpRecoveryRecord);
   let submittedBurnHash: string | undefined;
+  let submittedVaultError: string | undefined;
   let burnHash: string;
   try {
     burnHash = await solanaCctpBurn({
@@ -472,23 +669,37 @@ async function bridgeSolanaToEvm(
       evmRecipient: recipient,
       cluster,
       rpcUrl,
-      onSubmitted: (hash) => {
+      onSubmitted: async (hash) => {
         submittedBurnHash = hash;
-        try { saveStellarCctpRecoveryRecord(recoveryForBurn(hash)); } catch { /* Recovery storage may be unavailable in restricted browsers. */ }
+        const recovery = recoveryForBurn(hash);
+        try { saveStellarCctpRecoveryRecord(recovery); } catch { /* Recovery storage may be unavailable in restricted browsers. */ }
+        submittedVaultError = await saveBridgeVaultRecord(recovery, route);
+        window.dispatchEvent(new CustomEvent("cordy:stellar-cctp-burn-submitted", { detail: { transactionHash: hash, ...(submittedVaultError ? { vaultError: submittedVaultError } : {}) } }));
       },
     });
   } catch (error) {
     if (!submittedBurnHash) throw error;
     const errorDetail = error instanceof Error ? error.message : String(error);
     const recovery = recoveryForBurn(submittedBurnHash);
-    return { success: false, ...recovery, status: "burned", error: `The Solana burn was submitted (${submittedBurnHash}), but confirmation did not finish: ${errorDetail}`, errorDetail };
+    if (/Solana CCTP transaction failed:/.test(errorDetail)) {
+      removeStellarCctpRecoveryRecord(submittedBurnHash);
+      await removeBridgeVaultRecord(submittedBurnHash);
+      return { success: false, ...recovery, transactionHash: submittedBurnHash, error: errorDetail, errorDetail };
+    }
+    return {
+      success: false,
+      ...recovery,
+      status: "pending",
+      transactionHash: submittedBurnHash,
+      error: `The Solana burn was submitted (${submittedBurnHash}), but confirmation is still unknown: ${errorDetail}`,
+      errorDetail,
+      ...(submittedVaultError ? { warning: `The submitted burn could not be saved to the local vault: ${submittedVaultError}` } : {}),
+    };
   }
   const recovery = recoveryForBurn(burnHash);
   try { saveStellarCctpRecoveryRecord(recovery); } catch { /* Recovery storage may be unavailable in restricted browsers. */ }
-  try {
-    const result = await finishStellarToEvm(burnHash, source, destination, destinationWallet);
-    removeStellarCctpRecoveryRecord(burnHash);
-    return {
+  const vaultError = await saveBridgeVaultRecord(recovery, route);
+  return {
       success: true,
       asset: source.assetSymbol,
       from,
@@ -498,28 +709,22 @@ async function bridgeSolanaToEvm(
       amount,
       fromNetwork: source.networkName,
       toNetwork: destination.networkName,
+      ownerAddress: recoveryOwnerAddress,
       burnTransactionHash: burnHash,
-      transactionHash: result.hash,
-      status: "submitted",
-      ...(result.alreadyReceived ? { warning: "This CCTP message was already received on the destination; no additional mint was submitted." } : {}),
+      transactionHash: burnHash,
+      status: "pending",
+      warning: [
+        "The Solana burn is confirmed and saved. The EVM mint has not been submitted yet; call cordy.burn_recovery() after Circle attestation is ready.",
+        ...(vaultError ? [`The burn was confirmed, but its local recovery record could not be saved: ${vaultError}`] : []),
+      ].join(" "),
     };
-  } catch (error) {
-    const errorDetail = error instanceof Error ? error.message : String(error);
-    return {
-      success: false,
-      ...recovery,
-      status: "burned",
-      error: `The Solana burn succeeded (${burnHash}), but destination minting did not finish: ${errorDetail}`,
-      errorDetail,
-    };
-  }
 }
 
 async function finishStellarToEvm(burnHash: string, source: CordyBridgeNetworkConfig, destination: CordyBridgeNetworkConfig, destinationWallet: Awaited<ReturnType<typeof getDestinationEvmWallet>>) {
   if (source.domain === undefined || !destination.messageTransmitter) throw new Error("The saved CCTP route is missing its source domain or destination transmitter.");
   if (activeCctpMints.has(burnHash)) throw new CctpMintPendingError(burnHash);
   activeCctpMints.add(burnHash);
-  const lockKey = `${STELLAR_CCTP_RECOVERY_KEY}:mint:${burnHash}`;
+  const lockKey = `${CCTP_MINT_LOCK_PREFIX}:${burnHash}`;
   let mintTransactionHash: string | undefined;
   let lockWritten = false;
   let transmitter: Contract | undefined;
@@ -618,14 +823,25 @@ export async function cctpResumeStellarToEvm(burnHash: string, route: CordyBridg
   return { transactionHash: result.hash, alreadyReceived: result.alreadyReceived };
 }
 
-export async function cctpResumeEvmToSolana(burnHash: string, route: CordyBridgeRouteConfig, from: CordyBridgeSide, to: CordyBridgeSide, recipient: string): Promise<string> {
+export async function cctpIsStellarToEvmAttestationReady(burnHash: string, route: CordyBridgeRouteConfig, from: CordyBridgeSide, to: CordyBridgeSide): Promise<boolean> {
+  const source = route[from];
+  const destination = route[to];
+  if (!source || (source.networkType !== "stellar" && source.networkType !== "solana") || source.domain === undefined || destination?.networkType !== "evm") {
+    throw new Error("Attestation check requires a Stellar/Solana-to-EVM CCTP route.");
+  }
+  const isTestnet = /testnet|devnet|sepolia/i.test(source.networkName);
+  return Boolean(await getCctpAttestation(source.domain, burnHash, isTestnet));
+}
+
+export async function cctpResumeEvmToSolana(burnHash: string, route: CordyBridgeRouteConfig, from: CordyBridgeSide, to: CordyBridgeSide, recipient: string): Promise<string | undefined> {
   const source = route[from];
   const destination = route[to];
   if (!source || source.networkType !== "evm" || source.domain === undefined || !destination || destination.networkType !== "solana" || !destination.tokenAddress || !destination.cluster) {
     throw new Error("Recovery requires an EVM-to-Solana CCTP route.");
   }
   const isTestnet = /testnet|devnet|sepolia/i.test(source.networkName);
-  const attestation = await waitForCctpAttestation(source.domain, burnHash, isTestnet, 360);
+  const attestation = await getCctpAttestation(source.domain, burnHash, isTestnet);
+  if (!attestation) return undefined;
   const cluster = destination.cluster;
   const rpcUrl = destination.rpcUrl ?? getCordyRuntimeConfig()?.solanaNetwork?.rpcUrl ?? (
     cluster === "mainnet" ? "https://api.mainnet-beta.solana.com" :
@@ -666,7 +882,15 @@ export async function cctpBridge(
   if (destination.networkType === "solana" && (!destination.tokenAddress || destination.domain !== 5 || !destination.cluster)) {
     throw new Error("Configure the destination Solana cluster, USDC mint, and CCTP domain 5.");
   }
-  if (destination.networkType === "solana") validateSolanaCctpWallet(destination.cluster!);
+  if (destination.networkType === "solana") {
+    validateSolanaCctpWallet(destination.cluster!);
+    const cluster = destination.cluster!;
+    const rpcUrl = destination.rpcUrl ?? getCordyRuntimeConfig()?.solanaNetwork?.rpcUrl ?? (
+      cluster === "mainnet" ? "https://api.mainnet-beta.solana.com" :
+        cluster === "testnet" ? "https://api.testnet.solana.com" : "https://api.devnet.solana.com"
+    );
+    await preflightSolanaCctpDestination({ mint: destination.tokenAddress!, cluster, rpcUrl });
+  }
 
   const walletConfig = getActiveWagmiConfig();
   const current = walletConfig.state.current;
@@ -688,17 +912,32 @@ export async function cctpBridge(
 
   const signer = await evmStep("access the connected EVM signer", () => provider.getSigner(connection.accounts[0]));
   const sender = await evmStep("read the connected EVM account", () => signer.getAddress());
+  const recoveryOwnerAddress = getRecoveryWalletAddress(source, destination, sender, recipient);
+  if (destination.networkType === "solana" || destination.networkType === "stellar") await cordy_prepareBridgeVault(recoveryOwnerAddress);
   const token = new Contract(source.tokenAddress, CCTP_TOKEN_ABI, signer);
   const messenger = new Contract(source.tokenMessenger, CCTP_MESSENGER_ABI, signer);
   const decimalsValue = await evmStep(`read ${source.assetSymbol} decimals`, () => token.decimals());
   const decimals = Number(requireEvmValue(decimalsValue, `read ${source.assetSymbol} decimals`));
   if (!Number.isInteger(decimals) || decimals < 0 || decimals > 18) throw new Error("The CCTP token returned invalid decimals.");
   const amountIn = parseUnits(amount, decimals);
-  const balance = requireEvmValue(
+  let balance = BigInt(requireEvmValue(
     await evmStep(`read ${source.assetSymbol} balance`, () => token.balanceOf(sender)),
     `read ${source.assetSymbol} balance`,
-  );
-  if (BigInt(balance.toString()) < amountIn) {
+  ).toString());
+  // EVM wallet/RPC providers can briefly return a stale balance on the first
+  // call after connecting or switching networks. For EVM -> Solana only, wait
+  // briefly and re-read before rejecting the bridge.
+  if (destination.networkType === "solana") {
+    for (let attempt = 0; balance < amountIn && attempt < 5; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      const refreshedBalance = requireEvmValue(
+        await evmStep(`refresh ${source.assetSymbol} balance`, () => token.balanceOf(sender, { blockTag: "latest" })),
+        `refresh ${source.assetSymbol} balance`,
+      );
+      balance = BigInt(refreshedBalance.toString());
+    }
+  }
+  if (balance < amountIn) {
     throw new Error(`Insufficient ${source.assetSymbol} balance for CCTP.`);
   }
   const allowanceValue = requireEvmValue(
@@ -768,48 +1007,101 @@ export async function cctpBridge(
       minFinalityThreshold,
     ));
   }
-  const receipt = await evmStep<TransactionReceipt | null>(
-    "wait for the EVM burn receipt",
-    () => waitForReplaceableEvmTransaction(transaction, burnStartBlock),
-  );
-  if (!receipt || receipt.status !== 1) throw new Error("CCTP burn transaction failed.");
-  if (destination.networkType === "solana") {
-    const burnHash = receipt.hash || transaction.hash;
-    const recovery = {
-      burnTransactionHash: burnHash,
+  const recoveryForBurn = (burnTransactionHash: string) => destination.networkType === "solana" || destination.networkType === "stellar"
+    ? {
+      burnTransactionHash,
       from,
       to,
       routeId: route.id,
       routeName: route.name,
       amount,
       recipient,
+      ownerAddress: recoveryOwnerAddress,
       asset: source.assetSymbol,
       fromNetwork: source.networkName,
       toNetwork: destination.networkName,
-    } satisfies StellarCctpRecoveryRecord;
+    } satisfies StellarCctpRecoveryRecord
+    : undefined;
+  let recovery = recoveryForBurn(transaction.hash);
+  let vaultError: string | undefined;
+  if (recovery) {
     try { saveStellarCctpRecoveryRecord(recovery); } catch { /* Recovery storage may be unavailable in restricted browsers. */ }
-    let mintHash: string;
-    try {
-      mintHash = await cctpResumeEvmToSolana(burnHash, route, from, to, recipient);
-    } catch (error) {
-      const errorDetail = error instanceof Error ? error.message : String(error);
-      return { success: false, ...recovery, status: "burned", error: `The EVM burn succeeded (${burnHash}), but the Solana mint did not finish: ${errorDetail}`, errorDetail };
+    vaultError = await saveBridgeVaultRecord(recovery, route);
+  }
+
+  let receipt: TransactionReceipt | null;
+  try {
+    receipt = await waitForReplaceableEvmTransaction(transaction, burnStartBlock);
+  } catch (error) {
+    if (error instanceof EvmTransactionCancelledError) {
+      if (recovery) {
+        removeStellarCctpRecoveryRecord(recovery.burnTransactionHash);
+        await removeBridgeVaultRecord(recovery.burnTransactionHash);
+      }
+      throw error;
     }
-    removeStellarCctpRecoveryRecord(burnHash);
+    if (recovery) {
+      await disconnectCctpEvmWallets();
+      return {
+        success: false,
+        ...recovery,
+        status: "pending",
+        transactionHash: recovery.burnTransactionHash,
+        error: `The EVM burn was submitted (${recovery.burnTransactionHash}), but confirmation could not be checked: ${error instanceof Error ? error.message : String(error)}`,
+        ...(vaultError ? { warning: `The burn is pending, but its local recovery record could not be saved: ${vaultError}` } : {}),
+      };
+    }
+    throw error;
+  }
+  if (!receipt) {
+    if (recovery) {
+      await disconnectCctpEvmWallets();
+      return {
+        success: false,
+        ...recovery,
+        status: "pending",
+        transactionHash: recovery.burnTransactionHash,
+        error: `The EVM burn was submitted (${recovery.burnTransactionHash}) and is still awaiting confirmation.`,
+        ...(vaultError ? { warning: `The burn is pending, but its local recovery record could not be saved: ${vaultError}` } : {}),
+      };
+    }
+    throw new Error("CCTP burn receipt was not available.");
+  }
+  if (receipt.status !== 1) {
+    if (recovery) {
+      removeStellarCctpRecoveryRecord(recovery.burnTransactionHash);
+      await removeBridgeVaultRecord(recovery.burnTransactionHash);
+    }
+    throw new Error("CCTP burn transaction failed.");
+  }
+
+  const burnHash = receipt.hash || transaction.hash;
+  if (recovery && burnHash.toLowerCase() !== recovery.burnTransactionHash.toLowerCase()) {
+    removeStellarCctpRecoveryRecord(recovery.burnTransactionHash);
+    await removeBridgeVaultRecord(recovery.burnTransactionHash);
+    recovery = recoveryForBurn(burnHash);
+    if (recovery) {
+      try { saveStellarCctpRecoveryRecord(recovery); } catch { /* Recovery storage may be unavailable in restricted browsers. */ }
+      vaultError = await saveBridgeVaultRecord(recovery, route);
+    }
+  } else if (recovery && vaultError) {
+    vaultError = await saveBridgeVaultRecord(recovery, route) ?? vaultError;
+  }
+
+  if (destination.networkType === "solana" || destination.networkType === "stellar") {
+    if (!recovery) throw new Error("Could not prepare the CCTP recovery record for this destination.");
+    // The source EVM burn is now confirmed and its hash is saved. Release the
+    // EVM wallet session; burn_recovery() reconnects it when delivery is ready.
+    await disconnectCctpEvmWallets();
     return {
       success: true,
-      asset: source.assetSymbol,
-      from,
-      to,
-      fromNetwork: source.networkName,
-      toNetwork: destination.networkName,
-      routeId: route.id,
-      routeName: route.name,
-      amount,
+      ...recovery,
+      ownerAddress: recoveryOwnerAddress,
       ...(approvalTransactionHash ? { approvalTransactionHash } : {}),
       burnTransactionHash: burnHash,
-      transactionHash: mintHash,
-      status: "submitted",
+      transactionHash: burnHash,
+      status: "pending",
+      ...(vaultError ? { warning: `The burn is confirmed, but the pending transfer could not be saved to your vault: ${vaultError}` } : {}),
     };
   }
   return {
@@ -822,6 +1114,7 @@ export async function cctpBridge(
     routeId: route.id,
     routeName: route.name,
     amount,
+    ownerAddress: recoveryOwnerAddress,
     ...(approvalTransactionHash ? { approvalTransactionHash } : {}),
     transactionHash: receipt.hash || transaction.hash,
     status: "pending",

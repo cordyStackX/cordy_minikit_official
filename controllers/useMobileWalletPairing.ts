@@ -43,6 +43,17 @@ export async function signWithPairedStellarMobileWallet(
   return response.signedXDR;
 }
 
+export async function signMessageWithPairedStellarMobileWallet(message: string, address: string): Promise<string | null> {
+  const paired = pairedStellarMobileSession;
+  if (!paired || paired.address !== address) return null;
+  const signed = await paired.module.signMessage(message, {
+    networkPassphrase: paired.networkPassphrase,
+    address,
+  });
+  if ((signed.signerAddress && signed.signerAddress !== address) || !signed.signedMessage) throw new Error("The paired Stellar wallet did not return a signature for this account.");
+  return signed.signedMessage;
+}
+
 export async function disconnectPairedStellarMobileWallet(): Promise<void> {
   const paired = pairedStellarMobileSession;
   pairedStellarMobileSession = null;

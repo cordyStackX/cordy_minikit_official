@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BridgeEvmWalletModal, cordy, useConsSession, type CordyBridgeConfig, type CordyNonEvmConfig } from "@cordystackx/cordy_minikit";
+import { BridgeEvmWalletModal, cordy, useConsSession, type CordyBridgeConfig, type CordyBridgeVaultRecord, type CordyNonEvmConfig } from "@cordystackx/cordy_minikit";
 import bridgeJson from "@/config/bridge.json";
 import nonEvmJson from "@/config/non_evm.json";
 import evmJson from "@/config/evm.json";
@@ -20,6 +20,7 @@ const DEMO_V3_FEE_TIERS = [
   { value: 10000, label: "1.00%" },
 ];
 const DEMO_BRIDGE_ROUTES = (bridgeJson as CordyBridgeConfig).routes ?? [];
+const DEMO_CCTP_ROUTES = DEMO_BRIDGE_ROUTES.filter((route) => route.protocol === "cctp");
 const DEMO_NON_EVM_CONFIG = nonEvmJson as CordyNonEvmConfig;
 const DEMO_EVM_CONFIG = evmJson as CordyEvmConfig;
 const DEMO_SOLANA_CLUSTER = DEMO_NON_EVM_CONFIG.solanaNetwork?.cluster ?? "mainnet";
@@ -39,12 +40,18 @@ export default function Dashboard() {
   const [swapVersion, setSwapVersion] = useState<"auto" | "v2" | "v3">("auto");
   const [swapFeeTiers, setSwapFeeTiers] = useState<number[]>(DEMO_V3_FEE_TIERS.map((tier) => tier.value));
   const [bridgeRouteId, setBridgeRouteId] = useState(DEMO_BRIDGE_ROUTES[0]?.id ?? "");
+  const [recoveryRouteId, setRecoveryRouteId] = useState(DEMO_CCTP_ROUTES[0]?.id ?? "");
   const [bridgeFrom, setBridgeFrom] = useState<"internal" | "external">("internal");
   const [bridgeAmount, setBridgeAmount] = useState("10.5");
-  const [bridgeRecipient, setBridgeRecipient] = useState("");
+  const [recoveryBurnHash, setRecoveryBurnHash] = useState("");
+  const [recoveryWalletAddress, setRecoveryWalletAddress] = useState("");
+  const [recoveryRecords, setRecoveryRecords] = useState<CordyBridgeVaultRecord[]>([]);
+  const [recoveryVaultLoading, setRecoveryVaultLoading] = useState(false);
+  const [recoveryVaultError, setRecoveryVaultError] = useState<string | null>(null);
   const [result, setResult] = useState<SampleResult | null>(null);
   const [busy, setBusy] = useState(false);
   const selectedBridgeRoute = DEMO_BRIDGE_ROUTES.find((route) => route.id === bridgeRouteId);
+  const selectedRecoveryRoute = DEMO_CCTP_ROUTES.find((route) => route.id === recoveryRouteId);
   const bridgeTo = bridgeFrom === "internal" ? "external" : "internal";
   const sourceNetwork = selectedBridgeRoute?.[bridgeFrom];
   const destinationNetwork = selectedBridgeRoute?.[bridgeTo];
@@ -64,9 +71,51 @@ export default function Dashboard() {
             .map((token) => token.symbol)))
         : [];
 
+  const refreshRecoveryVault = useCallback(async (requestedWalletAddress?: string) => {
+    const walletAddress = requestedWalletAddress?.trim() || recoveryWalletAddress.trim() || authSession.address;
+    if (!walletAddress) {
+      setRecoveryRecords([]);
+      setRecoveryVaultError(null);
+      return;
+    }
+    setRecoveryVaultLoading(true);
+    try {
+      setRecoveryRecords(await cordy.fetchBridgeVault(walletAddress));
+      setRecoveryVaultError(null);
+    } catch (error) {
+      setRecoveryVaultError(error instanceof Error ? error.message : "Could not read the local recovery vault.");
+    } finally {
+      setRecoveryVaultLoading(false);
+    }
+  }, [authSession.address, recoveryWalletAddress]);
+
   useEffect(() => {
     if (!authSession.loading && !authSession.authenticated) router.replace("/");
   }, [authSession.authenticated, authSession.loading, router]);
+
+  useEffect(() => {
+    setRecoveryWalletAddress(authSession.address ?? "");
+  }, [authSession.address]);
+
+  useEffect(() => {
+    if (authSession.loading || !authSession.authenticated || !authSession.address) return;
+    let active = true;
+    setRecoveryVaultLoading(true);
+    void cordy.fetchBridgeVault(authSession.address)
+      .then((records) => {
+        if (!active) return;
+        setRecoveryRecords(records);
+        setRecoveryVaultError(null);
+      })
+      .catch((error) => {
+        if (!active) return;
+        setRecoveryVaultError(error instanceof Error ? error.message : "Could not read the local recovery vault.");
+      })
+      .finally(() => {
+        if (active) setRecoveryVaultLoading(false);
+      });
+    return () => { active = false; };
+  }, [authSession.address, authSession.authenticated, authSession.loading]);
 
   useEffect(() => {
     if (isSolanaWallet) {
@@ -111,18 +160,40 @@ export default function Dashboard() {
         bridgeAmount,
         bridgeFrom,
         bridgeTo,
-        bridgeRecipient.trim(),
         { routeId: bridgeRouteId },
       );
       setResult({
         title: `${bridge.asset ?? selectedBridgeRoute[bridgeFrom].assetSymbol} bridge · ${bridge.fromNetwork ?? selectedBridgeRoute[bridgeFrom].networkName} → ${bridge.toNetwork ?? selectedBridgeRoute[bridgeTo].networkName}`,
         data: bridge,
       });
+      if (bridge.ownerAddress) {
+        setRecoveryWalletAddress(bridge.ownerAddress);
+        await refreshRecoveryVault(bridge.ownerAddress);
+      }
     } catch (error) {
       setResult({
         title: "Bridge",
         data: { success: false, error: error instanceof Error ? error.message : "Bridge failed." },
       });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function recoverBurn() {
+    if (!selectedRecoveryRoute) {
+      setResult({ title: "CCTP burn recovery", data: { success: false, error: "Choose the configured CCTP route used for this burn." } });
+      return;
+    }
+    setBusy(true);
+    try {
+      const recovery = await cordy.burn_recovery({
+        burnTransactionHash: recoveryBurnHash.trim(),
+        routeId: selectedRecoveryRoute.id,
+      });
+      setResult({ title: "CCTP burn recovery", data: recovery });
+      if (recovery.ownerAddress) setRecoveryWalletAddress(recovery.ownerAddress);
+      if (recovery.success && recovery.ownerAddress) await refreshRecoveryVault(recovery.ownerAddress);
     } finally {
       setBusy(false);
     }
@@ -314,7 +385,7 @@ console.log(result.network, result.balance, result.asset);`}</pre>
           </div>
           <span className="demo-tag">{selectedBridgeRoute?.name ?? "No bridge route configured"}</span>
         </div>
-        <p className="demo-help">Choose a configured route, then choose the source network. Cordy burns the source token, waits for Circle attestation, and mints it on the destination network. Solana Devnet ↔ Sepolia is the test route; the configured Mainnet route uses real USDC.</p>
+        <p className="demo-help">Choose a configured route and source network. The result below includes the confirmed burn hash and current bridge status. The configured Mainnet route uses real USDC.</p>
         <div className="demo-form-grid">
           <label>
             Bridge route
@@ -335,23 +406,64 @@ console.log(result.network, result.balance, result.asset);`}</pre>
               <option value="external">{selectedBridgeRoute?.external.networkName ?? "External"}</option>
             </select>
           </label>
-          <label className="demo-recipient-field">
-            Destination wallet address
-            <input
-              value={bridgeRecipient}
-              onChange={(event) => setBridgeRecipient(event.target.value)}
-              placeholder={destinationNetwork?.networkType === "stellar" ? "G…" : destinationNetwork?.networkType === "solana" ? "Base58 address" : "0x…"}
-              autoComplete="off"
-            />
-          </label>
         </div>
+        <p className="demo-help">Recipient is taken from the connected wallet on {destinationNetwork?.networkName ?? "the destination network"}. EVM-to-EVM bridges use the same connected EVM account on both chains.</p>
         <button className="demo-primary-button" type="button" onClick={() => void runBridge()} disabled={busy || !selectedBridgeRoute}>
           {busy ? "Submitting bridge…" : `Bridge from ${selectedBridgeRoute?.[bridgeFrom].networkName ?? "…"}`}
         </button>
-        <pre className="demo-code">{`const result = await cordy.bridge("${bridgeAmount || "10.5"}", "${bridgeFrom}", "${bridgeFrom === "internal" ? "external" : "internal"}", recipient, { routeId: "${bridgeRouteId}" });`}</pre>
+        <pre className="demo-code">{`const result = await cordy.bridge("${bridgeAmount || "10.5"}", "${bridgeFrom}", "${bridgeFrom === "internal" ? "external" : "internal"}", { routeId: "${bridgeRouteId}" });\nconsole.log(result);`}</pre>
         <p className="demo-help">{sourceMinimumAmount
           ? `This source requires more than ${sourceMinimumAmount} ${selectedBridgeRoute?.[bridgeFrom].assetSymbol}; the default amount is 10.5. `
           : "No minimum is configured for this source. "}Both directions need source-chain gas. Add or edit routes in bridge.json; the demo offers only routes configured there.</p>
+      </section>
+
+      <section className="demo-api-card">
+        <div className="demo-section-heading">
+          <div>
+            <p className="demo-eyebrow">cordy.burn_recovery()</p>
+          <h2>Recover and claim a CCTP burn</h2>
+          </div>
+          <span className="demo-tag">{selectedRecoveryRoute?.id ?? "Choose a CCTP route"}</span>
+        </div>
+        <p className="demo-help">Paste the later <strong>Deposit For Burn</strong> transaction hash, not the earlier ERC-20 <strong>Approve</strong> hash. Connect the wallet that was the burn’s destination; Cordy reads it automatically and verifies it against Circle’s message. For EVM → Solana, Phantom then asks you to sign the claim and pay Solana gas. If Circle’s attestation is pending, retry with the same hash later.</p>
+        <div className="demo-form-grid">
+          <label>
+            CCTP route
+            <select value={recoveryRouteId} onChange={(event) => setRecoveryRouteId(event.target.value)}>
+              {DEMO_CCTP_ROUTES.map((route) => (
+                <option key={route.id} value={route.id}>{route.id} · {route.name}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Deposit For Burn transaction hash
+            <input value={recoveryBurnHash} onChange={(event) => setRecoveryBurnHash(event.target.value)} placeholder="0x… (not the Approve hash)" autoComplete="off" />
+          </label>
+        </div>
+        <button className="demo-primary-button" type="button" onClick={() => void recoverBurn()} disabled={busy || !selectedRecoveryRoute || !recoveryBurnHash.trim()}>
+            {busy ? "Recovering and claiming…" : "Recover and claim"}
+        </button>
+        <pre className="demo-code">{`const result = await cordy.burn_recovery({\n  burnTransactionHash,\n  routeId: "${selectedRecoveryRoute?.id ?? "route-id"}",\n});\n// Verifies the connected destination wallet, restores the record, and handles claiming.`}</pre>
+      </section>
+
+      <section className="demo-api-card">
+        <div className="demo-section-heading">
+          <div>
+            <p className="demo-eyebrow">cordy.fetchBridgeVault(walletAddress)</p>
+            <h2>LocalStorage recovery vault</h2>
+          </div>
+          <button type="button" className="demo-text-button" onClick={() => void refreshRecoveryVault()} disabled={recoveryVaultLoading}>
+            {recoveryVaultLoading ? "Reading…" : "Refresh"}
+          </button>
+        </div>
+        <p className="demo-help">The vault is partitioned by your main connected Cordy wallet. Cordy stores a non-exportable encryption key in this browser's IndexedDB, so bridge, recovery, and refresh do not ask for a separate message signature. This local key is not an authorization boundary against scripts running on this site. Clearing this site's browser data removes the recovery copy, not the on-chain burns.</p>
+        <label className="demo-vault-address">
+          Main connected wallet address
+          <input value={recoveryWalletAddress} onChange={(event) => setRecoveryWalletAddress(event.target.value)} placeholder="Wallet that paid for the source burn" autoComplete="off" />
+        </label>
+        {recoveryVaultError && <p className="demo-help" role="alert">{recoveryVaultError}</p>}
+        {!recoveryVaultError && !recoveryVaultLoading && recoveryRecords.length === 0 && <p className="demo-help">No local CCTP recovery records found.</p>}
+        {recoveryRecords.length > 0 && <pre className="demo-code">{JSON.stringify(recoveryRecords, null, 2)}</pre>}
       </section>
 
       {result && (
