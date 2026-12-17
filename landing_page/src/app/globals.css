@@ -467,7 +467,7 @@ html.scroll-reveal-ready .scroll-reveal:not(.is-visible) { opacity: 0; transform
   .documentation-brand { gap: 12px; font-size: 13px; }
   .documentation-brand img { width: 29px; height: 29px; }
   .documentation-body { display: block; }
-  .documentation-sidebar { min-height: 0; position: static; flex-direction: row; overflow-x: auto; gap: 5px; padding: 8px 10px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .documentation-sidebar { min-height: 0; position: sticky; top: 50px; z-index: 19; flex-direction: row; overflow-x: auto; gap: 5px; padding: 8px 10px; border-right: 0; border-bottom: 1px solid var(--line); }
   .sidebar-project, .sidebar-label, .sidebar-bottom, .sidebar-group { display: none; }
   .sidebar-item { min-height: 30px; flex: none; margin: 0; padding: 0 10px; font-size: 11px; }
   .documentation-article { padding: 30px 18px 65px; }
