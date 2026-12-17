@@ -1,9 +1,12 @@
 "use client";
 
 import type { CordyBridgeVaultRecord } from "./bridgeVaultTypes";
-import { getActiveConsWallet } from "./runtimeConfig";
+import { getActiveConsWallet, getActiveSolanaAddress } from "./runtimeConfig";
+import { getActiveWagmiConfig } from "../config/walletConfig";
 
 const BRIDGE_RECOVERY_STORAGE_PREFIX = "cordy_minikit_bridge_recovery_";
+const ACTIVE_WALLET_SESSION_KEY = "cordy_minikit_active_wallet_session";
+const STELLAR_WALLET_STORAGE_KEY = "cordy_minikit_stellar_wallet";
 const BRIDGE_RECOVERY_KEY_LABEL = "Cordy Minikit local bridge recovery encryption key v2";
 const LEGACY_BRIDGE_RECOVERY_KEY_LABEL = "Cordy Minikit local bridge recovery encryption key v1";
 const unlockedKeys = new Map<string, CryptoKey>();
@@ -215,9 +218,37 @@ async function decryptRecord(walletAddress: string, value: string): Promise<Cord
   return JSON.parse(new TextDecoder().decode(plaintext)) as CordyBridgeVaultRecord;
 }
 
-/** Fetch encrypted CCTP recoveries for one wallet. New vaults do not require a message signature. */
-export async function cordy_fetchBridgeVault(walletAddress: string): Promise<CordyBridgeVaultRecord[]> {
-  const owner = normalizedAddress(walletAddress);
+function activeRecoveryWalletAddress(): string {
+  if (typeof window === "undefined") throw new Error("The bridge recovery vault is only available in the browser.");
+  const selectedWallet = window.localStorage.getItem(ACTIVE_WALLET_SESSION_KEY);
+  const currentWallet = getActiveConsWallet();
+  const solanaAddress = getActiveSolanaAddress() ?? undefined;
+  const walletConfig = getActiveWagmiConfig();
+  const currentConnection = walletConfig.state.current
+    ? walletConfig.state.connections.get(walletConfig.state.current)
+    : undefined;
+  const evmAddress = currentConnection?.accounts[0];
+  let stellarAddress: string | undefined;
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(STELLAR_WALLET_STORAGE_KEY) || "null") as { address?: string } | null;
+    stellarAddress = stored?.address;
+  } catch {
+    // Ignore invalid stale wallet state and report that no wallet is active below.
+  }
+
+  if (selectedWallet === "evm" && evmAddress) return evmAddress;
+  if (selectedWallet === "stellar" && stellarAddress) return stellarAddress;
+  if (selectedWallet === "solana" && solanaAddress) return solanaAddress;
+  if (currentWallet) return currentWallet.address;
+  if (stellarAddress) return stellarAddress;
+  if (solanaAddress) return solanaAddress;
+  if (evmAddress) return evmAddress;
+  throw new Error("Connect an EVM, Stellar, or Solana wallet before fetching its bridge recovery vault.");
+}
+
+/** Fetch encrypted CCTP recoveries for the active wallet. New vaults do not require a message signature. */
+export async function cordy_fetch_bridge_vault(): Promise<CordyBridgeVaultRecord[]> {
+  const owner = normalizedAddress(activeRecoveryWalletAddress());
   const keyPrefix = `${BRIDGE_RECOVERY_STORAGE_PREFIX}${owner}_`;
   const records: CordyBridgeVaultRecord[] = [];
   for (let index = 0; index < window.localStorage.length; index += 1) {

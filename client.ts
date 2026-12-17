@@ -1,6 +1,6 @@
 export { cordy, cons_verify, cons_disconnect } from "./client/cons";
 export type { ConsDisconnectResult, ConsSessionResult, ConsVerifyResult } from "./client/cons";
-export { cordy_fetchBridgeVault } from "./client/bridgeVaultApi";
+export { cordy_fetch_bridge_vault } from "./client/bridgeVaultApi";
 export type { CordyBridgeVaultRecord } from "./client/bridgeVaultTypes";
 export { useConsSession } from "./client/useConsSession";
 

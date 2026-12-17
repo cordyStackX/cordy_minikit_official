@@ -87,7 +87,7 @@ export default function DocsHome() {
           <a className="sidebar-item" href="#disconnect">Disconnect wallet</a>
           <a className="sidebar-item" href="#bridge-api">Bridge</a>
           <div className="sidebar-bottom">
-            <span className="version-dot" /> Cordy Minikit <span>v3.1.5</span>
+            <span className="version-dot" /> Cordy Minikit <span>v3.5.0</span>
           </div>
         </aside>
 
@@ -574,11 +574,11 @@ export function RecoverCctpBurn({ burnTransactionHash }: {
   );
 }`}</CodeBlock>
             <h3>List the local recovery vault</h3>
-            <p><code>CordyBridgeVaultRecord</code> is an exported TypeScript type for one saved recovery entry; it is not a function. <code>cordy.fetchBridgeVault(walletAddress)</code> returns an array of these records for the address you provide. Records contain public recovery metadata such as the burn hash, route and direction, amount, recipient, asset, source/destination networks, and pending status. The encrypted local copy is scoped by wallet address; the address itself is not an authorization boundary.</p>
+            <p><code>CordyBridgeVaultRecord</code> is an exported TypeScript type for one saved recovery entry; it is not a function. <code>cordy.fetch_bridge_vault()</code> returns an array of these records for the active connected wallet, which the SDK resolves internally. Records contain public recovery metadata such as the burn hash, route and direction, amount, recipient, asset, source/destination networks, and pending status. The encrypted local copy is scoped by wallet address; the address itself is not an authorization boundary.</p>
             <CodeBlock language="ts">{`import { cordy } from "@cordystackx/cordy_minikit";
 import type { CordyBridgeVaultRecord } from "@cordystackx/cordy_minikit";
 
-const records: CordyBridgeVaultRecord[] = await cordy.fetchBridgeVault(walletAddress);
+const records: CordyBridgeVaultRecord[] = await cordy.fetch_bridge_vault();
 for (const record of records) {
   console.log(record.burnTransactionHash, record.routeId, record.status);
 }`}</CodeBlock>

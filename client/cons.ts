@@ -4,7 +4,7 @@ import { configureCordyAssets, cordy_balance, cordy_bridge, cordy_burn_recovery,
 import { getConsUrl } from "./consRuntime";
 import { setActiveSolanaAddress } from "./runtimeConfig";
 import { disconnect as disconnectVarial } from "@stellar/varial-sdk";
-import { cordy_fetchBridgeVault } from "./bridgeVaultApi";
+import { cordy_fetch_bridge_vault } from "./bridgeVaultApi";
 
 export type ConsVerifyResult = {
   success: boolean;
@@ -110,5 +110,5 @@ export const cordy = {
   swap: cordy_swap,
   bridge: cordy_bridge,
   burn_recovery: cordy_burn_recovery,
-  fetchBridgeVault: cordy_fetchBridgeVault,
+  fetch_bridge_vault: cordy_fetch_bridge_vault,
 };

@@ -258,9 +258,10 @@ saves source-burn recovery metadata in this browser's `localStorage`,
 partitioned by the main connected Cordy wallet and encrypted with AES-GCM.
 Cordy generates a random, non-exportable encryption key and stores it in this
 origin's IndexedDB, scoped to that wallet address. New bridge, recovery, and
-`fetchBridgeVault` calls do not request a separate wallet message signature,
-including after a page reload. Call `await cordy.fetchBridgeVault(walletAddress)`
-to list only that wallet's records as a JSON array. Older version-1 records may
+`fetch_bridge_vault` calls do not request a separate wallet message signature,
+including after a page reload. Call `await cordy.fetch_bridge_vault()` to list
+the active connected wallet's records as a JSON array; the SDK determines the
+address from its connected-wallet state. Older version-1 records may
 request one signature if their prior key was not persisted; newly written
 records use the prompt-free format. The SDK removes a record after delivery
 succeeds. No
@@ -435,7 +436,8 @@ Phantom to claim automatically.
   returns `status: "pending"` with the hash so it can be checked later.
   Recovery decodes the amount from Circle's CCTP message using USDC's
   six-decimal denomination; the Stellar Soroban burn uses seven-decimal units.
-  `cordy.fetchBridgeVault(walletAddress)` lists saved records after reload.
+  `cordy.fetch_bridge_vault()` lists saved records for the active connected
+  wallet after reload.
   The former `cordy.resumeBridge()` API has been removed. Recovery is explicit:
   pass the selected record's burn hash and route ID to
   `cordy.burn_recovery({ burnTransactionHash, routeId })`. Mounting

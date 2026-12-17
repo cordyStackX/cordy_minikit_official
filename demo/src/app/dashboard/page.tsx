@@ -44,7 +44,6 @@ export default function Dashboard() {
   const [bridgeFrom, setBridgeFrom] = useState<"internal" | "external">("internal");
   const [bridgeAmount, setBridgeAmount] = useState("10.5");
   const [recoveryBurnHash, setRecoveryBurnHash] = useState("");
-  const [recoveryWalletAddress, setRecoveryWalletAddress] = useState("");
   const [recoveryRecords, setRecoveryRecords] = useState<CordyBridgeVaultRecord[]>([]);
   const [recoveryVaultLoading, setRecoveryVaultLoading] = useState(false);
   const [recoveryVaultError, setRecoveryVaultError] = useState<string | null>(null);
@@ -71,37 +70,27 @@ export default function Dashboard() {
             .map((token) => token.symbol)))
         : [];
 
-  const refreshRecoveryVault = useCallback(async (requestedWalletAddress?: string) => {
-    const walletAddress = requestedWalletAddress?.trim() || recoveryWalletAddress.trim() || authSession.address;
-    if (!walletAddress) {
-      setRecoveryRecords([]);
-      setRecoveryVaultError(null);
-      return;
-    }
+  const refreshRecoveryVault = useCallback(async () => {
     setRecoveryVaultLoading(true);
     try {
-      setRecoveryRecords(await cordy.fetchBridgeVault(walletAddress));
+      setRecoveryRecords(await cordy.fetch_bridge_vault());
       setRecoveryVaultError(null);
     } catch (error) {
       setRecoveryVaultError(error instanceof Error ? error.message : "Could not read the local recovery vault.");
     } finally {
       setRecoveryVaultLoading(false);
     }
-  }, [authSession.address, recoveryWalletAddress]);
+  }, []);
 
   useEffect(() => {
     if (!authSession.loading && !authSession.authenticated) router.replace("/");
   }, [authSession.authenticated, authSession.loading, router]);
 
   useEffect(() => {
-    setRecoveryWalletAddress(authSession.address ?? "");
-  }, [authSession.address]);
-
-  useEffect(() => {
     if (authSession.loading || !authSession.authenticated || !authSession.address) return;
     let active = true;
     setRecoveryVaultLoading(true);
-    void cordy.fetchBridgeVault(authSession.address)
+    void cordy.fetch_bridge_vault()
       .then((records) => {
         if (!active) return;
         setRecoveryRecords(records);
@@ -166,10 +155,7 @@ export default function Dashboard() {
         title: `${bridge.asset ?? selectedBridgeRoute[bridgeFrom].assetSymbol} bridge · ${bridge.fromNetwork ?? selectedBridgeRoute[bridgeFrom].networkName} → ${bridge.toNetwork ?? selectedBridgeRoute[bridgeTo].networkName}`,
         data: bridge,
       });
-      if (bridge.ownerAddress) {
-        setRecoveryWalletAddress(bridge.ownerAddress);
-        await refreshRecoveryVault(bridge.ownerAddress);
-      }
+      if (bridge.ownerAddress) await refreshRecoveryVault();
     } catch (error) {
       setResult({
         title: "Bridge",
@@ -192,8 +178,7 @@ export default function Dashboard() {
         routeId: selectedRecoveryRoute.id,
       });
       setResult({ title: "CCTP burn recovery", data: recovery });
-      if (recovery.ownerAddress) setRecoveryWalletAddress(recovery.ownerAddress);
-      if (recovery.success && recovery.ownerAddress) await refreshRecoveryVault(recovery.ownerAddress);
+      if (recovery.success && recovery.ownerAddress) await refreshRecoveryVault();
     } catch (error) {
       setResult({
         title: "CCTP burn recovery",
@@ -454,18 +439,14 @@ console.log(result.network, result.balance, result.asset);`}</pre>
       <section className="demo-api-card">
         <div className="demo-section-heading">
           <div>
-            <p className="demo-eyebrow">cordy.fetchBridgeVault(walletAddress)</p>
+            <p className="demo-eyebrow">cordy.fetch_bridge_vault()</p>
             <h2>LocalStorage recovery vault</h2>
           </div>
           <button type="button" className="demo-text-button" onClick={() => void refreshRecoveryVault()} disabled={recoveryVaultLoading}>
             {recoveryVaultLoading ? "Reading…" : "Refresh"}
           </button>
         </div>
-        <p className="demo-help">The vault is partitioned by your main connected Cordy wallet. Cordy stores a non-exportable encryption key in this browser's IndexedDB, so bridge, recovery, and refresh do not ask for a separate message signature. This local key is not an authorization boundary against scripts running on this site. Clearing this site's browser data removes the recovery copy, not the on-chain burns.</p>
-        <label className="demo-vault-address">
-          Main connected wallet address
-          <input value={recoveryWalletAddress} onChange={(event) => setRecoveryWalletAddress(event.target.value)} placeholder="Wallet that paid for the source burn" autoComplete="off" />
-        </label>
+        <p className="demo-help">The vault is automatically scoped to your active connected Cordy wallet. Cordy stores a non-exportable encryption key in this browser's IndexedDB, so bridge, recovery, and refresh do not ask for a separate message signature. This local key is not an authorization boundary against scripts running on this site. Clearing this site's browser data removes the recovery copy, not the on-chain burns.</p>
         {recoveryVaultError && <p className="demo-help" role="alert">{recoveryVaultError}</p>}
         {!recoveryVaultError && !recoveryVaultLoading && recoveryRecords.length === 0 && <p className="demo-help">No local CCTP recovery records found.</p>}
         {recoveryRecords.length > 0 && <pre className="demo-code">{JSON.stringify(recoveryRecords, null, 2)}</pre>}

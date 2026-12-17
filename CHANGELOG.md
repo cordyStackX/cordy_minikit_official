@@ -41,6 +41,7 @@
 
 ### Changed
 
+- Replaced `cordy.fetchBridgeVault(walletAddress)` with `cordy.fetch_bridge_vault()`, which reads the active connected wallet from SDK state instead of requiring a frontend-supplied address.
 - Removed `cordy.resumeBridge()` and automatic recovery selection when the EVM wallet modal mounts. Resume a specific burn with `cordy.burn_recovery({ burnTransactionHash, routeId })`, so a stuck record cannot block another transfer.
 - Phantom now remains visible in the Solana wallet list when it is not detected; selecting it opens Phantom's official download page.
 - Expanded the wallet chooser to show only enabled wallet families and the configured Stellar/Solana options.
