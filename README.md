@@ -2,6 +2,13 @@
   <img src="https://raw.githubusercontent.com/cordyStackX/cordy_minikit_official/21cb17b5569b79b29545da80da33d82625e26c7b/assets/cordy-logo.svg" alt="Cordy Minikit logo" width="160" />
   <h1>Cordy Minikit</h1>
   <p>Typed Web3 toolkit for EVM, Stellar, and Solana wallet access, server-verified sign-in, balances, transfers, swaps, and bridges. Solana supports wallet connection, SIWS sign-in, balances, native SOL and SPL token transfers, and swaps.</p>
+  <p>
+    <a href="https://nextjs.org/"><img src="https://img.shields.io/badge/Next.js-000000?style=for-the-badge&logo=next.js&logoColor=white" alt="Next.js" /></a>
+    <a href="https://stellar.org/"><img src="https://img.shields.io/badge/Stellar-7D00FF?style=for-the-badge&logo=stellar&logoColor=white" alt="Stellar" /></a>
+    <a href="https://solana.com/"><img src="https://img.shields.io/badge/Solana-9945FF?style=for-the-badge&logo=solana&logoColor=white" alt="Solana" /></a>
+    <a href="https://ethereum.org/en/developers/docs/evm/"><img src="https://img.shields.io/badge/EVM-3C3C3D?style=for-the-badge&logo=ethereum&logoColor=white" alt="EVM" /></a>
+    <a href="https://github.com/cordyStackX"><img src="https://img.shields.io/badge/CordyStackX-20232A?style=for-the-badge" alt="CordyStackX" /></a>
+  </p>
 </div>
 
 ## Configuration highlights
