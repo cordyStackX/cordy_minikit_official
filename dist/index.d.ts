@@ -9,6 +9,6 @@ export { cordy_fetchBridgeVault } from "./client/bridgeVaultApi";
 export type { CordyBridgeVaultRecord } from "./client/bridgeVaultTypes";
 export type { ConsDisconnectResult, ConsSessionResult, ConsVerifyResult } from "./client";
 export { useConsSession } from "./client/useConsSession";
-export { configureCordyAssets, cordy_balance, cordy_burn_recovery, cordy_configure, cordy_bridge, cordy_resumeBridge, cordy_swap, cordy_transfer, mergeCordyConfig } from "./client/transfer";
+export { configureCordyAssets, cordy_balance, cordy_burn_recovery, cordy_configure, cordy_bridge, cordy_swap, cordy_transfer, mergeCordyConfig } from "./client/transfer";
 export type { CordyAssetsConfig, CordyBalanceOptions, CordyBalanceResult, CordyTransferOptions, CordyTransferResult, CordySwapOptions, CordySwapResult, CordyBridgeConfig, CordyBridgeFileConfig, CordyBridgeNetworkConfig, CordyBridgeOptions, CordyBridgeRouteConfig, CordyBridgeResult, CordyBridgeSide, CordyBurnRecoveryOptions, CordyConfigInput, CordyEvmConfig, CordyNonEvmConfig, CordyWalletConfig, CordyWalletFamilies, EvmAssetConfig, EvmAssetRegistry, EvmNetworkConfig, SolanaAssetConfig, SolanaNetworkConfig, StellarAssetConfig, StellarNetworkConfig } from "./client/transfer";
 //# sourceMappingURL=index.d.ts.map

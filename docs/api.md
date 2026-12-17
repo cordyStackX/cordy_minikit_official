@@ -433,24 +433,25 @@ Phantom to claim automatically.
   wallet stays connected after the source burn when possible; if it was
   disconnected, recovery reconnects it before submitting the mint. If the burn confirmation itself is still unknown, Cordy
   returns `status: "pending"` with the hash so it can be checked later.
+  Recovery decodes the amount from Circle's CCTP message using USDC's
+  six-decimal denomination; the Stellar Soroban burn uses seven-decimal units.
   `cordy.fetchBridgeVault(walletAddress)` lists saved records after reload.
-  Calling resume without a hash only uses a recovery created in the current
-  page session.
-  When `<BridgeEvmWalletModal />` is mounted, the SDK checks current-session
-  recovery state. Listen for
-  `cordy:stellar-cctp-recovery-result` on `window` to receive the resulting
-  `CordyBridgeResult` in your app UI. The burn submission is also announced by
+  The former `cordy.resumeBridge()` API has been removed. Recovery is explicit:
+  pass the selected record's burn hash and route ID to
+  `cordy.burn_recovery({ burnTransactionHash, routeId })`. Mounting
+  `<BridgeEvmWalletModal />` does not choose or resume a saved burn. This keeps
+  an older or still-pending record from blocking recovery of a different
+  transfer. The burn submission is announced by
   `cordy:stellar-cctp-burn-submitted` with its transaction hash. Recovery
   guards an in-flight destination mint per burn and checks the transmitter
   nonce before retrying, so reloading does not submit the same mint twice.
   Recovery records are keyed by burn hash. Starting a new bridge call submits
-  a new burn; it does not silently resume an older one. Use
-  `cordy.burn_recovery()` with a hash from `cordy.fetchBridgeVault(walletAddress)`
-  to verify and resume a saved burn. `cordy.resumeBridge()` remains available
-  for apps already using the lower-level recovery API. A
-  Stellar burn that
-  reaches a confirmed failed state is removed from recovery; a burn with an
-  unknown or pending confirmation stays saved. CCTP EVM transaction waits follow wallet speed-ups
+  a new burn; it does not silently resume an older one. A Stellar or Solana
+  burn that reaches a confirmed failed state is removed from recovery; a burn
+  with an unknown or pending confirmation stays saved.
+  When recovering a saved Stellar/Solana burn, Cordy checks its source-chain
+  status first and removes a legacy record if that transaction is confirmed
+  failed. CCTP EVM transaction waits follow wallet speed-ups
   and use the replacement receipt; cancelling a pending mint clears its lock
   so the saved burn can be resumed.
   Stellar Soroban confirmation polling is bounded to two minutes. If the

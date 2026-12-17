@@ -15,6 +15,7 @@ export declare function solanaCctpBurn(params: {
     rpcUrl: string;
     onSubmitted?: (signature: string) => void | Promise<void>;
 }): Promise<string>;
+export declare function solanaCctpBurnFailed(signature: string, rpcUrl: string): Promise<boolean>;
 export declare function solanaCctpReceive(params: {
     message: string;
     attestation: string;

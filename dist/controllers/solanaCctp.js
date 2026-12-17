@@ -224,6 +224,11 @@ export async function solanaCctpBurn(params) {
     });
     return submitSolanaTransaction(connection, signer, [instruction], eventAccount, params.onSubmitted);
 }
+export async function solanaCctpBurnFailed(signature, rpcUrl) {
+    const connection = new Connection(rpcUrl, "confirmed");
+    const statuses = await connection.getSignatureStatuses([signature], { searchTransactionHistory: true });
+    return Boolean(statuses.value[0]?.err);
+}
 export async function solanaCctpReceive(params) {
     const signer = solanaWallet(params.cluster);
     const connection = new Connection(params.rpcUrl, "confirmed");

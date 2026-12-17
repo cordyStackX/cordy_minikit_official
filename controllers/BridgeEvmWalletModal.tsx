@@ -9,8 +9,6 @@ import Images from "../config/Image.json";
 import { UI_Comp__css } from "../css";
 import { isEvmEnvironmentConfigured } from "../config/walletConfig";
 import { getConfiguredEvmAssets, getCordyRuntimeConfig } from "../client/runtimeConfig";
-import { cordy_resumeBridge } from "../client/transfer";
-import { getStellarCctpRecoveryRecords } from "./cctpBridge";
 import {
   getBridgeWalletSession,
   rejectBridgeWalletSession,
@@ -107,7 +105,6 @@ export default function BridgeEvmWalletModal({
   title,
   note,
 }: BridgeEvmWalletModalProps) {
-  const recoveryStarted = useRef(false);
   const sessionRequest = useSyncExternalStore(
     subscribeBridgeWalletSession,
     getBridgeWalletSession,
@@ -199,24 +196,6 @@ export default function BridgeEvmWalletModal({
     void connectWalletConnect(walletConnectConnector);
     return () => stopWalletConnect();
   }, [open, walletConnectConnector]);
-
-  useEffect(() => {
-    if (recoveryStarted.current || typeof window === "undefined") return;
-    try {
-      if (getStellarCctpRecoveryRecords().length === 0) return;
-    } catch {
-      return;
-    }
-    recoveryStarted.current = true;
-    void cordy_resumeBridge().then((result) => {
-      window.dispatchEvent(new CustomEvent("cordy:stellar-cctp-recovery-result", { detail: result }));
-    }).catch((error) => {
-      const errorDetail = error instanceof Error ? error.message : String(error);
-      window.dispatchEvent(new CustomEvent("cordy:stellar-cctp-recovery-result", {
-        detail: { success: false, status: "burned", error: errorDetail, errorDetail },
-      }));
-    });
-  }, []);
 
   if (!open) return null;
 

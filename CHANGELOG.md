@@ -14,6 +14,7 @@
 - Fixed EVM-to-Solana CCTP burns to encode the destination USDC associated token account (ATA), as required by Circle's Solana receiver. This applies to configured Devnet and Mainnet routes; it cannot change recipients in burns already submitted.
 - Fixed CCTP bridge timing so Stellar → EVM and Solana → EVM calls return after the source burn is confirmed instead of waiting for Circle attestation and destination minting. These return `success: true` with `status: "pending"` and the burn hash; destination delivery is a later recovery step.
 - Fixed recovery persistence for slow or interrupted CCTP submissions: Stellar and Solana source burn hashes are saved as soon as the wallet submits them, and EVM → Stellar/Solana hashes are saved before waiting for the EVM receipt. Unknown confirmation results retain the hash and report `pending` so callers can recover instead of starting another burn.
+- Fixed Stellar-origin CCTP recovery amounts to decode Circle's six-decimal USDC message units instead of Stellar's seven-decimal Soroban token units.
 - Fixed non-EVM-to-EVM CCTP recovery to derive and verify the EVM recipient from Circle's burn message, without requiring an already-connected EVM wallet just to look up the burn. `cordy.burn_recovery({ burnTransactionHash, routeId })` now verifies/restores the burn and handles the supported destination claim or mint; it returns pending when attestation is not ready and can be retried later. Solana claims still require the connected Solana wallet to approve `receiveMessage`; EVM mints require an EVM wallet transaction approval.
 - Added EVM → Stellar CCTP destination delivery to `cordy.burn_recovery()`. After Circle attestation is ready, the connected recipient Stellar wallet signs `mint_and_forward(message, attestation)` on the configured CCTP Forwarder and pays XLM; recovery checks the CCTP nonce and retains an unconfirmed transaction hash for safe retries.
 - Changed the landing-page burn recovery flow to rely on SDK-managed wallet prompts. Cordy infers direction from the burn hash and opens the EVM modal only when attestation is ready and a destination EVM connection is needed.
@@ -22,7 +23,7 @@
 - Corrected the Sepolia demo swap configuration to use the `SwapRouter02` call format for its configured Uniswap router.
 - Added the 0.01% V3 fee tier to the Sepolia demo and set its swap example to ETH → USDC; bridge-test USDT may not have a Uniswap pool.
 - Stellar-origin bridge transactions now use the paired Varial Mobile wallet to sign standard Stellar bridge deposits and Stellar CCTP approvals/burns when mobile pairing is active.
-- Failed Stellar CCTP burns now remove their stale recovery record; starting a new bridge no longer silently resumes an older burn, and automatic recovery selects the newest saved burn first. This resolves the stale-record and cross-attempt timing issues tracked in #7, #8, and #9.
+- Failed Stellar and Solana CCTP burns now remove their recovery record when the source transaction is confirmed failed. Explicit recovery also checks saved Stellar/Solana source status and removes legacy failed records before querying Circle; starting a new bridge never resumes an older burn.
 
 ### Cordy Minikit × Pulsar and Solana
 
@@ -40,6 +41,7 @@
 
 ### Changed
 
+- Removed `cordy.resumeBridge()` and automatic recovery selection when the EVM wallet modal mounts. Resume a specific burn with `cordy.burn_recovery({ burnTransactionHash, routeId })`, so a stuck record cannot block another transfer.
 - Phantom now remains visible in the Solana wallet list when it is not detected; selecting it opens Phantom's official download page.
 - Expanded the wallet chooser to show only enabled wallet families and the configured Stellar/Solana options.
 - A newly paired Varial Mobile wallet now takes precedence over a stale active Solana selection, so SEP-10 sign-in uses the paired Stellar address.

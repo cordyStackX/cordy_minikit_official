@@ -8,7 +8,7 @@ import { Connection, PublicKey, SystemProgram, Transaction, VersionedTransaction
 import { getActiveWagmiConfig } from "../config/walletConfig";
 import { readTokenBalance } from "../controllers/Get_Balance";
 import loadStellarBalance from "../controllers/loadStellarBalance";
-import { cctpBridge, cctpIsStellarToEvmAttestationReady, cctpRecoverBurn, cctpResumeEvmToSolana, cctpResumeEvmToStellar, cctpResumeStellarToEvm, disconnectCctpEvmWallets, getStellarCctpRecoveryRecords, removeStellarCctpRecoveryRecord } from "../controllers/cctpBridge";
+import { cctpBridge, cctpIsSolanaBurnFailed, cctpIsStellarBurnFailed, cctpIsStellarToEvmAttestationReady, cctpRecoverBurn, cctpResumeEvmToSolana, cctpResumeEvmToStellar, cctpResumeStellarToEvm, disconnectCctpEvmWallets, getStellarCctpRecoveryRecords, removeStellarCctpRecoveryRecord } from "../controllers/cctpBridge";
 import tokenAbi from "../config/ERC20_ABI.json";
 import { setCordyRuntimeConfig } from "./runtimeConfig";
 import { cordy_findBridgeVaultRecord, cordy_removeBridgeVaultRecord } from "./bridgeVaultApi";
@@ -567,28 +567,14 @@ function resolveRecipientOverride(requested, connected, networkName, networkType
     }
     return connected;
 }
-/** Resume destination delivery for a non-EVM-to-EVM CCTP burn saved in this browser. */
-export async function cordy_resumeBridge(burnTransactionHash) {
-    return resumeBridgeWithRecord(burnTransactionHash);
-}
-async function resumeBridgeWithRecord(burnTransactionHash, restoredRecord) {
+async function resumeNonEvmToEvmCctpBurn(burnTransactionHash, restoredRecord) {
     let disconnectEvmAfterResume = false;
     try {
-        const vaultRecord = restoredRecord ?? (burnTransactionHash ? await cordy_findBridgeVaultRecord(burnTransactionHash) : undefined);
+        const vaultRecord = restoredRecord ?? await cordy_findBridgeVaultRecord(burnTransactionHash);
         const localRecovery = getStellarCctpRecoveryRecords().find((candidate) => {
-            if (burnTransactionHash)
-                return candidate.burnTransactionHash.toLowerCase() === burnTransactionHash.toLowerCase();
-            try {
-                const candidateRoute = resolveBridgeRoute(configuredAssets?.bridge, candidate.routeId);
-                const candidateSource = candidateRoute[candidate.from];
-                const candidateDestination = candidateRoute[candidate.to];
-                return (candidateSource?.networkType === "stellar" || candidateSource?.networkType === "solana") && candidateDestination?.networkType === "evm";
-            }
-            catch {
-                return false;
-            }
+            return candidate.burnTransactionHash.toLowerCase() === burnTransactionHash.toLowerCase();
         });
-        if (burnTransactionHash && !vaultRecord && !localRecovery)
+        if (!vaultRecord && !localRecovery)
             throw new Error("This burn was not found in this browser's pending bridge recovery records.");
         const recovery = vaultRecord ?? localRecovery;
         if (!recovery)
@@ -724,6 +710,45 @@ export async function cordy_burn_recovery(options) {
         if (typeof options.routeId !== "string" || !options.routeId.trim())
             throw new Error("Choose the bridge route used for this burn.");
         const route = resolveBridgeRoute(configuredAssets?.bridge, options.routeId);
+        const savedRecord = await cordy_findBridgeVaultRecord(options.burnTransactionHash);
+        const savedSource = savedRecord?.routeId === route.id ? route[savedRecord.from] : undefined;
+        const savedDestination = savedRecord?.routeId === route.id ? route[savedRecord.to] : undefined;
+        const savedBurnFailed = savedRecord && savedDestination?.networkType === "evm"
+            ? savedSource?.networkType === "stellar"
+                ? await cctpIsStellarBurnFailed(options.burnTransactionHash)
+                : savedSource?.networkType === "solana"
+                    ? await cctpIsSolanaBurnFailed(options.burnTransactionHash, route, savedRecord.from)
+                    : false
+            : false;
+        if (savedRecord && savedSource && savedBurnFailed) {
+            const error = `This ${savedSource.networkName} CCTP burn failed on-chain. Its stale recovery record was removed; no EVM mint can be recovered.`;
+            const failedResult = {
+                success: false,
+                from: savedRecord.from,
+                to: savedRecord.to,
+                routeId: savedRecord.routeId,
+                ...(savedRecord.routeName ? { routeName: savedRecord.routeName } : {}),
+                amount: savedRecord.amount,
+                asset: savedRecord.asset,
+                fromNetwork: savedRecord.fromNetwork,
+                toNetwork: savedRecord.toNetwork,
+                ...(savedRecord.ownerAddress ? { ownerAddress: savedRecord.ownerAddress } : {}),
+                burnTransactionHash: savedRecord.burnTransactionHash,
+                status: "burned",
+                error,
+                errorDetail: error,
+            };
+            try {
+                await cordy_removeBridgeVaultRecord(options.burnTransactionHash);
+            }
+            catch (cleanupError) {
+                const detail = cleanupError instanceof Error ? cleanupError.message : String(cleanupError);
+                const message = `${error} The local record could not be removed: ${detail}`;
+                return { ...failedResult, error: message, errorDetail: message };
+            }
+            removeStellarCctpRecoveryRecord(options.burnTransactionHash);
+            return failedResult;
+        }
         const recovered = await cctpRecoverBurn(options.burnTransactionHash, route);
         if (!recovered.success || !recovered.from || !recovered.to || !recovered.burnTransactionHash)
             return recovered;
@@ -732,7 +757,6 @@ export async function cordy_burn_recovery(options) {
         if (!source || !destination || !recovered.recipient) {
             throw new Error("Circle recovery did not return the destination wallet details for this burn.");
         }
-        const savedRecord = await cordy_findBridgeVaultRecord(recovered.burnTransactionHash);
         const restoredRecord = {
             ...(recovered.ownerAddress ? { ownerAddress: recovered.ownerAddress } : {}),
             burnTransactionHash: recovered.burnTransactionHash,
@@ -788,7 +812,7 @@ export async function cordy_burn_recovery(options) {
             };
         }
         if ((source?.networkType === "solana" || source?.networkType === "stellar") && destination?.networkType === "evm") {
-            const resumed = await resumeBridgeWithRecord(recovered.burnTransactionHash, restoredRecord);
+            const resumed = await resumeNonEvmToEvmCctpBurn(recovered.burnTransactionHash, restoredRecord);
             return { ...resumed, ownerAddress: recovered.ownerAddress };
         }
         return recovered;

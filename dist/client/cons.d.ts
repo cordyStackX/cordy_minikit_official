@@ -1,4 +1,4 @@
-import { configureCordyAssets, cordy_balance, cordy_bridge, cordy_burn_recovery, cordy_resumeBridge, cordy_swap, cordy_transfer } from "./transfer";
+import { configureCordyAssets, cordy_balance, cordy_bridge, cordy_burn_recovery, cordy_swap, cordy_transfer } from "./transfer";
 import { cordy_fetchBridgeVault } from "./bridgeVaultApi";
 export type ConsVerifyResult = {
     success: boolean;
@@ -29,7 +29,6 @@ export declare const cordy: {
     swap: typeof cordy_swap;
     bridge: typeof cordy_bridge;
     burn_recovery: typeof cordy_burn_recovery;
-    resumeBridge: typeof cordy_resumeBridge;
     fetchBridgeVault: typeof cordy_fetchBridgeVault;
 };
 //# sourceMappingURL=cons.d.ts.map

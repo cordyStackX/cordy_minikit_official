@@ -12,4 +12,4 @@ export { CordyStackTrans, CordyStackTransStellar, useWalletStatus, useDisconnect
 export { cordy, cons_verify, cons_disconnect } from "./client";
 export { cordy_fetchBridgeVault } from "./client/bridgeVaultApi";
 export { useConsSession } from "./client/useConsSession";
-export { configureCordyAssets, cordy_balance, cordy_burn_recovery, cordy_configure, cordy_bridge, cordy_resumeBridge, cordy_swap, cordy_transfer, mergeCordyConfig } from "./client/transfer";
+export { configureCordyAssets, cordy_balance, cordy_burn_recovery, cordy_configure, cordy_bridge, cordy_swap, cordy_transfer, mergeCordyConfig } from "./client/transfer";

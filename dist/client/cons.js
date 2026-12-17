@@ -1,5 +1,5 @@
 "use client";
-import { configureCordyAssets, cordy_balance, cordy_bridge, cordy_burn_recovery, cordy_resumeBridge, cordy_swap, cordy_transfer } from "./transfer";
+import { configureCordyAssets, cordy_balance, cordy_bridge, cordy_burn_recovery, cordy_swap, cordy_transfer } from "./transfer";
 import { getConsUrl } from "./consRuntime";
 import { setActiveSolanaAddress } from "./runtimeConfig";
 import { disconnect as disconnectVarial } from "@stellar/varial-sdk";
@@ -91,6 +91,5 @@ export const cordy = {
     swap: cordy_swap,
     bridge: cordy_bridge,
     burn_recovery: cordy_burn_recovery,
-    resumeBridge: cordy_resumeBridge,
     fetchBridgeVault: cordy_fetchBridgeVault,
 };

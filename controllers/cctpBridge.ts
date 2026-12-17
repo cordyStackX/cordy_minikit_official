@@ -14,7 +14,7 @@ import type { CordyBridgeVaultRecord } from "../client/bridgeVaultTypes";
 
 type CordyBridgeSide = "internal" | "external";
 import { getActiveWagmiConfig } from "../config/walletConfig";
-import { preflightSolanaCctpDestination, solanaCctpBurn, solanaCctpReceive, validateSolanaCctpWallet } from "./solanaCctp";
+import { preflightSolanaCctpDestination, solanaCctpBurn, solanaCctpBurnFailed, solanaCctpReceive, validateSolanaCctpWallet } from "./solanaCctp";
 
 export async function disconnectCctpEvmWallets(): Promise<void> {
   const walletConfig = getActiveWagmiConfig();
@@ -318,6 +318,28 @@ async function getCctpAttestation(sourceDomain: number, transactionHash: string,
     return undefined;
 }
 
+export async function cctpIsStellarBurnFailed(transactionHash: string): Promise<boolean> {
+  const sorobanRpcUrl = getCordyRuntimeConfig()?.stellarNetwork?.sorobanRpcUrl;
+  if (!sorobanRpcUrl) throw new Error("Configure stellarNetwork.sorobanRpcUrl to verify the Stellar burn status.");
+  const transaction = await new rpc.Server(sorobanRpcUrl).getTransaction(transactionHash);
+  return transaction.status === "FAILED";
+}
+
+export async function cctpIsSolanaBurnFailed(
+  transactionHash: string,
+  route: CordyBridgeRouteConfig,
+  from: CordyBridgeSide,
+): Promise<boolean> {
+  const source = route[from];
+  if (source?.networkType !== "solana") return false;
+  const cluster = source.cluster ?? getCordyRuntimeConfig()?.solanaNetwork?.cluster ?? "devnet";
+  const rpcUrl = source.rpcUrl ?? getCordyRuntimeConfig()?.solanaNetwork?.rpcUrl ?? (
+    cluster === "mainnet" ? "https://api.mainnet-beta.solana.com" :
+      cluster === "testnet" ? "https://api.testnet.solana.com" : "https://api.devnet.solana.com"
+  );
+  return solanaCctpBurnFailed(transactionHash, rpcUrl);
+}
+
 /** Rebuild local recovery metadata from a Circle message after browser data was cleared. */
 export async function cctpRecoverBurn(
   burnTransactionHash: string,
@@ -393,8 +415,9 @@ export async function cctpRecoverBurn(
     }
 
     const runtimeConfig = getCordyRuntimeConfig();
+    // Circle encodes Stellar-origin USDC in the message's 6-decimal denomination.
     const amountDecimals = source.networkType === "stellar"
-      ? 7
+      ? 6
       : source.networkType === "solana"
         ? runtimeConfig?.solana?.find((asset) => asset.type === "spl" && asset.mint === source.tokenAddress && (!asset.cluster || asset.cluster === source.cluster))?.decimals
         : getConfiguredEvmAssets(runtimeConfig).find((asset) => asset.chainId === source.chainId && asset.contractAddress?.toLowerCase() === source.tokenAddress?.toLowerCase())?.decimals;
@@ -476,7 +499,7 @@ async function waitForCctpAttestation(sourceDomain: number, transactionHash: str
       if (attempt < maxAttempts - 1) await new Promise((resolve) => setTimeout(resolve, 5000));
     }
     const timeoutMinutes = Math.round(maxAttempts * 5 / 60);
-    throw new Error(`Circle attestation was not available within ${timeoutMinutes} minutes. The source burn remains recoverable with cordy.resumeBridge().`);
+    throw new Error(`Circle attestation was not available within ${timeoutMinutes} minutes. The source burn remains recoverable with cordy.burn_recovery({ burnTransactionHash, routeId }).`);
   }
 
   async function getDestinationEvmWallet(destination: CordyBridgeRouteConfig["external"] | CordyBridgeRouteConfig["internal"]) {

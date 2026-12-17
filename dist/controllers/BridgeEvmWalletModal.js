@@ -7,8 +7,6 @@ import Images from "../config/Image.json";
 import { UI_Comp__css } from "../css";
 import { isEvmEnvironmentConfigured } from "../config/walletConfig";
 import { getConfiguredEvmAssets, getCordyRuntimeConfig } from "../client/runtimeConfig";
-import { cordy_resumeBridge } from "../client/transfer";
-import { getStellarCctpRecoveryRecords } from "./cctpBridge";
 import { getBridgeWalletSession, rejectBridgeWalletSession, resolveBridgeWalletSession, subscribeBridgeWalletSession, } from "./bridgeWalletSession";
 const ALWAYS_AVAILABLE_CONNECTOR_NAMES = new Set([
     "WalletConnect",
@@ -72,7 +70,6 @@ async function prepareConnectedWallet(connector, routeId, from, to) {
     }
 }
 export default function BridgeEvmWalletModal({ open: controlledOpen, onClose: controlledOnClose, onConnected, onConnectionError, targetChainName, title, note, }) {
-    const recoveryStarted = useRef(false);
     const sessionRequest = useSyncExternalStore(subscribeBridgeWalletSession, getBridgeWalletSession, () => undefined);
     const open = controlledOpen ?? Boolean(sessionRequest);
     const onClose = () => {
@@ -164,26 +161,6 @@ export default function BridgeEvmWalletModal({ open: controlledOpen, onClose: co
         void connectWalletConnect(walletConnectConnector);
         return () => stopWalletConnect();
     }, [open, walletConnectConnector]);
-    useEffect(() => {
-        if (recoveryStarted.current || typeof window === "undefined")
-            return;
-        try {
-            if (getStellarCctpRecoveryRecords().length === 0)
-                return;
-        }
-        catch {
-            return;
-        }
-        recoveryStarted.current = true;
-        void cordy_resumeBridge().then((result) => {
-            window.dispatchEvent(new CustomEvent("cordy:stellar-cctp-recovery-result", { detail: result }));
-        }).catch((error) => {
-            const errorDetail = error instanceof Error ? error.message : String(error);
-            window.dispatchEvent(new CustomEvent("cordy:stellar-cctp-recovery-result", {
-                detail: { success: false, status: "burned", error: errorDetail, errorDetail },
-            }));
-        });
-    }, []);
     if (!open)
         return null;
     const connect = async (connector) => {
