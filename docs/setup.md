@@ -130,7 +130,7 @@ You can also split the configuration across smaller JSON files:
 </ProvidersClientWrapper>
 ```
 
-`walletTheme` selects the presentation: it defaults to `"theme-1"` (the current modal), while `"theme-2"` uses the warm bottom sheet with EVM and Non-EVM wallet-list tabs in its header.
+`walletTheme` selects the presentation: it defaults to `"theme-1"` (the current modal), while `"theme-2"` uses a centered dialog with an EVM/Stellar-Solana switch, searchable wallet rows, and Varial Mobile QR pairing in the Stellar/Solana view.
 
 The authentication route defaults to `/services/cons`. If you mount it elsewhere, set `consPath` to the same base path. For example, `app/api/cons/[action]/route.ts` requires `<ProvidersClientWrapper assets={configuredAssets} consPath="/api/cons">`. See the [route setup example](./api.md#2-mount-one-dynamic-route).
 

@@ -73,6 +73,8 @@ under `bridge.routes[]`.
 </div>
 
 <p align="center">
+  <a href="https://cordy-minikit.vercel.app/">Official website</a>
+  ·
   <a href="https://www.npmjs.com/package/@cordystackx/cordy_minikit">NPM</a>
   ·
   <a href="https://github.com/cordyStackX/cordy_minikit_official">GitHub</a>
@@ -156,6 +158,7 @@ and [route configuration](./docs/environment.md#bridge-routes).
 
 ## Links
 
+- [Official website](https://cordy-minikit.vercel.app/)
 - [NPM package](https://www.npmjs.com/package/@cordystackx/cordy_minikit)
 - [GitHub repository](https://github.com/cordyStackX/cordy_minikit_official)
 - [Changelog](https://github.com/cordyStackX/cordy_minikit_official/blob/main/CHANGELOG.md)

@@ -218,7 +218,7 @@ export function WalletAccess() {
             <p><code>walletTheme</code> accepts <code>&quot;theme-1&quot;</code> or <code>&quot;theme-2&quot;</code> and defaults to <code>&quot;theme-1&quot;</code>. Both themes use the same wallet connections, enabled-family settings, and Cordy APIs.</p>
             <ul>
               <li><strong>Theme 1</strong> is the centered modal. Users first choose EVM or Non-EVM, then select a wallet. It supports embedded WalletConnect QR pairing for EVM and Varial Mobile/Stellar.</li>
-              <li><strong>Theme 2</strong> is a bottom sheet with EVM and Non-EVM tabs in its header and wallet choices shown in the selected tab. EVM WalletConnect opens its WalletConnect modal; the embedded Varial Mobile QR panel is available in Theme 1.</li>
+              <li><strong>Theme 2</strong> is a centered wallet dialog with an EVM/Stellar-Solana switch, searchable wallet rows, and clear no-match feedback; its colors follow the system light/dark preference. Varial Mobile QR pairing appears beside the Stellar/Solana wallet list on screens wider than 790px and is hidden at 790px and below. EVM WalletConnect starts automatically with its QR beside the browser-wallet list on desktop; on smaller screens, select WalletConnect from its wallet row.</li>
             </ul>
             <CodeBlock language="json">{`{
   "walletTheme": "theme-2"

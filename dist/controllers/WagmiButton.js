@@ -12,43 +12,43 @@ const ALWAYS_AVAILABLE_CONNECTOR_NAMES = new Set([
     "Coinbase Wallet",
     "Trust Wallet",
 ]);
-export default function WalletButton({ onStatusChange, onBeforeConnect, connectorGroup = "all", disabled = false, }) {
+export default function WalletButton({ onStatusChange, onBeforeConnect, connectorGroup = "all", searchTerm, disabled = false, }) {
     const { connectors, connectAsync } = useConnect();
     const [pendingConnector, setPendingConnector] = React.useState(null);
     const [errorMsg, setErrorMsg] = React.useState(undefined);
     const [isConnecting, setIsConnecting] = React.useState(false);
+    const normalizedSearchTerm = searchTerm?.trim().toLowerCase() ?? "";
     const visibleConnectors = connectors.filter((connector) => {
         const isWalletConnect = connector.name.toLowerCase().includes("walletconnect");
-        if (connectorGroup === "walletconnect")
-            return isWalletConnect;
-        if (connectorGroup === "browser")
-            return !isWalletConnect;
-        return true;
+        const matchesGroup = connectorGroup === "walletconnect"
+            ? isWalletConnect
+            : connectorGroup === "browser" ? !isWalletConnect : true;
+        return matchesGroup && (!normalizedSearchTerm || connector.name.toLowerCase().includes(normalizedSearchTerm));
     });
     useEffect(() => {
         onStatusChange?.({ isPending: isConnecting, error: errorMsg });
     }, [isConnecting, errorMsg, onStatusChange]);
-    return (_jsx(_Fragment, { children: visibleConnectors.map((connector) => (_jsx(WalletOption, { connector: connector, disabled: disabled || isConnecting, onClick: async () => {
-                setIsConnecting(true);
-                setErrorMsg(undefined);
-                setPendingConnector(connector);
-                try {
-                    await onBeforeConnect?.();
-                    if (!isEvmEnvironmentConfigured()) {
-                        throw new Error("EVM is not configured. Add an EVM network and at least one asset to the JSON passed to ProvidersClientWrapper.");
+    return (_jsxs(_Fragment, { children: [visibleConnectors.length === 0 && normalizedSearchTerm && _jsxs("p", { className: UI_Comp__css.wallet_search_empty, role: "status", children: ["No wallets match \u201C", searchTerm?.trim(), "\u201D."] }), visibleConnectors.map((connector) => (_jsx(WalletOption, { connector: connector, disabled: disabled || isConnecting, onClick: async () => {
+                    setIsConnecting(true);
+                    setErrorMsg(undefined);
+                    setPendingConnector(connector);
+                    try {
+                        await onBeforeConnect?.();
+                        if (!isEvmEnvironmentConfigured()) {
+                            throw new Error("EVM is not configured. Add an EVM network and at least one asset to the JSON passed to ProvidersClientWrapper.");
+                        }
+                        await connectAsync({ connector });
+                        if (typeof window !== "undefined")
+                            window.localStorage.setItem(ACTIVE_WALLET_SESSION_KEY, "evm");
                     }
-                    await connectAsync({ connector });
-                    if (typeof window !== "undefined")
-                        window.localStorage.setItem(ACTIVE_WALLET_SESSION_KEY, "evm");
-                }
-                catch (err) {
-                    setErrorMsg(err?.message || "Connection failed");
-                }
-                finally {
-                    setIsConnecting(false);
-                    setPendingConnector(null);
-                }
-            }, isPending: pendingConnector?.uid === connector.uid && isConnecting }, connector.uid))) }));
+                    catch (err) {
+                        setErrorMsg(err?.message || "Connection failed");
+                    }
+                    finally {
+                        setIsConnecting(false);
+                        setPendingConnector(null);
+                    }
+                }, isPending: pendingConnector?.uid === connector.uid && isConnecting }, connector.uid)))] }));
 }
 function WalletOption({ connector, disabled, onClick, isPending, }) {
     const [installed, setInstalled] = React.useState(true);

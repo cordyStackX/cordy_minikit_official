@@ -18,22 +18,26 @@ export default function WalletButton({
   onStatusChange,
   onBeforeConnect,
   connectorGroup = "all",
+  searchTerm,
   disabled = false,
 }: {
   onStatusChange?: (status: { isPending: boolean; error?: string }) => void;
   onBeforeConnect?: () => void | Promise<void>;
   connectorGroup?: "all" | "browser" | "walletconnect";
+  searchTerm?: string;
   disabled?: boolean;
 }) {
   const { connectors, connectAsync } = useConnect();
   const [pendingConnector, setPendingConnector] = React.useState<Connector | null>(null);
   const [errorMsg, setErrorMsg] = React.useState<string | undefined>(undefined);
   const [isConnecting, setIsConnecting] = React.useState(false);
+  const normalizedSearchTerm = searchTerm?.trim().toLowerCase() ?? "";
   const visibleConnectors = connectors.filter((connector) => {
     const isWalletConnect = connector.name.toLowerCase().includes("walletconnect");
-    if (connectorGroup === "walletconnect") return isWalletConnect;
-    if (connectorGroup === "browser") return !isWalletConnect;
-    return true;
+    const matchesGroup = connectorGroup === "walletconnect"
+      ? isWalletConnect
+      : connectorGroup === "browser" ? !isWalletConnect : true;
+    return matchesGroup && (!normalizedSearchTerm || connector.name.toLowerCase().includes(normalizedSearchTerm));
   });
 
   useEffect(() => {
@@ -42,6 +46,7 @@ export default function WalletButton({
 
   return (
     <>
+      {visibleConnectors.length === 0 && normalizedSearchTerm && <p className={UI_Comp__css.wallet_search_empty} role="status">No wallets match “{searchTerm?.trim()}”.</p>}
       {visibleConnectors.map((connector) => (
         <WalletOption
           key={connector.uid}

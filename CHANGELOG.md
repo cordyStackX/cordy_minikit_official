@@ -52,6 +52,10 @@
 - Phantom now remains visible in the Solana wallet list when it is not detected; selecting it opens Phantom's official download page.
 - Expanded the wallet chooser to show only enabled wallet families and the configured Stellar/Solana options.
 - A newly paired Varial Mobile wallet now takes precedence over a stale active Solana selection, so SEP-10 sign-in uses the paired Stellar address.
+- Simplified Theme 1 with a neutral wallet heading and Cordy version branding only in the footer; it opens on EVM, keeps family navigation above the QR and wallet list on narrow screens, and uses consistent EVM/Stellar QR sizing.
+- Theme 1 keeps the wallet list beside the QR on desktop; on phones it uses a bottom-anchored sheet with grid-style wallet choices beneath the family tabs, with WalletConnect first when configured.
+- Theme 2 now has a centered wallet dialog that adapts to the system light/dark preference, an EVM/Stellar-Solana switch, searchable wallet rows, and Varial Mobile QR pairing beside the wallet list on desktop screens wider than 790px; the QR panel is hidden at 790px and below. EVM WalletConnect starts automatically on desktop and shows its QR beside the browser-wallet list; on smaller screens, WalletConnect remains available from its wallet row.
+- Theme 2 uses “WALLET ACCESS” as its wallet-picker heading instead of the Cordy Minikit brand label.
 - Varial QR pairing now selects the latest active WalletConnect session for SEP-10 signing, avoiding stale account-to-session mappings retained by Stellar Wallets Kit after reconnects.
 - A paired Varial session now starts SEP-10 sign-in only once automatically, preventing successful sign-in from reopening the modal and prompting the same account repeatedly.
 - Stellar swaps now use the paired Varial Mobile WalletConnect session when it is the active Stellar signer, matching the mobile transfer flow.
