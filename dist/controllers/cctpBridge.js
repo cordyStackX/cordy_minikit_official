@@ -1,10 +1,10 @@
 import { BrowserProvider, Contract, formatUnits, isAddress, isError, parseUnits } from "ethers";
 import { ASSOCIATED_TOKEN_PROGRAM_ID, TOKEN_PROGRAM_ID, getAssociatedTokenAddress } from "@solana/spl-token";
 import { PublicKey } from "@solana/web3.js";
-import { Address, Contract as StellarContract, nativeToScVal, rpc, StrKey, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
+import { Address, Contract as StellarContract, nativeToScVal, rpc, scValToNative, StrKey, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { getNetworkDetails, requestAccess, signTransaction as freighterSignTransaction } from "@stellar/varial-sdk";
 import { getActiveConsWallet, getActiveSolanaAddress, getConfiguredEvmAssets, getCordyRuntimeConfig, isCordyWalletEnabled } from "../client/runtimeConfig";
-import { cordy_prepareBridgeVault, cordy_removeBridgeVaultRecord, cordy_storeBridgeVaultRecord } from "../client/bridgeVaultApi";
+import { cordy_findBridgeVaultRecord, cordy_prepareBridgeVault, cordy_removeBridgeVaultRecord, cordy_storeBridgeVaultRecord } from "../client/bridgeVaultApi";
 import { getActiveWagmiConfig } from "../config/walletConfig";
 import { preflightSolanaCctpDestination, solanaCctpBurn, solanaCctpReceive, validateSolanaCctpWallet } from "./solanaCctp";
 export async function disconnectCctpEvmWallets() {
@@ -64,6 +64,7 @@ const STELLAR_CONFIRMATION_POLL_INTERVAL_MS = 2000;
 const STELLAR_CONFIRMATION_MAX_POLLS = 60;
 const CCTP_MINT_LOCK_TTL_MS = 15 * 60 * 1000;
 const activeCctpMints = new Set();
+const activeStellarCctpForwards = new Set();
 function getRecoveryWalletAddress(source, destination, sourceWalletAddress, recipient) {
     const connected = getActiveConsWallet();
     if (connected && (connected.chain === source.networkType || connected.chain === destination.networkType) && connected.chain !== "evm") {
@@ -366,6 +367,7 @@ export async function cctpRecoverBurn(burnTransactionHash, route) {
                 ? runtimeConfig?.solana?.find((asset) => asset.type === "spl" && asset.mint === source.tokenAddress && (!asset.cluster || asset.cluster === source.cluster))?.decimals
                 : getConfiguredEvmAssets(runtimeConfig).find((asset) => asset.chainId === source.chainId && asset.contractAddress?.toLowerCase() === source.tokenAddress?.toLowerCase())?.decimals;
         const amount = amountDecimals === undefined ? "unknown" : formatUnits(rawAmount, amountDecimals);
+        const existingRecord = await cordy_findBridgeVaultRecord(burnTransactionHash);
         const record = {
             ownerAddress: recoveryOwnerAddress,
             burnTransactionHash,
@@ -381,6 +383,7 @@ export async function cctpRecoverBurn(burnTransactionHash, route) {
             fromNetworkType: source.networkType,
             toNetworkType: destination.networkType,
             status: "pending",
+            ...(existingRecord?.mintTransactionHash ? { mintTransactionHash: existingRecord.mintTransactionHash } : {}),
         };
         await cordy_storeBridgeVaultRecord(record);
         return {
@@ -864,6 +867,121 @@ export async function cctpResumeEvmToSolana(burnHash, route, from, to, recipient
         rpcUrl,
     });
 }
+export async function cctpResumeEvmToStellar(burnHash, route, from, to, record) {
+    const source = route[from];
+    const destination = route[to];
+    if (!source || source.networkType !== "evm" || source.domain === undefined ||
+        !destination || destination.networkType !== "stellar" ||
+        destination.domain === undefined || !destination.cctpForwarder || !destination.messageTransmitter) {
+        throw new Error("Recovery requires an EVM-to-Stellar CCTP route with a configured CCTP Forwarder and MessageTransmitter.");
+    }
+    if (activeStellarCctpForwards.has(burnHash.toLowerCase())) {
+        return { transactionPending: true, transactionHash: record.mintTransactionHash };
+    }
+    activeStellarCctpForwards.add(burnHash.toLowerCase());
+    try {
+        const mobileSelected = window.localStorage.getItem("cordy_minikit_stellar_wallet_source") === "walletconnect";
+        const stellarAddress = await getConnectedCctpDestinationAddress(destination);
+        if (stellarAddress !== record.recipient) {
+            throw new Error("Connect the Stellar wallet that matches the recipient encoded in this CCTP burn.");
+        }
+        const stellarConfig = getCordyRuntimeConfig()?.stellarNetwork;
+        if (!stellarConfig?.sorobanRpcUrl)
+            throw new Error("Configure stellarNetwork.sorobanRpcUrl for Stellar CCTP recovery.");
+        const walletNetwork = mobileSelected ? undefined : await getNetworkDetails();
+        const networkPassphrase = walletNetwork?.networkPassphrase || stellarConfig.networkPassphrase;
+        if (networkPassphrase !== stellarConfig.networkPassphrase) {
+            throw new Error(`Stellar network mismatch. Expected ${stellarConfig.networkPassphrase}.`);
+        }
+        const server = new rpc.Server(stellarConfig.sorobanRpcUrl);
+        let submissionRecord = record;
+        if (record.mintTransactionHash) {
+            const previousTransaction = await server.getTransaction(record.mintTransactionHash);
+            if (previousTransaction.status === "SUCCESS") {
+                return { transactionHash: record.mintTransactionHash, alreadyReceived: true };
+            }
+            if (previousTransaction.status === "NOT_FOUND") {
+                return { transactionHash: record.mintTransactionHash, transactionPending: true };
+            }
+            submissionRecord = { ...record, mintTransactionHash: undefined };
+            saveStellarCctpRecoveryRecord(submissionRecord);
+            await saveBridgeVaultRecord(submissionRecord, route);
+        }
+        const isTestnet = /testnet|devnet|sepolia/i.test(source.networkName);
+        const attestation = await getCctpAttestation(source.domain, burnHash, isTestnet);
+        if (!attestation)
+            return { attestationPending: true };
+        const messageHex = attestation.message.replace(/^0x/i, "");
+        if (!/^[\da-f]+$/i.test(messageHex) || messageHex.length < 560 || messageHex.length % 2 !== 0) {
+            throw new Error("Circle returned a malformed CCTP message for this burn.");
+        }
+        const message = Buffer.from(messageHex, "hex");
+        const attestationHex = attestation.attestation.replace(/^0x/i, "");
+        if (!/^[\da-f]+$/i.test(attestationHex) || attestationHex.length % 2 !== 0) {
+            throw new Error("Circle returned a malformed CCTP attestation for this burn.");
+        }
+        if (message.readUInt32BE(4) !== source.domain || message.readUInt32BE(8) !== destination.domain) {
+            throw new Error("Circle returned an attestation for a different CCTP route direction.");
+        }
+        const expectedForwarder = Buffer.from(stellarContractToBytes32(destination.cctpForwarder).slice(2), "hex");
+        if (!message.subarray(184, 216).equals(expectedForwarder)) {
+            throw new Error("This CCTP burn was not addressed to the configured Stellar forwarder.");
+        }
+        const hookData = message.subarray(148 + 228);
+        if (hookData.length < 32)
+            throw new Error("The CCTP burn does not contain the expected Stellar recipient hook.");
+        const recipientLength = hookData.readUInt32BE(28);
+        if (recipientLength > hookData.length - 32 || hookData.subarray(32, 32 + recipientLength).toString("utf8") !== stellarAddress) {
+            throw new Error("The connected Stellar wallet does not match the recipient encoded in this CCTP burn.");
+        }
+        const account = await server.getAccount(stellarAddress);
+        const nonceQuery = new TransactionBuilder(account, {
+            fee: "10000000",
+            networkPassphrase,
+        })
+            .addOperation(new StellarContract(destination.messageTransmitter).call("is_nonce_used", xdr.ScVal.scvBytes(message.subarray(12, 44))))
+            .setTimeout(120)
+            .build();
+        const simulation = await server.simulateTransaction(nonceQuery);
+        if (rpc.Api.isSimulationError(simulation)) {
+            throw new Error(`Could not check the Stellar CCTP nonce: ${simulation.error}`);
+        }
+        if (!rpc.Api.isSimulationSuccess(simulation) || !simulation.result) {
+            throw new Error("The Stellar CCTP nonce check returned no result.");
+        }
+        const nonceUsed = scValToNative(simulation.result.retval);
+        if (typeof nonceUsed !== "boolean")
+            throw new Error("The Stellar CCTP nonce check returned an invalid result.");
+        if (nonceUsed)
+            return { alreadyReceived: true };
+        try {
+            const transactionHash = await submitStellarSorobanTransaction(server, destination.cctpForwarder, "mint_and_forward", [
+                xdr.ScVal.scvBytes(message),
+                xdr.ScVal.scvBytes(Buffer.from(attestationHex, "hex")),
+            ], networkPassphrase, stellarAddress, mobileSelected, async (hash) => {
+                submissionRecord = { ...submissionRecord, mintTransactionHash: hash };
+                saveStellarCctpRecoveryRecord(submissionRecord);
+                const vaultError = await saveBridgeVaultRecord(submissionRecord, route);
+                if (vaultError)
+                    throw new StellarTransactionPendingError(hash, `the local recovery record could not be updated: ${vaultError}`);
+            }, async () => {
+                submissionRecord = { ...submissionRecord, mintTransactionHash: undefined };
+                saveStellarCctpRecoveryRecord(submissionRecord);
+                await saveBridgeVaultRecord(submissionRecord, route);
+            });
+            return { transactionHash };
+        }
+        catch (error) {
+            if (error instanceof StellarTransactionPendingError) {
+                return { transactionHash: error.transactionHash, transactionPending: true };
+            }
+            throw error;
+        }
+    }
+    finally {
+        activeStellarCctpForwards.delete(burnHash.toLowerCase());
+    }
+}
 export async function cctpBridge(amount, from, to, recipient, route) {
     const source = route[from];
     const destination = route[to];
@@ -879,8 +997,8 @@ export async function cctpBridge(amount, from, to, recipient, route) {
     if (destination.networkType === "evm" && (destination.domain === undefined || !isAddress(destination.tokenAddress || ""))) {
         throw new Error("Configure the CCTP EVM destination with domain and a valid tokenAddress.");
     }
-    if (destination.networkType === "stellar" && !destination.cctpForwarder) {
-        throw new Error("Configure the Stellar CctpForwarder contract for EVM-to-Stellar CCTP.");
+    if (destination.networkType === "stellar" && (!destination.cctpForwarder || !destination.messageTransmitter || destination.domain === undefined)) {
+        throw new Error("Configure the Stellar CctpForwarder, MessageTransmitter, and destination domain for EVM-to-Stellar CCTP.");
     }
     if (destination.networkType === "solana" && (!destination.tokenAddress || destination.domain !== 5 || !destination.cluster)) {
         throw new Error("Configure the destination Solana cluster, USDC mint, and CCTP domain 5.");

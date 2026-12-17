@@ -106,12 +106,12 @@ export default function BurnRecoveryForm() {
       <div><span className="recovery-step">02 / WALLET</span><h2>Connect the destination wallet</h2></div>
       <ConnectWalletBT className="recovery-connect" />
     </div>
-    <p className="recovery-wallet-note">For EVM → Solana, connect the recipient&apos;s Solana wallet. For Stellar or Solana → EVM, connect the recipient&apos;s EVM wallet. The wallet approves any required claim or mint transaction.</p>
+    <p className="recovery-wallet-note">Cordy detects the burn direction from the transaction hash. For EVM → Solana, connect the recipient&apos;s Solana wallet. For Stellar or Solana → EVM, Cordy opens the EVM wallet modal automatically when attestation is ready and an EVM connection is needed.</p>
 
     <form className="recovery-form" onSubmit={recoverBurn}>
       <label>
         <span>Bridge route</span>
-        <select value={routeId} onChange={(event) => setRouteId(event.target.value)}>
+        <select value={routeId} disabled={busy} onChange={(event) => setRouteId(event.target.value)}>
           {recoveryRoutes.map((route) => <option key={route.id} value={route.id}>{route.name}</option>)}
         </select>
       </label>

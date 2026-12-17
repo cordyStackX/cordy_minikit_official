@@ -24,7 +24,7 @@ export default function BurnRecoveryPage() {
       <section className="recovery-page" aria-labelledby="recovery-title">
         <div className="section-kicker"><span /> CCTP DELIVERY</div>
         <h1 id="recovery-title">Recover a pending burn.</h1>
-        <p className="recovery-lead">Choose Testnet or Mainnet before connecting a wallet, then choose the route used for the burn and enter the <strong>Deposit For Burn transaction hash</strong>. Cordy verifies the onchain message and continues the supported destination step without burning again.</p>
+        <p className="recovery-lead">Choose Testnet or Mainnet and the route, then enter the <strong>Deposit For Burn transaction hash</strong>. Cordy detects the burn direction from the hash and opens the EVM wallet dialog automatically when the destination EVM connection is needed. If Circle&apos;s attestation is pending, retry with the same hash and route.</p>
 
         <div className="recovery-panel">
           <BurnRecoveryForm />
@@ -35,8 +35,9 @@ export default function BurnRecoveryPage() {
           <ul>
             <li>Testnet routes use Sepolia with Solana Devnet or Stellar Testnet. Mainnet routes use Ethereum Mainnet with Solana Mainnet or Stellar Mainnet.</li>
             <li>Circle attestation can take time. A pending response is safe to retry with the same burn hash and route.</li>
-            <li>Solana claims require a wallet signature and SOL for fees. EVM mints require an EVM transaction approval.</li>
-            <li>EVM → Stellar destination delivery is not currently completed by the SDK recovery flow.</li>
+            <li>For Stellar/Solana → EVM, Cordy verifies the burn and waits for Circle&apos;s attestation before opening the EVM wallet dialog when needed.</li>
+            <li>Solana claims require a wallet signature and SOL for fees. EVM → Stellar claims require the recipient Stellar wallet to sign and pay XLM for the CCTP Forwarder transaction.</li>
+            <li>EVM mints require an EVM transaction approval. EVM → Stellar recovery does not need the EVM wallet modal.</li>
           </ul>
           <Link className="text-link" href="/docs#bridge-api">Read the bridge and recovery docs <span aria-hidden="true">→</span></Link>
         </aside>

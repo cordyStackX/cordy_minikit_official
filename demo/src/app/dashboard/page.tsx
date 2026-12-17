@@ -194,6 +194,11 @@ export default function Dashboard() {
       setResult({ title: "CCTP burn recovery", data: recovery });
       if (recovery.ownerAddress) setRecoveryWalletAddress(recovery.ownerAddress);
       if (recovery.success && recovery.ownerAddress) await refreshRecoveryVault(recovery.ownerAddress);
+    } catch (error) {
+      setResult({
+        title: "CCTP burn recovery",
+        data: { success: false, error: error instanceof Error ? error.message : "CCTP burn recovery failed." },
+      });
     } finally {
       setBusy(false);
     }
@@ -385,7 +390,7 @@ console.log(result.network, result.balance, result.asset);`}</pre>
           </div>
           <span className="demo-tag">{selectedBridgeRoute?.name ?? "No bridge route configured"}</span>
         </div>
-        <p className="demo-help">Choose a configured route and source network. The result below includes the confirmed burn hash and current bridge status. The configured Mainnet route uses real USDC.</p>
+        <p className="demo-help">Choose a configured route and source network. Cordy opens the EVM wallet modal automatically whenever the SDK needs an EVM connection. For Stellar/Solana → EVM, the bridge returns after the source burn; use burn recovery later to claim when Circle attestation is ready. The configured Mainnet route uses real USDC.</p>
         <div className="demo-form-grid">
           <label>
             Bridge route
@@ -425,11 +430,11 @@ console.log(result.network, result.balance, result.asset);`}</pre>
           </div>
           <span className="demo-tag">{selectedRecoveryRoute?.id ?? "Choose a CCTP route"}</span>
         </div>
-        <p className="demo-help">Paste the later <strong>Deposit For Burn</strong> transaction hash, not the earlier ERC-20 <strong>Approve</strong> hash. Connect the wallet that was the burn’s destination; Cordy reads it automatically and verifies it against Circle’s message. For EVM → Solana, Phantom then asks you to sign the claim and pay Solana gas. If Circle’s attestation is pending, retry with the same hash later.</p>
+        <p className="demo-help">Paste the later <strong>Deposit For Burn</strong> transaction hash, not the earlier ERC-20 <strong>Approve</strong> hash. Cordy opens the EVM wallet modal automatically when recovery needs the recipient EVM connection. If Circle’s attestation is pending, retry with the same hash later. For EVM → Solana, connect the recipient Solana wallet; Phantom asks you to sign the claim and pay Solana gas.</p>
         <div className="demo-form-grid">
           <label>
             CCTP route
-            <select value={recoveryRouteId} onChange={(event) => setRecoveryRouteId(event.target.value)}>
+            <select value={recoveryRouteId} disabled={busy} onChange={(event) => setRecoveryRouteId(event.target.value)}>
               {DEMO_CCTP_ROUTES.map((route) => (
                 <option key={route.id} value={route.id}>{route.id} · {route.name}</option>
               ))}

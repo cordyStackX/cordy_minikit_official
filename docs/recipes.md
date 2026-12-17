@@ -124,7 +124,7 @@ async function submitBridge() {
 }
 ```
 
-`internal` and `external` refer to the selected route's sides, not fixed chain names. Mount `<BridgeEvmWalletModal />` once under the provider if your app should let the SDK connect an EVM wallet and prepare the source network automatically. EVM `success` means the source deposit confirmed; validator delivery happens asynchronously. Stellar CCTP burns the source USDC, waits for attestation, and mints on the destination. Check the destination chain to confirm receipt.
+`internal` and `external` refer to the selected route's sides, not fixed chain names. Mount `<BridgeEvmWalletModal />` once under the provider if your app should let the SDK connect an EVM wallet and prepare the required network automatically. EVM `success` means the source deposit confirmed; validator delivery happens asynchronously. For Stellar/Solana → EVM CCTP, `cordy.bridge()` returns after the source burn confirms and does not open the destination EVM modal or wait for Circle attestation. Call `cordy.burn_recovery()` to continue delivery; when attestation is ready, the mounted modal opens if the EVM wallet is not connected. If attestation is still pending, the recovery call returns pending without opening the modal.
 
 ## 7. Log out
 

@@ -235,6 +235,13 @@ destination wallet. Configure both sides and the relevant networks/assets under 
 `ProvidersClientWrapper`; see [Bridge route setup](./environment.md#bridge-routes)
 for complete EVM and Stellar/CCTP configuration examples.
 
+Mount `<BridgeEvmWalletModal />` when a bridge flow may need Cordy to connect an
+EVM wallet or prepare its configured network. For Stellar/Solana → EVM CCTP,
+`cordy.bridge()` submits and confirms the source burn, then returns
+`{ success: true, status: "pending", burnTransactionHash }`. It does not open
+the destination EVM wallet modal or wait for Circle attestation; use
+`cordy.burn_recovery()` for destination delivery.
+
 For Stellar/Solana CCTP routes, `cordy.bridge()` saves temporary recovery
 metadata in this browser's `localStorage`, partitioned by the main connected
 Cordy wallet and encrypted with AES-GCM. Cordy generates a random, non-exportable encryption key and stores it in this origin's IndexedDB, scoped to that wallet address. New bridge, recovery, and `fetchBridgeVault` calls do not request a separate wallet message signature, including after a page reload. Call `await cordy.fetchBridgeVault(walletAddress)` to list only that wallet's records as a JSON array. Older version-1 records may request one signature if their prior key was not persisted; newly written records use the prompt-free format. The SDK removes a record after delivery succeeds. No
@@ -259,30 +266,79 @@ from the burn hash into the encrypted vault.
 The localStorage key uses the form
 `cordy_minikit_bridge_recovery_<wallet address>_<burn hash>`. The address is
 the main connected wallet used to partition the record; it does not unlock or
-authorize access to it. A different destination wallet may still pay gas and
-sign the destination step. Records created by older SDK versions without a saved source
-address are not included in an account-specific list; use
+authorize access to it. For Stellar/Solana → EVM, a different EVM wallet may
+pay gas and sign the destination step; EVM → Solana/Stellar recovery requires
+the recipient wallet to connect for destination verification. Records created
+by older SDK versions without a saved source address are not included in an
+account-specific list; use
 `cordy.burn_recovery()` to verify and restore those records.
 
 If the local record was cleared, `cordy.burn_recovery()` takes the burn hash
-and configured route ID. Connect the wallet that received the original burn;
-Cordy reads its address and checks it against Circle's CCTP message (including
-the derived Solana USDC token account or Stellar forwarder hook, where
-applicable), restores the encrypted local record, then continues delivery for
-supported routes. For EVM → Solana, the SDK submits the Solana claim step;
-Phantom asks you to sign `receiveMessage` and pays the Solana network fee. If
-Circle has not finished attesting, the result is `status: "pending"`; call
-`cordy.burn_recovery()` again with the same hash, route, and connected wallet
-after the attestation is ready. For non-EVM → EVM, it calls
-`cordy.resumeBridge()` internally. A route
-without a supported claim/resume path returns the restored pending record.
+and configured route ID. For EVM → Solana or EVM → Stellar, connect the
+destination wallet so Cordy can verify its address against Circle's CCTP
+message (including the derived Solana USDC token account or Stellar forwarder
+hook, where applicable). For Stellar/Solana → EVM, Cordy derives the EVM
+recipient from the CCTP message, so an EVM wallet is not needed just to verify
+the burn and restore its record. It then continues delivery for supported
+routes. For EVM → Solana, the SDK submits the Solana claim step; Phantom asks
+you to sign `receiveMessage` and pays the Solana network fee. If
+Circle has not indexed the burn, recovery returns an error; if the burn is
+indexed but attestation is not ready, the result is `status: "pending"`.
+For EVM → Stellar, keep the destination Stellar wallet connected. Once Circle
+attestation is ready, Freighter or Varial signs the CCTP Forwarder's
+`mint_and_forward(message, attestation)` transaction and pays the XLM fee.
+Cordy checks the CCTP nonce and preserves an unconfirmed destination
+transaction hash, so retrying the same recovery checks its status instead of
+submitting a duplicate claim.
+For non-EVM → EVM, `cordy.burn_recovery()` checks attestation before requesting
+the destination EVM wallet. If attestation is pending, it returns without
+opening the modal; retry with the same hash and route later. Once attestation
+is ready, a mounted `<BridgeEvmWalletModal />` opens if the destination EVM
+wallet is not connected. Connecting resumes the same recovery call and lets
+the wallet approve the mint. If it is already connected, no modal is needed.
+A route without a supported claim/resume path returns the restored pending
+record.
 
-```ts
-const result = await cordy.burn_recovery({
-  burnTransactionHash,
-  routeId: "solana-devnet-sepolia-usdc",
-});
-// For EVM → Solana, this also requests the Solana claim transaction.
+The landing-page recovery form uses the SDK-managed behavior described above:
+it lets Cordy infer the burn direction from the hash and opens the EVM modal
+only when attestation is ready and the destination EVM wallet is disconnected.
+If your own UI needs to prompt earlier, you can implement a custom controlled,
+proactive behavior by setting local modal state before calling
+`cordy.burn_recovery()` and passing it to the modal:
+
+```tsx
+"use client";
+
+import { useState } from "react";
+import { BridgeEvmWalletModal, cordy } from "@cordystackx/cordy_minikit";
+
+export function RecoverStellarToEvmBurn({ burnTransactionHash }: {
+  burnTransactionHash: string;
+}) {
+  const [evmWalletOpen, setEvmWalletOpen] = useState(false);
+
+  async function recover() {
+    setEvmWalletOpen(true);
+    const result = await cordy.burn_recovery({
+      burnTransactionHash,
+      routeId: "stellar-testnet-sepolia-usdc",
+    });
+    if (!result.success) console.error(result.error);
+    else if (result.status === "pending") console.log(result.burnTransactionHash);
+    else console.log("Destination transaction:", result.transactionHash);
+  }
+
+  return (
+    <>
+      <button type="button" onClick={() => void recover()}>Recover and claim</button>
+      <BridgeEvmWalletModal
+        open={evmWalletOpen ? true : undefined}
+        onClose={() => setEvmWalletOpen(false)}
+        onConnected={() => setEvmWalletOpen(false)}
+      />
+    </>
+  );
+}
 ```
 
 The saved record can be listed for a wallet address without reconnecting that
@@ -380,47 +436,71 @@ Phantom to claim automatically.
   `status: "pending"`. Its encrypted recovery record is saved as soon as the
   wallet returns the burn transaction hash, before receipt confirmation. The
   EVM wallet disconnects after the burn is confirmed (or confirmation becomes
-  unknown); `cordy.burn_recovery()` reconnects it if a later EVM transaction
-  is needed. The
-  current SDK call does not submit a Stellar destination mint/forward or ask
-  Varial to sign that destination step. Confirm that the destination CCTP
-  forwarder/relayer flow is operational and verify the Stellar balance
-  separately; the burn hash by itself does not mean delivery completed.
+  unknown). Call `cordy.burn_recovery()` with the same hash and route after
+  Circle indexes the burn. If attestation is pending, retry later; once ready,
+  the connected destination Stellar wallet signs
+  `mint_and_forward(message, attestation)` on the configured CCTP Forwarder
+  and pays the XLM fee. Cordy checks for an already-used CCTP nonce and keeps
+  an unconfirmed destination transaction hash in the local recovery record.
+  This direction does not need the EVM wallet modal during recovery.
 
-#### UI: connect the EVM wallet for a Stellar → EVM bridge
+#### UI: control the EVM modal for bridge and recovery
 
-The user starts with a connected Stellar wallet (Freighter). If there is no
-EVM wallet connected for the destination, Cordy pauses the request and opens
-`BridgeEvmWalletModal`. After the user connects an EVM wallet, Cordy switches
-it to the configured destination chain and resumes the same request; the user
-does not need to press the bridge button a second time. Mount the modal once in
-the client component that owns the bridge action:
+The SDK can open a mounted modal when a method requests an EVM wallet. You can
+also open it proactively by setting `evmWalletOpen` to `true`. Passing
+`undefined` when it is not proactively open leaves visibility under SDK
+control, so an SDK connection request can still display the modal.
+
+For Stellar/Solana → EVM CCTP, `cordy.bridge()` returns after the source burn
+and does not itself request the destination EVM wallet. In this example the
+app opens the modal before either call, allowing the recipient wallet to
+connect early. The recovery API itself requests the wallet only after
+attestation is ready; opening it early does not bypass attestation or submit
+the mint before Circle is ready.
 
 ```tsx
 "use client";
 
+import { useState } from "react";
 import { BridgeEvmWalletModal, cordy } from "@cordystackx/cordy_minikit";
 
-export function StellarToEvmBridge({ amount }: {
+export function StellarToEvmActions({ amount, burnTransactionHash }: {
   amount: string;
+  burnTransactionHash: string;
 }) {
+  const [evmWalletOpen, setEvmWalletOpen] = useState(false);
+
   async function startBridge() {
+    setEvmWalletOpen(true);
     const result = await cordy.bridge(
       amount,
-      "internal", // Stellar side in this route
-      "external", // Ethereum Sepolia side
+      "internal",
+      "external",
       { routeId: "stellar-testnet-sepolia-usdc" },
     );
+    if (!result.success) console.error(result.error);
+    else console.log(result.status, result.burnTransactionHash);
+  }
+
+  async function recover() {
+    setEvmWalletOpen(true);
+    const result = await cordy.burn_recovery({
+      burnTransactionHash,
+      routeId: "stellar-testnet-sepolia-usdc",
+    });
     if (!result.success) console.error(result.error);
     else console.log(result.status, result.transactionHash);
   }
 
   return (
     <>
-      <button type="button" onClick={() => void startBridge()}>
-        Bridge USDC to Ethereum
-      </button>
-      <BridgeEvmWalletModal />
+      <button type="button" onClick={() => void startBridge()}>Bridge USDC to Ethereum</button>
+      <button type="button" onClick={() => void recover()}>Recover and claim</button>
+      <BridgeEvmWalletModal
+        open={evmWalletOpen ? true : undefined}
+        onClose={() => setEvmWalletOpen(false)}
+        onConnected={() => setEvmWalletOpen(false)}
+      />
     </>
   );
 }
@@ -434,10 +514,13 @@ continues destination delivery in one call. A successful result includes both
 For this direction, the Stellar wallet signs the source approval/burn and the
 EVM wallet is needed to receive the attested destination mint. If the EVM
 wallet is already connected, the modal stays closed. If the user closes or
-rejects it, the bridge request is cancelled and no Stellar burn is submitted.
-For EVM → Stellar, the EVM wallet is the source wallet; the modal is only
-needed if that source EVM wallet is not connected. Mounting the modal once is
-still sufficient for both directions.
+rejects it, the recovery call fails, but the confirmed source burn remains
+saved and can be recovered again; no second burn is submitted. The landing-page
+recovery form uses this SDK-managed timing and detects direction from the burn
+hash. For EVM → Stellar, recovery instead needs the destination Stellar wallet
+to sign the forwarder transaction; it does not open the EVM wallet modal.
+Mounting the modal once remains sufficient for the directions that need an
+EVM connection.
 
 A successful response confirms only the work indicated by that route and
 `status`; it is not a general guarantee that destination funds are available.

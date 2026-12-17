@@ -8,7 +8,7 @@ import { Connection, PublicKey, SystemProgram, Transaction, VersionedTransaction
 import { getActiveWagmiConfig } from "../config/walletConfig";
 import { readTokenBalance } from "../controllers/Get_Balance";
 import loadStellarBalance from "../controllers/loadStellarBalance";
-import { cctpBridge, cctpIsStellarToEvmAttestationReady, cctpRecoverBurn, cctpResumeEvmToSolana, cctpResumeStellarToEvm, disconnectCctpEvmWallets, getStellarCctpRecoveryRecords, removeStellarCctpRecoveryRecord } from "../controllers/cctpBridge";
+import { cctpBridge, cctpIsStellarToEvmAttestationReady, cctpRecoverBurn, cctpResumeEvmToSolana, cctpResumeEvmToStellar, cctpResumeStellarToEvm, disconnectCctpEvmWallets, getStellarCctpRecoveryRecords, removeStellarCctpRecoveryRecord } from "../controllers/cctpBridge";
 import tokenAbi from "../config/ERC20_ABI.json";
 import { setCordyRuntimeConfig } from "./runtimeConfig";
 import { cordy_findBridgeVaultRecord, cordy_removeBridgeVaultRecord } from "./bridgeVaultApi";
@@ -732,6 +732,7 @@ export async function cordy_burn_recovery(options) {
         if (!source || !destination || !recovered.recipient) {
             throw new Error("Circle recovery did not return the destination wallet details for this burn.");
         }
+        const savedRecord = await cordy_findBridgeVaultRecord(recovered.burnTransactionHash);
         const restoredRecord = {
             ...(recovered.ownerAddress ? { ownerAddress: recovered.ownerAddress } : {}),
             burnTransactionHash: recovered.burnTransactionHash,
@@ -747,10 +748,44 @@ export async function cordy_burn_recovery(options) {
             fromNetworkType: source.networkType,
             toNetworkType: destination.networkType,
             status: "pending",
+            ...(savedRecord?.mintTransactionHash ? { mintTransactionHash: savedRecord.mintTransactionHash } : {}),
         };
         if (source?.networkType === "evm" && destination?.networkType === "solana") {
             const claimed = await cordy_claimBridge(recovered.burnTransactionHash, restoredRecord);
             return { ...claimed, ownerAddress: recovered.ownerAddress };
+        }
+        if (source?.networkType === "evm" && destination?.networkType === "stellar") {
+            const resumed = await cctpResumeEvmToStellar(recovered.burnTransactionHash, route, recovered.from, recovered.to, restoredRecord);
+            if (resumed.attestationPending) {
+                return {
+                    ...recovered,
+                    status: "pending",
+                    warning: "The burn was verified and saved. Circle attestation is not ready yet; retry this call later to sign the Stellar destination transaction.",
+                };
+            }
+            if (resumed.transactionPending) {
+                return {
+                    ...recovered,
+                    status: "pending",
+                    ...(resumed.transactionHash ? { transactionHash: resumed.transactionHash } : {}),
+                    warning: resumed.transactionHash
+                        ? "The Stellar destination transaction was submitted and is still unconfirmed. Retry this call to check its status before submitting another claim."
+                        : "A Stellar destination claim is already in progress. Retry this call to check its status.",
+                };
+            }
+            removeStellarCctpRecoveryRecord(recovered.burnTransactionHash);
+            try {
+                await cordy_removeBridgeVaultRecord(recovered.burnTransactionHash);
+            }
+            catch { /* Keep the successful on-chain delivery result. */ }
+            return {
+                ...recovered,
+                status: "submitted",
+                ...(resumed.transactionHash ? { transactionHash: resumed.transactionHash } : {}),
+                warning: resumed.alreadyReceived
+                    ? "This CCTP message was already received on Stellar. No additional destination transaction was submitted."
+                    : undefined,
+            };
         }
         if ((source?.networkType === "solana" || source?.networkType === "stellar") && destination?.networkType === "evm") {
             const resumed = await resumeBridgeWithRecord(recovered.burnTransactionHash, restoredRecord);

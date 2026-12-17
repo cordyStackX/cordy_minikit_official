@@ -114,7 +114,10 @@ export default function BridgeEvmWalletModal({
     () => undefined,
   );
   const open = controlledOpen ?? Boolean(sessionRequest);
-  const onClose = controlledOnClose ?? (() => rejectBridgeWalletSession());
+  const onClose = () => {
+    rejectBridgeWalletSession();
+    controlledOnClose?.();
+  };
   const route = getCordyRuntimeConfig()?.bridge?.routes?.find((candidate) => candidate.id === sessionRequest?.routeId);
   const source = route?.[sessionRequest?.from ?? "internal"];
   const destination = route?.[sessionRequest?.to ?? "external"];

@@ -1,5 +1,6 @@
 import type { CordyBridgeRouteConfig } from "../client/runtimeConfig";
 import type { CordyBridgeResult } from "../client/transfer";
+import type { CordyBridgeVaultRecord } from "../client/bridgeVaultTypes";
 type CordyBridgeSide = "internal" | "external";
 export declare function disconnectCctpEvmWallets(): Promise<void>;
 export type StellarCctpRecoveryRecord = {
@@ -26,6 +27,12 @@ export declare function cctpResumeStellarToEvm(burnHash: string, route: CordyBri
 }>;
 export declare function cctpIsStellarToEvmAttestationReady(burnHash: string, route: CordyBridgeRouteConfig, from: CordyBridgeSide, to: CordyBridgeSide): Promise<boolean>;
 export declare function cctpResumeEvmToSolana(burnHash: string, route: CordyBridgeRouteConfig, from: CordyBridgeSide, to: CordyBridgeSide, recipient: string): Promise<string | undefined>;
+export declare function cctpResumeEvmToStellar(burnHash: string, route: CordyBridgeRouteConfig, from: CordyBridgeSide, to: CordyBridgeSide, record: CordyBridgeVaultRecord): Promise<{
+    transactionHash?: string;
+    attestationPending?: boolean;
+    transactionPending?: boolean;
+    alreadyReceived?: boolean;
+}>;
 export declare function cctpBridge(amount: string, from: CordyBridgeSide, to: CordyBridgeSide, recipient: string, route: CordyBridgeRouteConfig): Promise<CordyBridgeResult>;
 export {};
 //# sourceMappingURL=cctpBridge.d.ts.map

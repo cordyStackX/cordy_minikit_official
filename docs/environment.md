@@ -286,11 +286,16 @@ delivery. If burn confirmation is still unknown, the result reports pending
 confirmation and includes the saved hash. Use `cordy.burn_recovery()` for both
 source directions; EVM → Stellar/Solana likewise saves
 the burn hash before waiting for its EVM receipt, then disconnects the EVM
-wallet and returns pending after confirmation. `cordy.burn_recovery()` reconnects
-it when a later EVM transaction is required. EVM → Stellar does not submit a Stellar destination mint/forward
-or ask Varial to sign a destination transaction in that call. Do not treat a
-pending result as delivered USDC; the destination delivery step must complete
-and the destination balance should be checked separately.
+wallet and returns pending after confirmation. For EVM → Solana, recovery
+submits `receiveMessage` after Circle attestation is ready, with the connected
+Solana wallet signing and paying SOL. For EVM → Stellar, keep the destination
+Stellar wallet connected; after attestation is ready, it signs
+`mint_and_forward(message, attestation)` on the configured CCTP Forwarder and
+pays XLM. Cordy checks the CCTP nonce and preserves an unconfirmed Stellar
+transaction hash so a retry checks that transaction instead of blindly
+submitting another claim. This Stellar destination step does not need the EVM
+wallet modal. Do not treat a pending result as delivered USDC; wait for the
+destination transaction to confirm and check the destination balance.
 
 ### Call a configured route
 
