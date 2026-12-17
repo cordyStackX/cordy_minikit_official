@@ -104,6 +104,25 @@ async function submitSwap() {
 
 The fourth argument is slippage tolerance: `0.5` means 0.5%. `feeTiers` selects which V3 pools to quote: 500 = 0.05% pool fee, 3000 = 0.30%, and 10000 = 1.00%. They are different controls. Use `{ version: "v2" }` or `{ version: "v3" }` to select one router family. `auto` compares configured V2/V3 quotes; it does not create pools or guarantee liquidity.
 
+## Handling an interrupted operation
+
+The examples above run in the current page; Cordy does not keep a background
+worker for transfers or swaps. If the page closes or loses connectivity after
+the wallet broadcasts a transaction, it may still confirm without the app
+receiving the result. Check the wallet's activity and the network explorer
+before retrying. Do not treat a timeout, lost response, or closed tab as proof
+that a transaction failed. If the hash was returned, keep it in your app's
+operation history so you can link to the explorer after reload.
+
+For generic validator bridges, also check the bridge's validator/relayer
+status; Cordy does not save a resumable destination-delivery job. For CCTP
+routes involving Stellar or Solana, Cordy saves the burn in a browser-local
+vault. List saved records with `cordy.fetchBridgeVault(walletAddress)` or
+resume a known burn with `cordy.burn_recovery({ burnTransactionHash, routeId })`.
+The vault is not shared across browsers or devices. If a CCTP destination
+claim has an uncertain result, follow the route-specific status guidance in
+the [API reference](./api.md#cordybridgeamount-from-to-options) before retrying.
+
 ## 6. Bridge between configured networks
 
 Select a route from `assets.bridge.routes` and pass the route ID, source side, and destination side. Cordy uses the connected destination wallet as the recipient. Use an amount above any configured source minimum:
@@ -115,7 +134,7 @@ async function submitBridge() {
       amount,
       "internal",
       "external",
-      { routeId: "bot-testnet-sepolia-usdt" },
+      { routeId: "stellar-testnet-sepolia-usdc" },
     );
     setMessage(JSON.stringify(result));
   } catch (error) {
@@ -124,7 +143,7 @@ async function submitBridge() {
 }
 ```
 
-`internal` and `external` refer to the selected route's sides, not fixed chain names. Mount `<BridgeEvmWalletModal />` once under the provider if your app should let the SDK connect an EVM wallet and prepare the required network automatically. EVM `success` means the source deposit confirmed; validator delivery happens asynchronously. For Stellar/Solana → EVM CCTP, `cordy.bridge()` returns after the source burn confirms and does not open the destination EVM modal or wait for Circle attestation. Call `cordy.burn_recovery()` to continue delivery; when attestation is ready, the mounted modal opens if the EVM wallet is not connected. If attestation is still pending, the recovery call returns pending without opening the modal.
+`internal` and `external` refer to the selected route's sides, not fixed chain names. Mount `<BridgeEvmWalletModal />` once under the provider if your app should let the SDK connect an EVM wallet and prepare the required network automatically; no modal state or visibility callbacks are needed for the standard flow. EVM `success` means the source deposit confirmed; validator delivery happens asynchronously. For Stellar/Solana → EVM CCTP, `cordy.bridge()` returns after the source burn confirms and does not open the destination EVM modal or wait for Circle attestation. Call `cordy.burn_recovery()` to continue delivery; when attestation is ready, the mounted modal opens if the EVM wallet is not connected. If attestation is still pending, the recovery call returns pending without opening the modal.
 
 ## 7. Log out
 
@@ -216,7 +235,7 @@ export function WalletActions() {
         bridgeAmount,
         "internal",
         "external",
-        { routeId: "bot-testnet-sepolia-usdt" },
+        { routeId: "sepolia-bsc-testnet-usdt" },
       ))}>
         Bridge to Sepolia
       </button>
@@ -228,4 +247,4 @@ export function WalletActions() {
 }
 ```
 
-The example keeps the result visible so you can inspect the returned `success`, `error`, network, asset, and transaction fields. In a production interface, validate inputs, disable buttons while a request is pending, and show a transaction link using the explorer URL configured for the operation's network.
+The example keeps the result visible so you can inspect the returned `success`, `error`, network, asset, and transaction fields. In a production interface, validate inputs, disable buttons while a request is pending, and show a transaction link using the explorer URL configured for the operation's network. Disabling a button only prevents duplicate clicks in the current page; after a reload, check the operation's saved status or wallet/explorer history before offering a retry.

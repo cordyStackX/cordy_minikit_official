@@ -104,7 +104,7 @@ import bridge from "./bridge.json";
 }
 ```
 
-For Solana, `solanaNetwork.cluster` selects `"mainnet"`, `"devnet"`, or `"testnet"` (defaulting to `"mainnet"`), and `rpcUrl` provides an optional RPC endpoint. The `solana[]` array declares native `SOL` (`type: "native"`) and SPL tokens (`type: "spl"`, with `mint`, `decimals`, optional `cluster`, and optional `programId`). Cordy supports native SOL and standard SPL token transfers, using Wallet Standard transaction signing; set `programId` for Token-2022 mints. On Devnet, `solanaNetwork.orcaPools` is a list of Whirlpool addresses; Cordy reads their token mints and matches the configured `solana[]` assets. Add an Orca pool address for each available pair you want to route. Mainnet uses Jupiter; Testnet has no configured swap route. Solana bridges are not supported.
+For Solana, `solanaNetwork.cluster` selects `"mainnet"`, `"devnet"`, or `"testnet"` (defaulting to `"mainnet"`), and `rpcUrl` provides an optional RPC endpoint. The `solana[]` array declares native `SOL` (`type: "native"`) and SPL tokens (`type: "spl"`, with `mint`, `decimals`, optional `cluster`, and optional `programId`). Cordy supports native SOL and standard SPL token transfers, using Wallet Standard transaction signing; set `programId` for Token-2022 mints. On Devnet, `solanaNetwork.orcaPools` is a list of Whirlpool addresses; Cordy reads their token mints and matches the configured `solana[]` assets. Add an Orca pool address for each available pair you want to route. Mainnet uses Jupiter; Testnet has no configured swap route. Solana bridge routes are supported through CCTP to and from compatible EVM networks; generic Solana validator routes are not supported.
 
 `walletConnectProjectId` is a public client identifier, not a secret. `networks` provides the EVM chain ID, RPC, currency, explorer, and optional swap contracts. `swapRouterAddress` configures a V2-compatible router; `swapV3` configures a V3-compatible router and QuoterV2. Its `feeTiers` list is the default set queried by V3 swaps. A `cordy.swap()` call can override this list with `options.feeTiers` to choose pools for that call; common values are `500` (0.05%), `3000` (0.30%), and `10000` (1.00%). Tiers must match pools deployed by that DEX for the selected token pair. Group each EVM token or native asset under its numeric chain ID in `evm`, for example `"1": [...]` and `"11155111": [...]`.
 
@@ -171,7 +171,10 @@ release the destination asset. The token symbols must match. An optional
 wallet must be connected to the source EVM chain, hold the configured token,
 and have native gas. Cordy requests token approval when needed, submits the
 source deposit, waits for its confirmation, then returns; validator delivery
-happens separately.
+happens separately. If the app closes after broadcast, check wallet activity
+and the source-chain explorer, then check the validator/relayer status. This
+generic route has no Cordy recovery record; do not submit another deposit until
+you know the first one failed.
 
 ### Stellar to Stellar: validator based route
 
@@ -213,9 +216,12 @@ destination network; Cordy only submits the source payment.
 Configure the source Stellar network, asset issuer, and trustline in
 `stellarNetwork` and `stellar`. The configured Stellar passphrase must match
 the connected Freighter network. Set up the destination receiver and delivery
-service separately; there is no automatic validator setup in the SDK.
+service separately; there is no automatic validator setup in the SDK. If the
+app closes after the payment is broadcast, check its hash in wallet activity
+or a Stellar explorer and then check the delivery service. Cordy does not
+persist a recovery job for this custom route.
 
-### Stellar and EVM: Circle CCTP
+### Stellar/Solana and EVM: Circle CCTP
 
 For the configured Circle route, set `protocol` to `"cctp"`. Use the actual
 Circle-supported USDC contract/token messenger/forwarder deployments and
@@ -269,22 +275,24 @@ trustline.
 }
 ```
 
-The actual demo keeps the deployment addresses in
-[`demo/src/config/assets.json`](../demo/src/config/assets.json); copy the
-verified values for your target network rather than using the placeholders
-above. Add each EVM chain to `networks` and its USDC token to `evm[chainId]` as
-well. `domain` is Circle's domain ID, not an EVM chain ID. Stellar CCTP also
-requires `stellarNetwork.sorobanRpcUrl` and a connected Stellar account with
-USDC trustline and enough XLM for fees.
+The demo's current bridge route definitions are in
+[`demo/src/config/bridge.json`](../demo/src/config/bridge.json). Solana CCTP
+route sides also need the Circle domain, USDC mint (`tokenAddress`),
+`tokenMessengerMinter` and `messageTransmitter` program IDs, and a `cluster`;
+set `solanaNetwork.cluster` and `rpcUrl` for that Solana network. Add each EVM
+chain to `networks` and its USDC token to `evm[chainId]` as well. `domain` is
+Circle's domain ID, not an EVM chain ID. Stellar CCTP also requires
+`stellarNetwork.sorobanRpcUrl` and a connected Stellar account with USDC
+trustline and enough XLM for fees.
 
 On Stellar → EVM and Solana → EVM, Cordy saves the source burn hash in the
 local recovery vault as soon as the wallet submits it. After source-chain
 confirmation, `cordy.bridge()` returns `success: true` with `status: "pending"`;
 it does not wait for Circle's attestation or the EVM mint. Call
-`cordy.resumeBridge(burnTransactionHash)` after attestation is ready to finish
-delivery. If burn confirmation is still unknown, the result reports pending
-confirmation and includes the saved hash. Use `cordy.burn_recovery()` for both
-source directions; EVM → Stellar/Solana likewise saves
+`cordy.burn_recovery({ burnTransactionHash, routeId })` after attestation is
+ready to finish delivery. If burn confirmation is still unknown, the result
+reports pending confirmation and includes the saved hash. Use
+`cordy.burn_recovery()` for both source directions; EVM → Stellar/Solana likewise saves
 the burn hash before waiting for its EVM receipt, then disconnects the EVM
 wallet and returns pending after confirmation. For EVM → Solana, recovery
 submits `receiveMessage` after Circle attestation is ready, with the connected
@@ -296,6 +304,16 @@ transaction hash so a retry checks that transaction instead of blindly
 submitting another claim. This Stellar destination step does not need the EVM
 wallet modal. Do not treat a pending result as delivered USDC; wait for the
 destination transaction to confirm and check the destination balance.
+
+The encrypted CCTP recovery record survives a normal page reload or browser
+restart on the same browser profile. It is not synced to another device and is
+removed if the site's browser data is cleared. If the app closes after a burn
+was broadcast, use the saved record or the burn hash with
+`cordy.burn_recovery({ burnTransactionHash, routeId })`; if the burn hash was
+not yet saved, find it in wallet activity or the source-chain explorer. For an
+uncertain EVM → Solana destination claim, check the wallet or Solana explorer
+before retrying. EVM → Stellar recovery records the submitted Stellar
+destination hash so a retry can check that transaction.
 
 ### Call a configured route
 

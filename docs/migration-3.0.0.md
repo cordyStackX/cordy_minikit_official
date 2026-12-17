@@ -52,6 +52,20 @@ The configured EVM RPC and connected wallet must use the same chain ID. If the a
 
 `cordy.bridge()` was experimental in 3.0.0 and was provided for testnet evaluation only. It supported test USDT between BOT Chain Testnet and Ethereum Sepolia. See [the current bridge API reference](./api.md#cordybridgeamount-from-to-options).
 
+## Transaction interruption and recovery
+
+The client API does not run as a background service. Closing the page stops
+Cordy's waiting and UI updates, but a transaction already broadcast by the
+wallet may still confirm. `cordy.transfer()`, `cordy.swap()`, and generic
+validator bridges do not have a durable Cordy recovery job; check wallet
+activity, the chain explorer, and any bridge service before retrying.
+
+Current CCTP routes involving Stellar or Solana save a browser-local burn
+recovery record. Resume with `cordy.burn_recovery({ burnTransactionHash,
+routeId })` using the same burn; the local record does not sync to another
+browser or device. See the [API recovery notes](./api.md#cordybridgeamount-from-to-options)
+for route-specific steps and retry behavior.
+
 ## EVM asset registry update
 
 EVM assets are now grouped by chain ID:

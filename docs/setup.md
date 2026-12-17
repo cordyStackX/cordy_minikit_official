@@ -162,11 +162,25 @@ The active wallet is selected by the last successful connection:
 - Stellar: Varial (using the compatible Freighter API).
 - Solana: installed Wallet Standard wallets. The default cluster is `mainnet`; set `solanaNetwork.cluster` to `devnet` or `testnet` when needed.
 
-Solana supports wallet connection, SIWS sign-in, native/SPL balance reads and transfers, and swaps. Transfers use the connected Wallet Standard wallet; swaps use Jupiter on Mainnet and configured Orca pools on Devnet. Solana bridges are not available yet.
+Solana supports wallet connection, SIWS sign-in, native/SPL balance reads and transfers, swaps, and CCTP bridges to and from compatible EVM networks. Transfers use the connected Wallet Standard wallet; swaps use Jupiter on Mainnet and configured Orca pools on Devnet. Solana validator bridges are not supported.
 
 Solana Wallet Standard support currently requires Node.js 22 or newer in the app build environment.
 
 `cordy.balance()` and `cordy.transfer()` use the active wallet. Connect the intended wallet and network before calling them. The RPC URL cannot switch a user's wallet network.
+
+## Transaction lifecycle and recovery
+
+The provider and wallet modal do not run Cordy operations in the background.
+Closing the page stops its JavaScript polling, but it does not cancel a
+transaction already broadcast to a chain. Ordinary transfer and swap calls do
+not have a Cordy recovery journal; use the transaction hash, wallet activity,
+or explorer to check an uncertain result before retrying.
+
+CCTP routes involving Stellar or Solana have a browser-local burn recovery
+vault and can resume through `cordy.burn_recovery()`. Generic validator bridge
+delivery is handled by the configured bridge service, not by the wallet modal.
+See the [API recovery notes](./api.md#cordybridgeamount-from-to-options) for
+what can be resumed and which wallet is required.
 
 ## Asset file example
 
@@ -176,11 +190,11 @@ Solana Wallet Standard support currently requires Node.js 22 or newer in the app
   "stellarWalletConnectProjectId": "your-stellar-walletconnect-project-id",
   "networks": [
     {
-      "chainId": 677,
-      "name": "BOT Chain",
-      "nativeCurrency": { "name": "BOT", "symbol": "BOT", "decimals": 18 },
-      "rpcUrl": "https://rpc.example",
-      "blockExplorerUrl": "https://scan.example",
+      "chainId": 11155111,
+      "name": "Ethereum Sepolia",
+      "nativeCurrency": { "name": "Sepolia Ether", "symbol": "ETH", "decimals": 18 },
+      "rpcUrl": "https://sepolia.example",
+      "blockExplorerUrl": "https://sepolia-explorer.example",
       "swapRouterAddress": "0xRouterAddress",
       "wrappedNativeTokenAddress": "0xWrappedNativeAddress"
     }
@@ -197,7 +211,7 @@ Solana Wallet Standard support currently requires Node.js 22 or newer in the app
     ]
   },
   "evm": {
-    "1": [
+    "11155111": [
       {
         "symbol": "USDT",
         "contractAddress": "0xTokenContract",
@@ -269,7 +283,7 @@ export function BridgeAccess() {
       "10.5",
       "internal",
       "external",
-      { routeId: "bot-testnet-sepolia-usdt" },
+      { routeId: "sepolia-bsc-testnet-usdt" },
     );
     console.log(result);
   }
@@ -287,6 +301,11 @@ When a bridge needs an EVM wallet and none is connected, `cordy.bridge()`
 opens the modal, waits for connection, prepares the configured route network,
 uses the connected destination wallet as recipient, and continues without a second click. The exported `useBridgeEvmWallet()`
 hook remains available for applications requiring custom behavior.
+
+The modal handles EVM connection and network preparation only; it is not a
+transaction monitor or recovery service. A broadcast transaction can continue
+after the modal or page closes, but the app must check its status after
+reconnecting.
 
 ## Use the functions from your UI
 

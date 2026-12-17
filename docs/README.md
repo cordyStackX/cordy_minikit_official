@@ -1,6 +1,6 @@
-# Cordy Minikit 3.1.1 Documentation
+# Cordy Minikit Documentation
 
-Cordy Minikit provides EVM, Stellar, and Solana wallet access, server-verified sign-in, EVM/Stellar/Solana asset operations, configured EVM/Stellar bridge flows, and Solana swaps. Solana supports native SOL and configured SPL token transfers, plus Jupiter swaps on Mainnet and configured Orca pools on Devnet. Solana bridges are not implemented yet.
+Cordy Minikit provides EVM, Stellar, and Solana wallet access, server-verified sign-in, configured asset operations, EVM validator bridges, and CCTP routes between EVM and Stellar or Solana. Solana supports native SOL and configured SPL token transfers, Jupiter swaps on Mainnet, and configured Orca swaps on Devnet.
 
 ## Start here
 
@@ -24,20 +24,34 @@ The package does not create wallet accounts or guarantee liquidity or bridge del
 | `useConsSession()` | Current | Read session loading and authentication state in React components. |
 | `createCordyServer()` | Current | Create server-only challenge, verify, session, and disconnect functions. |
 | `cordy.cons_disconnect()` | Current | Clear the server session and disconnect connected wallets. |
-| `cordy.transfer()` | Current | Transfer a configured EVM or Stellar asset. |
+| `cordy.transfer()` | Current | Transfer a configured EVM, Stellar, or Solana asset. |
 | `cordy.balance()` | Current | Read the active wallet's native or configured asset balance. |
 | `cordy.swap()` | Current | Swap configured EVM, Stellar, or Solana assets; Solana uses Jupiter on Mainnet and configured Orca pools on Devnet. |
-| `cordy.bridge()` | Current | Choose a configured EVM or CCTP route and direction; destination delivery is asynchronous unless the configured CCTP flow completes minting. |
+| `cordy.bridge()` | Current | Choose a configured EVM validator or EVM↔Stellar/Solana CCTP route and direction. |
 
 ## Current API
 
 - `cordy.swap()` — swaps configured EVM, Stellar, or Solana assets; EVM can use V2, V3, or automatic quote selection, while Solana uses Jupiter on Mainnet and configured Orca pools on Devnet.
-- `cordy.bridge()` — choose a configured EVM validator or Stellar CCTP route with `routeId`, then choose its direction. EVM validator delivery is asynchronous; CCTP completes through attestation and destination mint.
+- `cordy.bridge()` — choose a configured EVM validator or EVM↔Stellar/Solana CCTP route with `routeId`, then choose its direction. EVM validator delivery is asynchronous; CCTP destination delivery may require a later recovery call and wallet signature.
+- `cordy.burn_recovery()` — resume a saved CCTP burn after attestation is available.
+- `cordy.fetchBridgeVault()` — list browser-local CCTP recovery records for a wallet address.
 
 EVM assets are grouped by numeric chain ID under `assets.evm`. Native EVM
 currencies are defined only by `assets.networks[].nativeCurrency`. The SDK
 allows wallet connection on unsupported chains but rejects EVM asset operations
 on chains that are absent from `assets.networks`.
+
+## Transaction recovery
+
+Closing the app stops its in-page waiting and UI updates, but does not cancel a
+transaction already broadcast to a network. Cordy does not persist general
+`transfer`, `swap`, or validator-bridge operations for automatic resumption.
+Check the wallet's activity, chain explorer, and bridge status before retrying.
+CCTP bridge burns involving Stellar or Solana have a browser-local recovery
+vault and can be resumed with `cordy.burn_recovery()` when you have the burn
+hash and route ID. The vault is not synced across browsers or devices. See the
+[API recovery notes](./api.md#cordybridgeamount-from-to-options)
+and [CCTP route guide](./environment.md#bridge-routes).
 
 ## Documentation
 
