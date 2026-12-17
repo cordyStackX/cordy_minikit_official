@@ -248,7 +248,12 @@ function activeRecoveryWalletAddress(): string {
 
 /** Fetch encrypted CCTP recoveries for the active wallet. New vaults do not require a message signature. */
 export async function cordy_fetch_bridge_vault(): Promise<CordyBridgeVaultRecord[]> {
-  const owner = normalizedAddress(activeRecoveryWalletAddress());
+  return cordy_fetchBridgeVaultRecords(activeRecoveryWalletAddress());
+}
+
+/** Fetch encrypted CCTP recoveries for a specific wallet address. */
+export async function cordy_fetchBridgeVaultRecords(walletAddress: string): Promise<CordyBridgeVaultRecord[]> {
+  const owner = normalizedAddress(walletAddress);
   const keyPrefix = `${BRIDGE_RECOVERY_STORAGE_PREFIX}${owner}_`;
   const records: CordyBridgeVaultRecord[] = [];
   for (let index = 0; index < window.localStorage.length; index += 1) {

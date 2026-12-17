@@ -27,7 +27,7 @@
 - Corrected the Sepolia demo swap configuration to use the `SwapRouter02` call format for its configured Uniswap router.
 - Added the 0.01% V3 fee tier to the Sepolia demo and set its swap example to ETH → USDC; bridge-test USDT may not have a Uniswap pool.
 - Stellar-origin bridge transactions now use the paired Varial Mobile wallet to sign standard Stellar bridge deposits and Stellar CCTP approvals/burns when mobile pairing is active.
-- Failed Stellar and Solana CCTP burns now remove their recovery record when the source transaction is confirmed failed. Explicit recovery also checks saved Stellar/Solana source status and removes legacy failed records before querying Circle; starting a new bridge never resumes an older burn.
+- Failed EVM, Stellar, and Solana CCTP burns now remove their recovery record when the source transaction is confirmed failed. Explicit recovery checks saved source-chain status and removes stale failed records before querying Circle. A new EVM-to-EVM bridge checks for an unresolved burn in the same wallet, route, and direction; it returns that burn's hash for explicit recovery without submitting a duplicate.
 
 ### Cordy Minikit × Pulsar and Solana
 

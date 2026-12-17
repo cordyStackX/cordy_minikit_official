@@ -1,4 +1,4 @@
-import { BrowserProvider, Contract, formatUnits, isAddress, isError, parseUnits, type Eip1193Provider, type TransactionReceipt } from "ethers";
+import { BrowserProvider, Contract, formatUnits, isAddress, isError, JsonRpcProvider, parseUnits, type Eip1193Provider, type TransactionReceipt } from "ethers";
 import { ASSOCIATED_TOKEN_PROGRAM_ID, TOKEN_PROGRAM_ID, getAssociatedTokenAddress } from "@solana/spl-token";
 import { PublicKey } from "@solana/web3.js";
 import { Address, Contract as StellarContract, nativeToScVal, rpc, scValToNative, StrKey, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
@@ -9,7 +9,7 @@ import type {
 } from "../client/runtimeConfig";
 import type { CordyBridgeResult } from "../client/transfer";
 import { getActiveConsWallet, getActiveSolanaAddress, getConfiguredEvmAssets, getCordyRuntimeConfig, isCordyWalletEnabled } from "../client/runtimeConfig";
-import { cordy_findBridgeVaultRecord, cordy_prepareBridgeVault, cordy_removeBridgeVaultRecord, cordy_storeBridgeVaultRecord } from "../client/bridgeVaultApi";
+import { cordy_fetchBridgeVaultRecords, cordy_findBridgeVaultRecord, cordy_prepareBridgeVault, cordy_removeBridgeVaultRecord, cordy_storeBridgeVaultRecord } from "../client/bridgeVaultApi";
 import type { CordyBridgeVaultRecord } from "../client/bridgeVaultTypes";
 
 type CordyBridgeSide = "internal" | "external";
@@ -323,6 +323,28 @@ export async function cctpIsStellarBurnFailed(transactionHash: string): Promise<
   if (!sorobanRpcUrl) throw new Error("Configure stellarNetwork.sorobanRpcUrl to verify the Stellar burn status.");
   const transaction = await new rpc.Server(sorobanRpcUrl).getTransaction(transactionHash);
   return transaction.status === "FAILED";
+}
+
+export async function cctpIsEvmBurnFailed(
+  transactionHash: string,
+  route: CordyBridgeRouteConfig,
+  from: CordyBridgeSide,
+): Promise<boolean> {
+  const source = route[from];
+  if (source?.networkType !== "evm" || source.chainId === undefined) return false;
+  const rpcUrl = source.rpcUrl ?? getCordyRuntimeConfig()?.networks?.find((network) => network.chainId === source.chainId)?.rpcUrl;
+  if (!rpcUrl) throw new Error(`Configure an RPC URL for ${source.networkName} to verify the EVM burn status.`);
+  const provider = new JsonRpcProvider(rpcUrl);
+  try {
+    const network = await provider.getNetwork();
+    if (Number(network.chainId) !== source.chainId) {
+      throw new Error(`The configured RPC URL for ${source.networkName} returned chain ID ${network.chainId}, expected ${source.chainId}.`);
+    }
+    const receipt = await provider.getTransactionReceipt(transactionHash);
+    return receipt?.status === 0;
+  } finally {
+    provider.destroy();
+  }
 }
 
 export async function cctpIsSolanaBurnFailed(
@@ -1193,6 +1215,38 @@ export async function cctpBridge(
   const sender = await evmStep("read the connected EVM account", () => signer.getAddress());
   const recoveryOwnerAddress = getRecoveryWalletAddress(source, destination, sender, recipient);
   await cordy_prepareBridgeVault(recoveryOwnerAddress);
+  if (destination.networkType === "evm") {
+    const previousBurns = await cordy_fetchBridgeVaultRecords(recoveryOwnerAddress);
+    for (const previousBurn of previousBurns.filter((record) =>
+      record.routeId === route.id &&
+      record.from === from &&
+      record.to === to &&
+      record.fromNetworkType === "evm" &&
+      record.toNetworkType === "evm"
+    )) {
+      if (await cctpIsEvmBurnFailed(previousBurn.burnTransactionHash, route, previousBurn.from)) {
+        await cordy_removeBridgeVaultRecord(previousBurn.burnTransactionHash);
+        continue;
+      }
+      const error = `A previous EVM-to-EVM CCTP transfer (${previousBurn.amount} ${previousBurn.asset}) is still pending. No new transfer of ${amount} ${source.assetSymbol} was started. Recover the previous burn first with cordy.burn_recovery({ burnTransactionHash: "${previousBurn.burnTransactionHash}", routeId: "${route.id}" }).`;
+      return {
+        success: false,
+        from,
+        to,
+        routeId: route.id,
+        routeName: route.name,
+        amount: previousBurn.amount,
+        asset: previousBurn.asset,
+        ownerAddress: recoveryOwnerAddress,
+        fromNetwork: source.networkName,
+        toNetwork: destination.networkName,
+        burnTransactionHash: previousBurn.burnTransactionHash,
+        status: "pending",
+        error,
+        errorDetail: error,
+      };
+    }
+  }
   const token = new Contract(source.tokenAddress, CCTP_TOKEN_ABI, signer);
   const messenger = new Contract(source.tokenMessenger, CCTP_MESSENGER_ABI, signer);
   const decimalsValue = await evmStep(`read ${source.assetSymbol} decimals`, () => token.decimals());

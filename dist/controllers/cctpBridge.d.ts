@@ -20,6 +20,7 @@ export type StellarCctpRecoveryRecord = {
 export declare function getStellarCctpRecoveryRecords(): StellarCctpRecoveryRecord[];
 export declare function removeStellarCctpRecoveryRecord(burnHash: string): void;
 export declare function cctpIsStellarBurnFailed(transactionHash: string): Promise<boolean>;
+export declare function cctpIsEvmBurnFailed(transactionHash: string, route: CordyBridgeRouteConfig, from: CordyBridgeSide): Promise<boolean>;
 export declare function cctpIsSolanaBurnFailed(transactionHash: string, route: CordyBridgeRouteConfig, from: CordyBridgeSide): Promise<boolean>;
 /** Rebuild local recovery metadata from a Circle message after browser data was cleared. */
 export declare function cctpRecoverBurn(burnTransactionHash: string, route: CordyBridgeRouteConfig): Promise<CordyBridgeResult>;
