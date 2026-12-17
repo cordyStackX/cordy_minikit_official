@@ -79,7 +79,7 @@ function getRecoveryWalletAddress(source, destination, sourceWalletAddress, reci
 async function saveBridgeVaultRecord(recovery, route) {
     const source = route[recovery.from];
     const destination = route[recovery.to];
-    if (!source || !destination || (source.networkType !== "stellar" && source.networkType !== "solana" && destination.networkType !== "stellar" && destination.networkType !== "solana"))
+    if (!source || !destination)
         return undefined;
     const record = {
         ...(recovery.ownerAddress ? { ownerAddress: recovery.ownerAddress } : {}),
@@ -296,6 +296,9 @@ export async function cctpRecoverBurn(burnTransactionHash, route) {
         throw new Error("Burn recovery only supports configured CCTP routes.");
     if (!/^(0x)?[a-z\d]{32,128}$/i.test(burnTransactionHash))
         throw new Error("Enter a valid source-chain burn transaction hash or signature.");
+    let queriedCircle = false;
+    let circleNotReady = false;
+    let pendingConfirmation;
     for (const from of ["internal", "external"]) {
         const to = from === "internal" ? "external" : "internal";
         const source = route[from];
@@ -306,15 +309,41 @@ export async function cctpRecoverBurn(burnTransactionHash, route) {
             continue;
         const isTestnet = /testnet|devnet|sepolia/i.test(source.networkName);
         const baseUrl = `${isTestnet ? "https://iris-api-sandbox.circle.com" : "https://iris-api.circle.com"}/v2/messages`;
+        queriedCircle = true;
         const response = await fetch(`${baseUrl}/${source.domain}?transactionHash=${encodeURIComponent(burnTransactionHash)}`);
-        if (response.status === 404)
+        if (response.status === 404) {
+            circleNotReady = true;
             continue;
+        }
         if (!response.ok)
             throw new Error(`Circle recovery lookup failed with HTTP ${response.status}.`);
         const data = await response.json();
-        const circleMessage = data.messages?.find((message) => typeof message.message === "string");
-        if (!circleMessage?.message)
+        const messages = data.messages ?? [];
+        const circleMessage = messages.find((message) => typeof message.message === "string");
+        if (!circleMessage?.message) {
+            if (messages.some((message) => message.status === "failed")) {
+                const error = "Circle reports that this CCTP transfer failed. Verify the source transaction on its blockchain explorer.";
+                return {
+                    success: false,
+                    from,
+                    to,
+                    routeId: route.id,
+                    routeName: route.name,
+                    asset: source.assetSymbol,
+                    fromNetwork: source.networkName,
+                    toNetwork: destination.networkName,
+                    burnTransactionHash,
+                    status: "burned",
+                    error,
+                    errorDetail: error,
+                };
+            }
+            if (messages.some((message) => message.status === "pending_confirmations" || message.status === "pending")) {
+                pendingConfirmation = { from, to, source, destination };
+            }
+            circleNotReady = true;
             continue;
+        }
         const rawMessage = circleMessage.message.replace(/^0x/, "");
         if (!/^[\da-f]+$/i.test(rawMessage) || rawMessage.length < 560 || rawMessage.length % 2 !== 0) {
             throw new Error("Circle returned a malformed CCTP message for this burn.");
@@ -420,7 +449,39 @@ export async function cctpRecoverBurn(burnTransactionHash, route) {
             warning: "The burn recipient was verified and its local recovery record was restored. Destination delivery still needs its normal claim or resume step.",
         };
     }
-    throw new Error("No Circle CCTP burn message was found for this hash. Make sure you entered the later Deposit For Burn transaction, not the ERC-20 Approve transaction. If this is already a Deposit For Burn, Circle may still be indexing it; retry shortly.");
+    if (pendingConfirmation) {
+        const { from, to, source, destination } = pendingConfirmation;
+        const error = `Circle found this CCTP burn on ${source.networkName} and is waiting for source-chain confirmations. This is not a confirmed burn failure; retry recovery after confirmations.`;
+        return {
+            success: false,
+            from,
+            to,
+            routeId: route.id,
+            routeName: route.name,
+            asset: source.assetSymbol,
+            fromNetwork: source.networkName,
+            toNetwork: destination.networkName,
+            burnTransactionHash,
+            status: "pending",
+            error,
+            errorDetail: error,
+        };
+    }
+    if (circleNotReady) {
+        const error = "Circle has not indexed a CCTP message for this hash yet. Confirm the source transaction succeeded and that you entered its Deposit For Burn hash (not the approval hash), then retry shortly.";
+        return {
+            success: false,
+            routeId: route.id,
+            routeName: route.name,
+            burnTransactionHash,
+            status: "pending",
+            error,
+            errorDetail: error,
+        };
+    }
+    if (!queriedCircle)
+        throw new Error("The selected CCTP route must configure a source domain for at least one direction.");
+    throw new Error("Circle did not return a CCTP message for this burn. Verify the transaction hash and selected route.");
 }
 async function getConnectedCctpDestinationAddress(destination) {
     if (!isCordyWalletEnabled(destination.networkType)) {
@@ -477,19 +538,20 @@ async function getDestinationEvmWallet(destination) {
     const chain = await evmStep(`read the connected wallet chain for ${destination.networkName}`, () => provider.getNetwork());
     if (destination.chainId === undefined || Number(chain.chainId) !== destination.chainId) {
         try {
-            await provider.send("wallet_switchEthereumChain", [{
-                    chainId: `0x${destination.chainId.toString(16)}`,
-                }]);
+            await rawProvider.request({
+                method: "wallet_switchEthereumChain",
+                params: [{ chainId: `0x${destination.chainId.toString(16)}` }],
+            });
         }
         catch (error) {
             const message = error instanceof Error ? error.message : "The wallet rejected the network switch.";
             throw new Error(`Switch the connected EVM wallet to ${destination.networkName} to continue: ${message}`);
         }
-        const switchedChain = await provider.getNetwork();
+        provider = new BrowserProvider(rawProvider);
+        const switchedChain = await evmStep(`verify the connected wallet is on ${destination.networkName}`, () => provider.getNetwork());
         if (Number(switchedChain.chainId) !== destination.chainId) {
             throw new Error(`The connected EVM wallet is not on ${destination.networkName}.`);
         }
-        provider = new BrowserProvider(rawProvider);
     }
     if (!connection.accounts[0]) {
         throw new Error("The connected EVM wallet has no active account.");
@@ -724,7 +786,7 @@ async function bridgeSolanaToEvm(amount, from, to, recipient, route) {
         ].join(" "),
     };
 }
-async function finishStellarToEvm(burnHash, source, destination, destinationWallet) {
+async function finishCctpEvmMint(burnHash, source, destination, destinationWallet, preparedAttestation) {
     if (source.domain === undefined || !destination.messageTransmitter)
         throw new Error("The saved CCTP route is missing its source domain or destination transmitter.");
     if (activeCctpMints.has(burnHash))
@@ -737,7 +799,7 @@ async function finishStellarToEvm(burnHash, source, destination, destinationWall
     let nonce;
     try {
         const isTestnet = /testnet|devnet|sepolia/i.test(source.networkName);
-        const attestation = await waitForCctpAttestation(source.domain, burnHash, isTestnet, source.networkType === "solana" ? 360 : 60);
+        const attestation = preparedAttestation ?? await waitForCctpAttestation(source.domain, burnHash, isTestnet, source.networkType === "solana" ? 360 : 60);
         const signer = await destinationWallet.provider.getSigner(destinationWallet.connection.accounts[0]);
         transmitter = new Contract(destination.messageTransmitter, MESSAGE_TRANSMITTER_ABI, signer);
         if (!/^0x[\da-fA-F]{88,}$/.test(attestation.message))
@@ -849,7 +911,34 @@ export async function cctpResumeStellarToEvm(burnHash, route, from, to) {
     if (!destination.messageTransmitter)
         throw new Error("The destination CCTP message transmitter is not configured.");
     const wallet = await getDestinationEvmWallet(destination);
-    const result = await finishStellarToEvm(burnHash, source, destination, wallet);
+    const result = await finishCctpEvmMint(burnHash, source, destination, wallet);
+    return { transactionHash: result.hash, alreadyReceived: result.alreadyReceived };
+}
+export async function cctpIsEvmToEvmAttestationReady(burnHash, route, from, to) {
+    const source = route[from];
+    const destination = route[to];
+    if (!source || source.networkType !== "evm" || source.domain === undefined ||
+        !destination || destination.networkType !== "evm" || destination.domain === undefined) {
+        throw new Error("Attestation check requires an EVM-to-EVM CCTP route.");
+    }
+    const isTestnet = /testnet|devnet|sepolia/i.test(source.networkName);
+    return Boolean(await getCctpAttestation(source.domain, burnHash, isTestnet));
+}
+export async function cctpResumeEvmToEvm(burnHash, route, from, to) {
+    const source = route[from];
+    const destination = route[to];
+    if (!source || source.networkType !== "evm" || source.domain === undefined ||
+        !destination || destination.networkType !== "evm" || destination.domain === undefined) {
+        throw new Error("Recovery requires an EVM-to-EVM CCTP route.");
+    }
+    if (!destination.messageTransmitter)
+        throw new Error("The destination CCTP message transmitter is not configured.");
+    const isTestnet = /testnet|devnet|sepolia/i.test(source.networkName);
+    const attestation = await getCctpAttestation(source.domain, burnHash, isTestnet);
+    if (!attestation)
+        return { attestationPending: true };
+    const wallet = await getDestinationEvmWallet(destination);
+    const result = await finishCctpEvmMint(burnHash, source, destination, wallet, attestation);
     return { transactionHash: result.hash, alreadyReceived: result.alreadyReceived };
 }
 export async function cctpIsStellarToEvmAttestationReady(burnHash, route, from, to) {
@@ -1048,8 +1137,7 @@ export async function cctpBridge(amount, from, to, recipient, route) {
     const signer = await evmStep("access the connected EVM signer", () => provider.getSigner(connection.accounts[0]));
     const sender = await evmStep("read the connected EVM account", () => signer.getAddress());
     const recoveryOwnerAddress = getRecoveryWalletAddress(source, destination, sender, recipient);
-    if (destination.networkType === "solana" || destination.networkType === "stellar")
-        await cordy_prepareBridgeVault(recoveryOwnerAddress);
+    await cordy_prepareBridgeVault(recoveryOwnerAddress);
     const token = new Contract(source.tokenAddress, CCTP_TOKEN_ABI, signer);
     const messenger = new Contract(source.tokenMessenger, CCTP_MESSENGER_ABI, signer);
     const decimalsValue = await evmStep(`read ${source.assetSymbol} decimals`, () => token.decimals());
@@ -1108,28 +1196,28 @@ export async function cctpBridge(amount, from, to, recipient, route) {
         const mintRecipient = toBytes32(recipient);
         transaction = await evmStep("submit the EVM CCTP burn", () => messenger.depositForBurn(amountIn, destinationDomain, mintRecipient, source.tokenAddress, EMPTY_DESTINATION_CALLER, maxFee, minFinalityThreshold));
     }
-    const recoveryForBurn = (burnTransactionHash) => destination.networkType === "solana" || destination.networkType === "stellar"
-        ? {
-            burnTransactionHash,
-            from,
-            to,
-            routeId: route.id,
-            routeName: route.name,
-            amount,
-            recipient,
-            ownerAddress: recoveryOwnerAddress,
-            asset: source.assetSymbol,
-            fromNetwork: source.networkName,
-            toNetwork: destination.networkName,
-        }
-        : undefined;
+    const recoveryForBurn = (burnTransactionHash) => ({
+        burnTransactionHash,
+        from,
+        to,
+        routeId: route.id,
+        routeName: route.name,
+        amount,
+        recipient,
+        ownerAddress: recoveryOwnerAddress,
+        asset: source.assetSymbol,
+        fromNetwork: source.networkName,
+        toNetwork: destination.networkName,
+    });
     let recovery = recoveryForBurn(transaction.hash);
     let vaultError;
     if (recovery) {
-        try {
-            saveStellarCctpRecoveryRecord(recovery);
+        if (destination.networkType !== "evm") {
+            try {
+                saveStellarCctpRecoveryRecord(recovery);
+            }
+            catch { /* Recovery storage may be unavailable in restricted browsers. */ }
         }
-        catch { /* Recovery storage may be unavailable in restricted browsers. */ }
         vaultError = await saveBridgeVaultRecord(recovery, route);
     }
     let receipt;
@@ -1145,7 +1233,8 @@ export async function cctpBridge(amount, from, to, recipient, route) {
             throw error;
         }
         if (recovery) {
-            await disconnectCctpEvmWallets();
+            if (destination.networkType !== "evm")
+                await disconnectCctpEvmWallets();
             return {
                 success: false,
                 ...recovery,
@@ -1159,7 +1248,8 @@ export async function cctpBridge(amount, from, to, recipient, route) {
     }
     if (!receipt) {
         if (recovery) {
-            await disconnectCctpEvmWallets();
+            if (destination.networkType !== "evm")
+                await disconnectCctpEvmWallets();
             return {
                 success: false,
                 ...recovery,
@@ -1184,10 +1274,12 @@ export async function cctpBridge(amount, from, to, recipient, route) {
         await removeBridgeVaultRecord(recovery.burnTransactionHash);
         recovery = recoveryForBurn(burnHash);
         if (recovery) {
-            try {
-                saveStellarCctpRecoveryRecord(recovery);
+            if (destination.networkType !== "evm") {
+                try {
+                    saveStellarCctpRecoveryRecord(recovery);
+                }
+                catch { /* Recovery storage may be unavailable in restricted browsers. */ }
             }
-            catch { /* Recovery storage may be unavailable in restricted browsers. */ }
             vaultError = await saveBridgeVaultRecord(recovery, route);
         }
     }
@@ -1222,8 +1314,10 @@ export async function cctpBridge(amount, from, to, recipient, route) {
         routeName: route.name,
         amount,
         ownerAddress: recoveryOwnerAddress,
+        burnTransactionHash: burnHash,
         ...(approvalTransactionHash ? { approvalTransactionHash } : {}),
         transactionHash: receipt.hash || transaction.hash,
         status: "pending",
+        ...(vaultError ? { warning: `The burn is confirmed, but its local recovery record could not be saved: ${vaultError}` } : {}),
     };
 }

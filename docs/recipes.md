@@ -116,10 +116,11 @@ operation history so you can link to the explorer after reload.
 
 For generic validator bridges, also check the bridge's validator/relayer
 status; Cordy does not save a resumable destination-delivery job. For CCTP
-routes involving Stellar or Solana, Cordy saves the burn in a browser-local
-vault. List saved records for the active connected wallet with
-`cordy.fetch_bridge_vault()` or
-resume a known burn with `cordy.burn_recovery({ burnTransactionHash, routeId })`.
+routes, Cordy saves the burn in a browser-local vault. EVM-to-EVM CCTP records
+include the source burn until Circle attestation is ready and the destination
+`receiveMessage` mint succeeds. List saved records for the active connected
+wallet with `cordy.fetch_bridge_vault()`, and resume a known burn with
+`cordy.burn_recovery({ burnTransactionHash, routeId })`.
 The vault is not shared across browsers or devices. If a CCTP destination
 claim has an uncertain result, follow the route-specific status guidance in
 the [API reference](./api.md#cordybridgeamount-from-to-options) before retrying.

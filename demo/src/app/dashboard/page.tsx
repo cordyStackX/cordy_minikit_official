@@ -23,6 +23,10 @@ const DEMO_BRIDGE_ROUTES = (bridgeJson as CordyBridgeConfig).routes ?? [];
 const DEMO_CCTP_ROUTES = DEMO_BRIDGE_ROUTES.filter((route) => route.protocol === "cctp");
 const DEMO_NON_EVM_CONFIG = nonEvmJson as CordyNonEvmConfig;
 const DEMO_EVM_CONFIG = evmJson as CordyEvmConfig;
+const DEMO_EVM_NETWORKS = DEMO_EVM_CONFIG.networks ?? [];
+const DEMO_DEFAULT_EVM_CHAIN_ID = DEMO_EVM_NETWORKS.find((network) => network.name === "Ethereum Sepolia")?.chainId
+  ?? DEMO_EVM_NETWORKS[0]?.chainId
+  ?? 0;
 const DEMO_SOLANA_CLUSTER = DEMO_NON_EVM_CONFIG.solanaNetwork?.cluster ?? "mainnet";
 const DEMO_SOLANA_TO_ASSET = DEMO_SOLANA_CLUSTER === "devnet" ? "devUSDC" : "USDC";
 
@@ -35,6 +39,7 @@ export default function Dashboard() {
   const [amount, setAmount] = useState("1");
   const [recipient, setRecipient] = useState("");
   const [asset, setAsset] = useState("");
+  const [selectedEvmChainId, setSelectedEvmChainId] = useState(DEMO_DEFAULT_EVM_CHAIN_ID);
   const [swapFrom, setSwapFrom] = useState("ETH");
   const [swapTo, setSwapTo] = useState("USDC");
   const [swapVersion, setSwapVersion] = useState<"auto" | "v2" | "v3">("auto");
@@ -51,6 +56,7 @@ export default function Dashboard() {
   const [busy, setBusy] = useState(false);
   const selectedBridgeRoute = DEMO_BRIDGE_ROUTES.find((route) => route.id === bridgeRouteId);
   const selectedRecoveryRoute = DEMO_CCTP_ROUTES.find((route) => route.id === recoveryRouteId);
+  const selectedEvmNetwork = DEMO_EVM_NETWORKS.find((network) => network.chainId === selectedEvmChainId);
   const bridgeTo = bridgeFrom === "internal" ? "external" : "internal";
   const sourceNetwork = selectedBridgeRoute?.[bridgeFrom];
   const destinationNetwork = selectedBridgeRoute?.[bridgeTo];
@@ -69,6 +75,29 @@ export default function Dashboard() {
             .filter((token) => !token.cluster || token.cluster === DEMO_SOLANA_CLUSTER)
             .map((token) => token.symbol)))
         : [];
+  const transferAssets = isEvmWallet && selectedEvmNetwork
+    ? Array.from(new Set([
+          selectedEvmNetwork.nativeCurrency.symbol,
+          ...(DEMO_EVM_CONFIG.evm?.[String(selectedEvmNetwork.chainId)] ?? []).map((token) => token.symbol),
+        ]))
+    : balanceAssets;
+
+  function selectEvmNetwork(chainId: string) {
+    const network = DEMO_EVM_NETWORKS.find((candidate) => candidate.chainId === Number(chainId));
+    if (!network) return;
+    const symbols = [
+        network.nativeCurrency.symbol,
+        ...(DEMO_EVM_CONFIG.evm?.[String(network.chainId)] ?? []).map((token) => token.symbol),
+    ];
+    const nextFrom = symbols.includes(swapFrom) ? swapFrom : network.nativeCurrency.symbol;
+    const nextTo = symbols.includes(swapTo) && swapTo !== nextFrom
+        ? swapTo
+        : symbols.find((symbol) => symbol !== nextFrom) ?? nextFrom;
+    setSelectedEvmChainId(network.chainId);
+    setAsset((current) => current && !symbols.includes(current) ? "" : current);
+    setSwapFrom(nextFrom);
+    setSwapTo(nextTo);
+  }
 
   const refreshRecoveryVault = useCallback(async () => {
     setRecoveryVaultLoading(true);
@@ -126,12 +155,16 @@ export default function Dashboard() {
   }
 
   async function runSwap() {
+    if (isEvmWallet && !selectedEvmNetwork) {
+      setResult({ title: "Swap", data: { success: false, error: "Choose a configured EVM network first." } });
+      return;
+    }
     setBusy(true);
     try {
-      const swap = isEvmWallet
-        ? await cordy.swap(amount, swapFrom, swapTo, 0.5, { version: swapVersion, feeTiers: swapFeeTiers })
+      const swap = isEvmWallet && selectedEvmNetwork
+        ? await cordy.swap(amount, selectedEvmNetwork.chainId, swapFrom, swapTo, 0.5, { version: swapVersion, feeTiers: swapFeeTiers })
         : await cordy.swap(amount, swapFrom, swapTo, 0.5);
-      const networkLabel = isStellarWallet ? "Stellar" : isSolanaWallet ? "Solana" : "EVM";
+      const networkLabel = isStellarWallet ? "Stellar" : isSolanaWallet ? "Solana" : selectedEvmNetwork?.name ?? "EVM";
       setResult({ title: `${networkLabel} swap · ${swapFrom} → ${swapTo}`, data: swap });
     } finally {
       setBusy(false);
@@ -194,14 +227,17 @@ export default function Dashboard() {
       setResult({ title: "Transfer", data: { success: false, error: "Enter a recipient address first." } });
       return;
     }
+    if (isEvmWallet && !selectedEvmNetwork) {
+      setResult({ title: "Transfer", data: { success: false, error: "Choose a configured EVM network first." } });
+      return;
+    }
 
     setBusy(true);
     try {
-      const transfer = await cordy.transfer(
-        amount,
-        recipient.trim(),
-        asset.trim() ? { asset: asset.trim() } : {},
-      );
+      const options = asset.trim() ? { asset: asset.trim() } : {};
+      const transfer = isEvmWallet && selectedEvmNetwork
+        ? await cordy.transfer(amount, recipient.trim(), selectedEvmNetwork.chainId, options)
+        : await cordy.transfer(amount, recipient.trim(), options);
       setResult({ title: "Transfer", data: transfer });
     } finally {
       setBusy(false);
@@ -274,8 +310,20 @@ console.log(result.network, result.balance, result.asset);`}</pre>
           </div>
           <span className="demo-tag">Wallet confirmation required</span>
         </div>
-        <p className="demo-help">Enter configured asset symbols. EVM uses configured V2/V3 routers, Stellar uses a Horizon path payment, and Solana routes through Jupiter on Mainnet or the configured Orca pool on Devnet.</p>
+        <p className="demo-help">Choose the EVM network for this swap; Cordy asks MetaMask to switch before quoting or submitting. EVM uses configured V2/V3 routers, Stellar uses a Horizon path payment, and Solana routes through Jupiter on Mainnet or the configured Orca pool on Devnet.</p>
         <div className="demo-form-grid">
+          {isEvmWallet && <label>
+            EVM network
+            <select
+              value={selectedEvmNetwork?.chainId ?? ""}
+              onChange={(event) => selectEvmNetwork(event.target.value)}
+              disabled={busy || DEMO_EVM_NETWORKS.length === 0}
+            >
+              {DEMO_EVM_NETWORKS.map((network) => (
+                <option key={network.chainId} value={network.chainId}>{network.name}</option>
+              ))}
+            </select>
+          </label>}
           <label>
             Amount to swap
             <input value={amount} onChange={(event) => setAmount(event.target.value)} inputMode="decimal" />
@@ -320,7 +368,7 @@ console.log(result.network, result.balance, result.asset);`}</pre>
           {busy ? "Preparing swap…" : `Swap ${swapFrom || "…"} to ${swapTo || "…"}`}
         </button>
         <pre className="demo-code">{isEvmWallet
-          ? `const result = await cordy.swap("${amount || "1"}", "${swapFrom}", "${swapTo}", 0.5, {\n  version: "${swapVersion}",\n  feeTiers: [${swapFeeTiers.join(", ")}],\n});`
+          ? `const network = ${selectedEvmNetwork?.chainId ?? "selectedNetwork.chainId"};\nconst result = await cordy.swap("${amount || "1"}", network, "${swapFrom}", "${swapTo}", 0.5, {\n  version: "${swapVersion}",\n  feeTiers: [${swapFeeTiers.join(", ")}],\n});`
           : isStellarWallet
             ? `const result = await cordy.swap("${amount || "1"}", "${swapFrom}", "${swapTo}", 0.5);`
             : isSolanaWallet
@@ -343,8 +391,20 @@ console.log(result.network, result.balance, result.asset);`}</pre>
           </div>
           <span className="demo-tag">Wallet approval required</span>
         </div>
-        <p className="demo-help">The active wallet selects the transfer network. Choose an asset configured for that wallet and approve the transfer in your wallet.</p>
+        <p className="demo-help">Choose an EVM network for the transfer; Cordy asks MetaMask to switch before sending. Other wallet families use their configured network. Choose an asset configured for the selected network and approve the transfer in your wallet.</p>
         <div className="demo-form-grid">
+          {isEvmWallet && <label>
+            EVM network
+            <select
+              value={selectedEvmNetwork?.chainId ?? ""}
+              onChange={(event) => selectEvmNetwork(event.target.value)}
+              disabled={busy || DEMO_EVM_NETWORKS.length === 0}
+            >
+              {DEMO_EVM_NETWORKS.map((network) => (
+                <option key={network.chainId} value={network.chainId}>{network.name}</option>
+              ))}
+            </select>
+          </label>}
           <label>
             Amount
             <input value={amount} onChange={(event) => setAmount(event.target.value)} inputMode="decimal" />
@@ -353,7 +413,7 @@ console.log(result.network, result.balance, result.asset);`}</pre>
             Asset symbol
             <select value={asset} onChange={(event) => setAsset(event.target.value)} disabled={busy || !authSession.chain}>
               <option value="">Default asset</option>
-              {balanceAssets.map((symbol) => <option key={symbol} value={symbol}>{symbol}</option>)}
+              {transferAssets.map((symbol) => <option key={symbol} value={symbol}>{symbol}</option>)}
             </select>
           </label>
           <label className="demo-recipient-field">
@@ -364,7 +424,9 @@ console.log(result.network, result.balance, result.asset);`}</pre>
         <button className="demo-primary-button" type="button" onClick={() => void sendTransfer()} disabled={busy}>
           {busy ? "Working…" : "Send transfer"}
         </button>
-        <pre className="demo-code">{`const result = await cordy.transfer(${amount || '"1"'}, recipient${asset.trim() ? `, { asset: "${asset.trim()}" }` : ""});`}</pre>
+        <pre className="demo-code">{isEvmWallet
+          ? `const network = ${selectedEvmNetwork?.chainId ?? "selectedNetwork.chainId"};\nconst result = await cordy.transfer(${amount || '"1"'}, recipient, network${asset.trim() ? `, { asset: "${asset.trim()}" }` : ""});`
+          : `const result = await cordy.transfer(${amount || '"1"'}, recipient${asset.trim() ? `, { asset: "${asset.trim()}" }` : ""});`}</pre>
       </section>
 
       <section className="demo-api-card">

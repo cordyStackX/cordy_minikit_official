@@ -22,6 +22,32 @@
       }
     },
     {
+      "id": "sepolia-base-sepolia-usdc",
+      "name": "Ethereum Sepolia ↔ Base Sepolia · USDC",
+      "protocol": "cctp",
+      "resourceId": "cctp-sepolia-base-sepolia",
+      "internal": {
+        "networkType": "evm",
+        "chainId": 11155111,
+        "networkName": "Ethereum Sepolia",
+        "domain": 0,
+        "assetSymbol": "USDC",
+        "tokenAddress": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+        "tokenMessenger": "0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA",
+        "messageTransmitter": "0xE737e5cEBEEBa77EFE34D4aa090756590b1CE275"
+      },
+      "external": {
+        "networkType": "evm",
+        "chainId": 84532,
+        "networkName": "Base Sepolia",
+        "domain": 6,
+        "assetSymbol": "USDC",
+        "tokenAddress": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+        "tokenMessenger": "0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA",
+        "messageTransmitter": "0xE737e5cEBEEBa77EFE34D4aa090756590b1CE275"
+      }
+    },
+    {
       "id": "stellar-testnet-sepolia-usdc",
       "name": "Stellar Testnet ↔ Ethereum Sepolia · USDC",
       "protocol": "cctp",

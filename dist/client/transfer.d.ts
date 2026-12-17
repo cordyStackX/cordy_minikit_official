@@ -6,6 +6,7 @@ export type CordyTransferOptions = {
     asset?: string;
     memo?: string;
 };
+export type CordyEvmNetworkSelector = number | string;
 export type CordyTransferResult = {
     success: boolean;
     asset?: string;
@@ -79,10 +80,12 @@ export declare function cordy_bridge(amount: number | string, from: CordyBridgeS
 export declare function cordy_burn_recovery(options: CordyBurnRecoveryOptions): Promise<CordyBridgeResult>;
 /** Read the full-precision balance for the active wallet and selected asset. */
 export declare function cordy_balance(options?: CordyBalanceOptions): Promise<CordyBalanceResult>;
-/** Swap two configured assets using the active EVM, Stellar, or Solana wallet. */
+/** Swap configured assets using the active wallet; EVM calls may select a configured network. */
 export declare function cordy_swap(amount: number | string, from: string, to: string, tolerancePercent?: number, options?: CordySwapOptions): Promise<CordySwapResult>;
+export declare function cordy_swap(amount: number | string, network: CordyEvmNetworkSelector, from: string, to: string, tolerancePercent?: number, options?: CordySwapOptions): Promise<CordySwapResult>;
 /** Configure a caller-owned JSON asset registry (unified or separated) before requesting transfers. */
 export declare function cordy_configure(options: CordyConfigInput): void;
-/** Send a selected JSON-configured asset using Minikit's active wallet. */
+/** Send a configured asset using the active wallet; EVM calls may select a configured network. */
 export declare function cordy_transfer(amount: number | string, recipient: string, options?: CordyTransferOptions): Promise<CordyTransferResult>;
+export declare function cordy_transfer(amount: number | string, recipient: string, network: CordyEvmNetworkSelector, options?: CordyTransferOptions): Promise<CordyTransferResult>;
 //# sourceMappingURL=transfer.d.ts.map

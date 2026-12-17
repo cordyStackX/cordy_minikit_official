@@ -177,7 +177,14 @@ const result = await cordy.transfer("3.5", "GRecipient", {
 
 Transfers return `{ success, asset?, network?, transactionHash?, error? }` and require wallet approval. Native EVM assets such as ETH and BOT are selected by passing their symbol in `{ asset }`; their decimals come from `networks[].nativeCurrency`.
 
-The recipient must match the active network:
+For EVM, optionally pass a configured chain ID or full network name as the third argument. Cordy requests the connected wallet to switch to that network before sending; the wallet still requires user approval. The existing options-object form remains supported and uses the currently selected network:
+
+```ts
+const network = 84532; // Base Sepolia
+const result = await cordy.transfer("25", recipient, network, { asset: "USDC" });
+```
+
+The recipient must match the active or explicitly selected network:
 
 - EVM: a valid `0x...` address.
 - Stellar: a valid `G...` public address.
@@ -199,11 +206,21 @@ const stellarResult = await cordy.swap("10", "USDC", "XLM"); // Stellar example
 const solanaResult = await cordy.swap("0.05", "SOL", "devUSDC", 0.5); // Devnet Orca example
 ```
 
-The optional fourth argument is the slippage tolerance percentage. `1` means **1% tolerance**, so the minimum output is 99% of the current quote. If omitted, the default is 1%. Values must be from 0% up to, but not including, 100%.
+In the current-network signature, the optional fourth argument is the slippage tolerance percentage. `1` means **1% tolerance**, so the minimum output is 99% of the current quote. If omitted, the default is 1%. Values must be from 0% up to, but not including, 100%.
 
-Both assets must exist in the configured list for the wallet's current network. A missing asset returns `{ success: false, error }`. The result includes the input, estimated output, network, and transaction hash.
+Both assets must exist in the configured list for the network selected by the call or the wallet's current network. For EVM, pass a configured chain ID or full network name after the amount to select a different network; Cordy asks the connected wallet to switch before quoting or submitting. Use a chain ID or full name when configured networks have overlapping names such as Sepolia. The previous signature remains available for operations on the current network:
 
-For EVM, configure a V2-compatible `swapRouterAddress`, a V3-compatible `swapV3` router and QuoterV2, or both. With both configured, the default `auto` mode compares available quotes and uses the best output. To select a version explicitly, pass a fifth argument: `cordy.swap("10", "USDT", "BOT", 1, { version: "v3" })`. To limit V3 quote search for one call, pass `feeTiers`, such as `{ version: "v3", feeTiers: [500, 3000] }`. Per-call tiers override the network's configured `swapV3.feeTiers`; omit them to use the configured tiers (or defaults `[500, 3000, 10000]`). With `version: "auto"`, V2 is still compared against the selected V3 tiers. These values select which pools to quote; they do not set slippage or create pools. Common values are `500` = 0.05%, `3000` = 0.30%, and `10000` = 1.00% pool fee. A tier must be enabled and have a pool for the token pair on that DEX. The fourth argument remains the slippage tolerance percentage. Add compatible router and quote contracts for each chain; support is configuration-driven and does not discover routers or guarantee liquidity on every network. If either asset is the chain's native currency, configure `wrappedNativeTokenAddress`. The optional fourth argument controls slippage tolerance and defaults to 1%. Stellar swaps use Horizon strict-send paths and set a 1% minimum-output tolerance. Stellar asset swaps need a valid available order-book path; the example uses `XLM`, not `XML`.
+```ts
+const network = 84532; // Base Sepolia
+const result = await cordy.swap("300", network, "USDC", "ETH", 0.5, {
+  version: "auto",
+  feeTiers: [100, 500, 3000, 10000],
+});
+```
+
+A missing asset returns `{ success: false, error }`. The result includes the input, estimated output, network, and transaction hash.
+
+For EVM, configure a V2-compatible `swapRouterAddress`, a V3-compatible `swapV3` router and QuoterV2, or both. With both configured, the default `auto` mode compares available quotes and uses the best output. To select a version explicitly, pass an options object after the tolerance: fifth argument for the current-network signature, sixth for the network-selected signature. For example, `cordy.swap("10", "USDT", "BOT", 1, { version: "v3" })`. To limit V3 quote search for one call, pass `feeTiers`, such as `{ version: "v3", feeTiers: [500, 3000] }`. Per-call tiers override the network's configured `swapV3.feeTiers`; omit them to use the configured tiers (or defaults `[500, 3000, 10000]`). With `version: "auto"`, V2 is still compared against the selected V3 tiers. These values select which pools to quote; they do not set slippage or create pools. Common values are `500` = 0.05%, `3000` = 0.30%, and `10000` = 1.00% pool fee. A tier must be enabled and have a pool for the token pair on that DEX. The tolerance argument remains the slippage percentage. Add compatible router and quote contracts for each chain; support is configuration-driven and does not discover routers or guarantee liquidity on every network. If either asset is the chain's native currency, configure `wrappedNativeTokenAddress`. Stellar swaps use Horizon strict-send paths and set a 1% minimum-output tolerance. Stellar asset swaps need a valid available order-book path; the example uses `XLM`, not `XML`.
 
 For Solana, the `solanaNetwork.cluster` selects the route: Jupiter on `mainnet` or Orca on `devnet`. `orcaPools` contains Whirlpool addresses; Cordy reads each pool's token mints and matches the selected assets using their `solana[]` configuration. The fourth argument controls slippage for either route. The demo's Devnet pool uses `SOL` and `devUSDC`; its Circle Devnet `USDC` mint is a separate asset without a configured Orca pool. To use another pair, configure both assets and add the corresponding pool address. Solana `options.version` and `options.feeTiers` are EVM-only and ignored by the Solana route. Solana Testnet swaps are not configured.
 
@@ -253,8 +270,7 @@ EVM wallet or prepare its configured network. For Stellar/Solana → EVM CCTP,
 the destination EVM wallet modal or wait for Circle attestation; use
 `cordy.burn_recovery()` for destination delivery.
 
-For CCTP routes that involve a Stellar or Solana side, `cordy.bridge()`
-saves source-burn recovery metadata in this browser's `localStorage`,
+For CCTP routes, `cordy.bridge()` saves source-burn recovery metadata in this browser's `localStorage`,
 partitioned by the main connected Cordy wallet and encrypted with AES-GCM.
 Cordy generates a random, non-exportable encryption key and stores it in this
 origin's IndexedDB, scoped to that wallet address. New bridge, recovery, and
@@ -272,6 +288,10 @@ recovery entry is lost. The on-chain burn is not undone or erased, and its
 transaction hash remains valid; recovery can still be attempted from the hash
 and chain/Circle data, though automatic kit recovery may need route details
 that were in the deleted record.
+For EVM-to-EVM CCTP, `cordy.burn_recovery()` submits the destination
+`receiveMessage` transaction after Circle attestation is ready. It opens the
+EVM wallet modal if needed, switches a connected wallet to the destination
+network, and removes the vault record after a successful mint.
 
 The local vault lets CCTP recovery continue after a page reload or browser
 restart when its storage is still available; it is not a background worker and
@@ -309,9 +329,12 @@ hook, where applicable). For Stellar/Solana → EVM, Cordy derives the EVM
 recipient from the CCTP message, so an EVM wallet is not needed just to verify
 the burn and restore its record. It then continues delivery for supported
 routes. For EVM → Solana, the SDK submits the Solana claim step; Phantom asks
-you to sign `receiveMessage` and pays the Solana network fee. If
-Circle has not indexed the burn, recovery returns an error; if the burn is
-indexed but attestation is not ready, the result is `status: "pending"`.
+you to sign `receiveMessage` and pays the Solana network fee. If Circle has not
+indexed the burn or is waiting for source-chain confirmations, recovery returns
+`status: "pending"` with a retryable message instead of reporting a failed burn.
+Confirm the source transaction succeeded and that you used its Deposit For
+Burn hash, not the approval hash. If the burn is indexed but attestation is not
+ready, the result is also `status: "pending"`.
 If the page closes while the Solana destination claim is being submitted or
 confirmed, check wallet activity or the Solana explorer before retrying; the
 browser closing does not establish whether the claim landed.
@@ -395,7 +418,7 @@ that watches the source payment; Cordy does not relay or confirm it. An
 optional `stellarMemo` is attached to the source payment for route
 identification.
 
-### Stellar/Solana and EVM through CCTP
+### EVM, Stellar, and Solana through CCTP
 
 For Circle CCTP routes between Stellar or Solana and a compatible EVM network, set
 `protocol: "cctp"` and configure Circle domain IDs and the deployed token,
@@ -411,6 +434,15 @@ setup guide for the full Stellar route example and field-by-field notes, and
 demo CCTP routes.
 
 Direction changes which wallets and completion steps are needed:
+
+- **EVM → EVM:** Cordy saves the burn before waiting for source-chain
+  confirmation and returns with `status: "pending"`. Call
+  `cordy.burn_recovery({ burnTransactionHash, routeId })` after Circle
+  attestation is ready. Cordy opens the mounted EVM wallet modal if no EVM
+  wallet is connected, switches the connected wallet to the destination
+  network, and submits `receiveMessage`; approve the transaction and its gas.
+  The transmitter nonce is checked before submission, and the local recovery
+  record is removed after a successful mint.
 
 For EVM-to-Solana records, connect the original destination Solana wallet and
 call `cordy.burn_recovery()` with the burn hash and route ID. It verifies

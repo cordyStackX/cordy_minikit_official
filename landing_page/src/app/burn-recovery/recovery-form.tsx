@@ -5,10 +5,12 @@ import { BridgeEvmWalletModal, ConnectWalletBT, cordy, useDisconnectWallets, typ
 import { useRecoveryEnvironment } from "../providers";
 
 const testnetRecoveryRoutes = [
+  { id: "sepolia-base-sepolia-usdc", name: "Ethereum Sepolia ↔ Base Sepolia · USDC" },
   { id: "solana-devnet-sepolia-usdc", name: "Solana Devnet ↔ Ethereum Sepolia · USDC" },
   { id: "stellar-testnet-sepolia-usdc", name: "Stellar Testnet ↔ Ethereum Sepolia · USDC" },
 ];
 const mainnetRecoveryRoutes = [
+  { id: "ethereum-base-mainnet-usdc", name: "Ethereum Mainnet ↔ Base Mainnet · USDC" },
   { id: "solana-mainnet-ethereum-mainnet-usdc", name: "Solana Mainnet ↔ Ethereum Mainnet · USDC" },
   { id: "stellar-mainnet-ethereum-mainnet-usdc", name: "Stellar Mainnet ↔ Ethereum Mainnet · USDC" },
 ];
@@ -79,7 +81,7 @@ export default function BurnRecoveryForm() {
         setHasChosenEnvironment(true);
         setResult(null);
       }}>
-        <strong>Testnet</strong><span>Sepolia, Solana Devnet, and Stellar Testnet</span>
+        <strong>Testnet</strong><span>Ethereum Sepolia, Base Sepolia, Solana Devnet, and Stellar Testnet</span>
       </button>
       <button type="button" className={`recovery-environment-choice${environment === "mainnet" ? " selected" : ""}`} onClick={() => {
         setEnvironment("mainnet");
@@ -87,7 +89,7 @@ export default function BurnRecoveryForm() {
         setHasChosenEnvironment(true);
         setResult(null);
       }}>
-        <strong>Mainnet</strong><span>Ethereum, Solana, and Stellar Mainnet</span>
+        <strong>Mainnet</strong><span>Ethereum, Base, Solana, and Stellar Mainnet</span>
       </button>
       <button type="button" className="button button-primary recovery-environment-continue" disabled={!hasChosenEnvironment} onClick={() => setEnvironmentChosen(true)}>
         Continue
@@ -95,7 +97,7 @@ export default function BurnRecoveryForm() {
       <p className="recovery-wallet-note">Choose the environment before connecting. Changing the environment later disconnects the current wallet first.</p>
     </div> : <>
     <div className="recovery-environment-summary">
-      <span><strong>{environment === "mainnet" ? "Mainnet selected" : "Testnet selected"}</strong><small>{environment === "mainnet" ? "Ethereum · Solana · Stellar" : "Sepolia · Solana Devnet · Stellar Testnet"}</small></span>
+      <span><strong>{environment === "mainnet" ? "Mainnet selected" : "Testnet selected"}</strong><small>{environment === "mainnet" ? "Ethereum · Base · Solana · Stellar" : "Ethereum Sepolia · Base Sepolia · Solana Devnet · Stellar Testnet"}</small></span>
       <button type="button" className="recovery-environment-change" onClick={() => void changeEnvironment()} disabled={switchingEnvironment || busy}>
         {switchingEnvironment ? "Disconnecting…" : "Change network"}
       </button>
@@ -106,7 +108,7 @@ export default function BurnRecoveryForm() {
       <div><span className="recovery-step">02 / WALLET</span><h2>Connect the destination wallet</h2></div>
       <ConnectWalletBT className="recovery-connect" />
     </div>
-    <p className="recovery-wallet-note">Cordy detects the burn direction from the transaction hash. For EVM → Solana, connect the recipient&apos;s Solana wallet. For Stellar or Solana → EVM, Cordy opens the EVM wallet modal automatically when attestation is ready and an EVM connection is needed.</p>
+    <p className="recovery-wallet-note">Cordy detects the burn direction from the transaction hash. For EVM → Solana, connect the recipient&apos;s Solana wallet. For EVM → EVM, connect an EVM wallet; Cordy switches to the destination network when the mint is ready. For Stellar or Solana → EVM, Cordy opens the EVM wallet modal automatically when attestation is ready and an EVM connection is needed.</p>
 
     <form className="recovery-form" onSubmit={recoverBurn}>
       <label>

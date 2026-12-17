@@ -489,7 +489,7 @@ if (!result.success) {
 
           <section id="transfer" className="article-section">
             <h2>Transfer an asset</h2>
-            <p>Transfers require an asset configured for the active wallet network and wallet approval. Native EVM currencies come from the network configuration; ERC-20 assets are selected from the chain-keyed registry. Use an EVM address for EVM assets or a Stellar public address for Stellar assets.</p>
+            <p>Transfers require an asset configured for the selected wallet network and wallet approval. EVM transfers can select a configured network by chain ID or full name; Cordy asks the connected wallet to switch before sending. Native EVM currencies come from the network configuration; ERC-20 assets are selected from the chain-keyed registry. Use an EVM address for EVM assets or a Stellar public address for Stellar assets.</p>
             <CodeBlock language="ts">{`const result = await cordy.transfer("1", recipient, {
   asset: "USDT",
 });
@@ -498,12 +498,17 @@ if (!result.success) {
   console.error(result.error);
 } else {
   console.log("Transaction:", result.transactionHash);
-}`}</CodeBlock>
+}
+
+// Select Base Sepolia (84532); wallet approval is still required.
+const evmResult = await cordy.transfer("1", recipient, 84532, {
+  asset: "USDC",
+});`}</CodeBlock>
           </section>
 
           <section id="swap" className="article-section">
             <h2>Swap assets</h2>
-            <p>Swap two configured assets on the connected wallet’s network. The optional fourth argument sets slippage tolerance as a percentage; it defaults to <code>1</code> (1%). Swaps require wallet approval and available liquidity.</p>
+            <p>Swap two configured assets on the connected wallet’s network, or pass an EVM chain ID/full network name after the amount to select a configured EVM network. Cordy requests a wallet network switch before quoting or submitting. The tolerance argument sets slippage as a percentage and defaults to <code>1</code> (1%). Swaps require wallet approval and available liquidity.</p>
             <CodeBlock language="ts">{`const result = await cordy.swap("10", "USDT", "BOT", 0.5, {
   version: "v3",
   feeTiers: [500, 3000],
@@ -517,7 +522,12 @@ if (!result.success) {
 }
 
 // Omit the fourth argument to use the default 1 percent tolerance.`}</CodeBlock>
-            <p>EVM swaps can use configured V2 and V3 routers. Auto compares available quotes; per-call <code>feeTiers</code> can restrict which V3 pools are quoted while leaving the network defaults intact. Common tiers are 500 (0.05%), 3000 (0.30%), and 10000 (1.00%). Slippage tolerance remains the separate fourth argument. Every chain needs its own router, QuoterV2, fee-tier, and token configuration. Native swaps also need the wrapped native token address. Stellar swaps use Horizon strict-send paths and need a valid path and matching trustlines.</p>
+            <CodeBlock language="ts">{`// Select Base Sepolia (84532) instead of the wallet's current chain.
+const evmResult = await cordy.swap("300", 84532, "USDC", "ETH", 0.5, {
+  version: "auto",
+  feeTiers: [100, 500, 3000, 10000],
+});`}</CodeBlock>
+            <p>EVM swaps can use configured V2 and V3 routers. Auto compares available quotes; per-call <code>feeTiers</code> can restrict which V3 pools are quoted while leaving the network defaults intact. Common tiers are 500 (0.05%), 3000 (0.30%), and 10000 (1.00%). Slippage tolerance remains separate: it is fourth in the current-network call and fifth after an EVM network selector. Every chain needs its own router, QuoterV2, fee-tier, and token configuration. Native swaps also need the wrapped native token address. Stellar swaps use Horizon strict-send paths and need a valid path and matching trustlines.</p>
           </section>
 
           <section id="disconnect" className="article-section">
@@ -530,7 +540,7 @@ if (!result.success) console.error(result.error);`}</CodeBlock>
           <section id="bridge-api" className="article-section">
             <h2>Bridge assets</h2>
             <h3><code>cordy.bridge()</code></h3>
-            <p>Choose a route from <code>bridge.json</code> (<code>routes[]</code>), then choose its direction. In a call, <code>internal</code> and <code>external</code> refer to the sides in that route. The demo offers Ethereum Sepolia ↔ BNB Smart Chain Testnet, Stellar Testnet ↔ Sepolia CCTP, and Solana Devnet ↔ Sepolia CCTP. These route configurations are under development and may change. See the <a href="https://github.com/cordyStackX/cordy_minikit_official/blob/main/docs/environment.md#bridge-routes" target="_blank" rel="noreferrer">route configuration guide</a>.</p>
+            <p>Choose a route from <code>bridge.json</code> (<code>routes[]</code>), then choose its direction. In a call, <code>internal</code> and <code>external</code> refer to the sides in that route. The demo offers Ethereum Sepolia ↔ BNB Smart Chain Testnet, Ethereum Sepolia ↔ Base Sepolia CCTP, Stellar Testnet ↔ Sepolia CCTP, and Solana Devnet ↔ Sepolia CCTP. These route configurations are under development and may change. See the <a href="https://github.com/cordyStackX/cordy_minikit_official/blob/main/docs/environment.md#bridge-routes" target="_blank" rel="noreferrer">route configuration guide</a>.</p>
             <CodeBlock language="ts">{`const result = await cordy.bridge(
   "10.5",
   "internal",
@@ -540,8 +550,10 @@ if (!result.success) console.error(result.error);`}</CodeBlock>
             <p>EVM validator routes and Stellar/EVM CCTP routes use different contract fields; configure both sides under one route in <code>bridge.json</code>. EVM routes use <code>networkType: &quot;evm&quot;</code>, chain IDs, token/bridge addresses, and a validator-registered resource ID. Stellar CCTP uses <code>networkType: &quot;stellar&quot;</code> plus Circle domains and Soroban contract addresses; Stellar also needs a Soroban RPC and USDC trustline. See the <a href="https://github.com/cordyStackX/cordy_minikit_official/blob/main/docs/environment.md#bridge-routes" target="_blank" rel="noreferrer">full setup guide</a>.</p>
             <p>For Stellar → EVM and Solana → EVM CCTP, Cordy saves the source burn hash as soon as it is submitted. After source-chain confirmation, <code>cordy.bridge()</code> returns <code>success: true</code> with <code>status: &quot;pending&quot;</code>; it does not open the destination EVM modal or wait for Circle attestation or the mint. If confirmation is still unknown, the result remains pending and includes the saved hash. Call <code>cordy.burn_recovery()</code> after the burn is indexed. The API returns pending without opening the modal while attestation is not ready; once ready, a mounted <code>BridgeEvmWalletModal</code> opens if the destination EVM wallet is disconnected, then the mint still needs transaction approval. The landing-page form uses this SDK-managed behavior and lets Cordy infer the burn direction from the hash.</p>
             <p>For EVM → Solana and EVM → Stellar, the SDK saves the hash before waiting for the EVM receipt, then disconnects the EVM wallet after <code>depositForBurn</code> is confirmed. For EVM → Solana, once Circle attestation is ready, the connected Solana wallet signs and pays SOL for <code>receiveMessage</code>. For EVM → Stellar, keep the destination Stellar wallet connected; after attestation is ready, Freighter or Varial signs <code>mint_and_forward(message, attestation)</code> on the configured CCTP Forwarder and pays XLM. Cordy checks the CCTP nonce and preserves an unconfirmed Stellar transaction hash so retries check its status instead of blindly submitting a duplicate. This destination step does not use the EVM wallet modal. New local recovery records are AES-GCM encrypted in <code>localStorage</code> with a non-exportable per-wallet key in IndexedDB; they do not need a separate wallet message signature. Clearing this site&apos;s browser data deletes the local recovery copy but does not undo the on-chain burn.</p>
+            <p>EVM ↔ EVM CCTP source burns are saved in the local recovery vault before confirmation. After Circle attestation is ready, <code>cordy.burn_recovery()</code> opens the mounted EVM wallet modal if needed, switches to the destination network, and submits <code>receiveMessage</code>. Approve the mint transaction and gas; Cordy checks the CCTP nonce and removes the vault record after a successful mint.</p>
+            <p>The public recovery form includes EVM-to-EVM USDC routes for Ethereum Sepolia ↔ Base Sepolia on Testnet and Ethereum Mainnet ↔ Base Mainnet on Mainnet.</p>
             <h3>Recover a CCTP burn</h3>
-            <p>Call <code>cordy.burn_recovery()</code> with the source burn hash (not an ERC-20 approval hash) and its configured route ID. Cordy checks Circle&apos;s message and recipient, restores the local record, and performs the supported destination step. It infers the burn direction by matching the hash against the selected route; no direction argument or selector is needed. If Circle has not indexed the burn yet, the API returns an error; retry after it appears. If the message is indexed but attestation is not ready, the result is pending and the API does not open the EVM modal yet; retry the same call later. For routes with an EVM destination, a mounted <code>BridgeEvmWalletModal</code> opens when attestation is ready if that wallet is disconnected, and the same recovery call continues after connection. EVM → Stellar instead asks the connected destination Stellar wallet to sign the CCTP Forwarder transaction; it does not open the EVM modal.</p>
+            <p>Call <code>cordy.burn_recovery()</code> with the source burn hash (not an ERC-20 approval hash) and its configured route ID. Cordy checks Circle&apos;s message and recipient, restores the local record, and performs the supported destination step. It infers the burn direction by matching the hash against the selected route; no direction argument or selector is needed. If Circle has not indexed the burn or is waiting for source-chain confirmations, the API returns <code>status: &quot;pending&quot;</code> with a retryable message rather than reporting a failed burn. Confirm that the source transaction succeeded and retry with its Deposit For Burn hash. If the message is indexed but attestation is not ready, the result is also pending and the API does not open the EVM modal yet; retry the same call later. For routes with an EVM destination, a mounted <code>BridgeEvmWalletModal</code> opens when attestation is ready if that wallet is disconnected, and the same recovery call continues after connection. EVM → Stellar instead asks the connected destination Stellar wallet to sign the CCTP Forwarder transaction; it does not open the EVM modal.</p>
             <CodeBlock language="tsx">{`"use client";
 
 import { BridgeEvmWalletModal, cordy } from "@cordystackx/cordy_minikit";

@@ -33,7 +33,7 @@ export default function BurnRecoveryPage() {
         <aside className="recovery-notes">
           <h2>Before you recover</h2>
           <ul>
-            <li>Testnet routes use Sepolia with Solana Devnet or Stellar Testnet. Mainnet routes use Ethereum Mainnet with Solana Mainnet or Stellar Mainnet.</li>
+            <li>EVM-to-EVM USDC recovery is available for Ethereum Sepolia ↔ Base Sepolia and Ethereum Mainnet ↔ Base Mainnet. Other testnet routes use Solana Devnet or Stellar Testnet; other mainnet routes use Solana Mainnet or Stellar Mainnet.</li>
             <li>Circle attestation can take time. A pending response is safe to retry with the same burn hash and route.</li>
             <li>For Stellar/Solana → EVM, Cordy verifies the burn and waits for Circle&apos;s attestation before opening the EVM wallet dialog when needed.</li>
             <li>Solana claims require a wallet signature and SOL for fees. EVM → Stellar claims require the recipient Stellar wallet to sign and pay XLM for the CCTP Forwarder transaction.</li>

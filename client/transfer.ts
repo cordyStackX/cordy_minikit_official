@@ -9,7 +9,7 @@ import { Connection, PublicKey, SystemProgram, Transaction, VersionedTransaction
 import { getActiveWagmiConfig } from "../config/walletConfig";
 import { readTokenBalance } from "../controllers/Get_Balance";
 import loadStellarBalance from "../controllers/loadStellarBalance";
-import { cctpBridge, cctpIsSolanaBurnFailed, cctpIsStellarBurnFailed, cctpIsStellarToEvmAttestationReady, cctpRecoverBurn, cctpResumeEvmToSolana, cctpResumeEvmToStellar, cctpResumeStellarToEvm, disconnectCctpEvmWallets, getStellarCctpRecoveryRecords, removeStellarCctpRecoveryRecord } from "../controllers/cctpBridge";
+import { cctpBridge, cctpIsEvmToEvmAttestationReady, cctpIsSolanaBurnFailed, cctpIsStellarBurnFailed, cctpIsStellarToEvmAttestationReady, cctpRecoverBurn, cctpResumeEvmToEvm, cctpResumeEvmToSolana, cctpResumeEvmToStellar, cctpResumeStellarToEvm, disconnectCctpEvmWallets, getStellarCctpRecoveryRecords, removeStellarCctpRecoveryRecord } from "../controllers/cctpBridge";
 import tokenAbi from "../config/ERC20_ABI.json";
 import { setCordyRuntimeConfig } from "./runtimeConfig";
 import { cordy_findBridgeVaultRecord, cordy_removeBridgeVaultRecord } from "./bridgeVaultApi";
@@ -30,6 +30,8 @@ export type CordyTransferOptions = {
   asset?: string;
   memo?: string;
 };
+
+export type CordyEvmNetworkSelector = number | string;
 
 export type CordyTransferResult = {
   success: boolean;
@@ -206,6 +208,59 @@ function resolveEvmAsset(requestedSymbol: string | undefined, chainId: number, n
     throw new Error(`${symbol} is configured for chain ID ${chainIds}, but the connected wallet is on ${networkName} (chain ID ${chainId}). Switch networks or add an asset entry for this chain.`);
   }
   return matchingNetwork;
+}
+
+function resolveEvmNetworkSelector(selector: CordyEvmNetworkSelector): EvmNetworkConfig {
+  const networks = configuredAssets?.networks ?? [];
+  const text = typeof selector === "string" ? selector.trim() : "";
+  const chainId = typeof selector === "number"
+    ? selector
+    : /^\d+$/.test(text) ? Number(text) : undefined;
+  if (chainId !== undefined) {
+    if (!Number.isSafeInteger(chainId) || chainId < 0) throw new Error("Choose a valid configured EVM chain ID.");
+    const network = networks.find((candidate) => candidate.chainId === chainId);
+    if (!network) throw new Error(`EVM chain ID ${chainId} is not configured in networks[].`);
+    return network;
+  }
+  if (!text) throw new Error("Choose a configured EVM network name or chain ID.");
+  const normalizedName = text.toLowerCase();
+  const exactMatches = networks.filter((network) => network.name.toLowerCase() === normalizedName);
+  if (exactMatches.length === 1) return exactMatches[0];
+  if (exactMatches.length > 1) {
+    throw new Error(`More than one EVM network is named "${text}". Select its chain ID instead.`);
+  }
+  const partialMatches = networks.filter((network) => network.name.toLowerCase().includes(normalizedName));
+  if (partialMatches.length > 1) {
+    throw new Error(`"${text}" matches multiple configured EVM networks. Select the network's chain ID or full name.`);
+  }
+  if (partialMatches.length === 1) return partialMatches[0];
+  throw new Error(`EVM network "${text}" is not configured in networks[].`);
+}
+
+async function getEvmProviderForNetwork(
+  rawProvider: Eip1193Provider,
+  selectedNetwork?: EvmNetworkConfig,
+): Promise<BrowserProvider> {
+  let provider = new BrowserProvider(rawProvider);
+  const currentNetwork = await provider.getNetwork();
+  if (!selectedNetwork || Number(currentNetwork.chainId) === selectedNetwork.chainId) return provider;
+
+  try {
+    await rawProvider.request({
+      method: "wallet_switchEthereumChain",
+      params: [{ chainId: `0x${selectedNetwork.chainId.toString(16)}` }],
+    });
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : "The wallet rejected the network switch.";
+    throw new Error(`Switch MetaMask to ${selectedNetwork.name} to continue. ${detail}`);
+  }
+
+  provider = new BrowserProvider(rawProvider);
+  const switchedNetwork = await provider.getNetwork();
+  if (Number(switchedNetwork.chainId) !== selectedNetwork.chainId) {
+    throw new Error(`MetaMask is not connected to ${selectedNetwork.name} (chain ID ${selectedNetwork.chainId}).`);
+  }
+  return provider;
 }
 
 function resolveConfiguredEvmSwapAsset(symbol: string, chainId: number): EvmAssetConfig {
@@ -763,6 +818,97 @@ async function resumeNonEvmToEvmCctpBurn(
   }
 }
 
+async function resumeEvmToEvmCctpBurn(
+  burnTransactionHash: string,
+  restoredRecord: CordyBridgeVaultRecord,
+): Promise<CordyBridgeResult> {
+  try {
+    const route = resolveBridgeRoute(configuredAssets?.bridge, restoredRecord.routeId);
+    const source = route[restoredRecord.from];
+    const destination = route[restoredRecord.to];
+    if (source?.networkType !== "evm" || destination?.networkType !== "evm") {
+      throw new Error("The saved recovery record does not match an EVM-to-EVM CCTP route.");
+    }
+    requireWalletFamilyEnabled("evm");
+    const resultFields = {
+      from: restoredRecord.from,
+      to: restoredRecord.to,
+      routeId: route.id,
+      routeName: restoredRecord.routeName ?? route.name,
+      amount: restoredRecord.amount,
+      asset: restoredRecord.asset,
+      ownerAddress: restoredRecord.ownerAddress,
+      fromNetwork: restoredRecord.fromNetwork,
+      toNetwork: restoredRecord.toNetwork,
+      burnTransactionHash: restoredRecord.burnTransactionHash,
+    };
+    if (!await cctpIsEvmToEvmAttestationReady(burnTransactionHash, route, restoredRecord.from, restoredRecord.to)) {
+      return {
+        success: true,
+        ...resultFields,
+        status: "pending",
+        warning: "The burn was verified and saved. Circle attestation is not ready yet; retry later to submit the destination EVM mint.",
+      };
+    }
+
+    const walletConfig = getActiveWagmiConfig();
+    const current = walletConfig.state.current;
+    const connection = current ? walletConfig.state.connections.get(current) : undefined;
+    if (!connection) {
+      await waitForBridgeEvmWallet({
+        routeId: route.id,
+        amount: restoredRecord.amount,
+        from: restoredRecord.from,
+        to: restoredRecord.to,
+        recipient: restoredRecord.recipient,
+        sourceChainId: destination.chainId,
+        sourceNetworkType: "evm",
+        destinationNetworkType: "evm",
+      });
+    }
+
+    const resumed = await cctpResumeEvmToEvm(
+      burnTransactionHash,
+      route,
+      restoredRecord.from,
+      restoredRecord.to,
+    );
+    if (resumed.attestationPending) {
+      return {
+        success: true,
+        ...resultFields,
+        status: "pending",
+        warning: "Circle attestation is not ready yet; retry later to submit the destination EVM mint.",
+      };
+    }
+    if (!resumed.alreadyReceived && !resumed.transactionHash) {
+      throw new Error("The destination EVM mint did not return a transaction hash.");
+    }
+    try { await cordy_removeBridgeVaultRecord(burnTransactionHash); } catch { /* Keep the successful on-chain mint result. */ }
+    return {
+      success: true,
+      ...resultFields,
+      ...(resumed.transactionHash ? { transactionHash: resumed.transactionHash } : {}),
+      status: "submitted",
+      ...(resumed.alreadyReceived ? { warning: "This CCTP message was already received on the destination. No additional mint was submitted." } : {}),
+    };
+  } catch (error) {
+    const errorDetail = error instanceof Error ? error.message : String(error);
+    if (error instanceof Error && error.name === "CctpMintPendingError") {
+      const pendingError = error as Error & { burnTransactionHash?: string; mintTransactionHash?: string };
+      return {
+        success: false,
+        status: "pending",
+        burnTransactionHash: pendingError.burnTransactionHash ?? burnTransactionHash,
+        ...(pendingError.mintTransactionHash ? { transactionHash: pendingError.mintTransactionHash } : {}),
+        error: errorDetail,
+        errorDetail,
+      };
+    }
+    return { success: false, status: "pending", burnTransactionHash, error: errorDetail, errorDetail };
+  }
+}
+
 /** Claim a pending EVM-to-Solana CCTP transfer by signing receiveMessage in the connected Solana wallet. */
 async function cordy_claimBridge(burnTransactionHash: string, restoredRecord?: CordyBridgeVaultRecord): Promise<CordyBridgeResult> {
   try {
@@ -930,6 +1076,9 @@ export async function cordy_burn_recovery(options: CordyBurnRecoveryOptions): Pr
       const resumed = await resumeNonEvmToEvmCctpBurn(recovered.burnTransactionHash, restoredRecord);
       return { ...resumed, ownerAddress: recovered.ownerAddress };
     }
+    if (source?.networkType === "evm" && destination?.networkType === "evm") {
+      return resumeEvmToEvmCctpBurn(recovered.burnTransactionHash, restoredRecord);
+    }
     return recovered;
   } catch (error) {
     const errorDetail = error instanceof Error ? error.message : String(error);
@@ -937,7 +1086,12 @@ export async function cordy_burn_recovery(options: CordyBurnRecoveryOptions): Pr
   }
 }
 
-async function transferEvm(amount: string, recipient: string, requestedSymbol?: string): Promise<CordyTransferResult> {
+async function transferEvm(
+  amount: string,
+  recipient: string,
+  requestedSymbol?: string,
+  networkSelector?: CordyEvmNetworkSelector,
+): Promise<CordyTransferResult> {
   if (!isAddress(recipient)) throw new Error("Recipient must be a valid EVM address.");
 
   const walletConfig = getActiveWagmiConfig();
@@ -946,11 +1100,13 @@ async function transferEvm(amount: string, recipient: string, requestedSymbol?: 
   if (!connection) throw new Error("No EVM wallet is currently connected.");
 
   const rawProvider = await connection.connector.getProvider();
-  const provider = new BrowserProvider(rawProvider as Eip1193Provider);
+  const selectedNetwork = networkSelector === undefined ? undefined : resolveEvmNetworkSelector(networkSelector);
+  const provider = await getEvmProviderForNetwork(rawProvider as Eip1193Provider, selectedNetwork);
   const chain = await provider.getNetwork();
   const chainId = Number(chain.chainId);
-  requireConfiguredEvmNetwork(configuredAssets, chainId, chain.name);
-  const tokenConfig = resolveEvmAsset(requestedSymbol, chainId, chain.name);
+  const networkName = selectedNetwork?.name ?? chain.name;
+  requireConfiguredEvmNetwork(configuredAssets, chainId, networkName);
+  const tokenConfig = resolveEvmAsset(requestedSymbol, chainId, networkName);
   if (tokenConfig?.type === "native") {
     const signer = await provider.getSigner(connection.accounts[0]);
     const transaction = await signer.sendTransaction({
@@ -1493,6 +1649,7 @@ async function swapEvm(
   toSymbol: string,
   tolerancePercent: number,
   options: CordySwapOptions = {},
+  networkSelector?: CordyEvmNetworkSelector,
 ): Promise<CordySwapResult> {
   const walletConfig = getActiveWagmiConfig();
   const current = walletConfig.state.current;
@@ -1500,10 +1657,11 @@ async function swapEvm(
   if (!connection) throw new Error("No EVM wallet is currently connected.");
 
   const rawProvider = await connection.connector.getProvider();
-  const provider = new BrowserProvider(rawProvider as Eip1193Provider);
+  const selectedNetwork = networkSelector === undefined ? undefined : resolveEvmNetworkSelector(networkSelector);
+  const provider = await getEvmProviderForNetwork(rawProvider as Eip1193Provider, selectedNetwork);
   const chain = await provider.getNetwork();
   const chainId = Number(chain.chainId);
-  requireConfiguredEvmNetwork(configuredAssets, chainId, chain.name);
+  requireConfiguredEvmNetwork(configuredAssets, chainId, selectedNetwork?.name ?? chain.name);
   const networkConfig = resolveEvmSwapNetworkConfig(chainId);
   const networkName = networkConfig?.name || chain.name;
   const fromAsset = resolveConfiguredEvmSwapAsset(fromSymbol, chainId);
@@ -1717,23 +1875,64 @@ async function swapStellar(amount: string, fromSymbol: string, toSymbol: string,
   };
 }
 
-/** Swap two configured assets using the active EVM, Stellar, or Solana wallet. */
-export async function cordy_swap(
+/** Swap configured assets using the active wallet; EVM calls may select a configured network. */
+export function cordy_swap(
   amount: number | string,
   from: string,
   to: string,
-  tolerancePercent = DEFAULT_SWAP_TOLERANCE_PERCENT,
-  options: CordySwapOptions = {},
+  tolerancePercent?: number,
+  options?: CordySwapOptions,
+): Promise<CordySwapResult>;
+export function cordy_swap(
+  amount: number | string,
+  network: CordyEvmNetworkSelector,
+  from: string,
+  to: string,
+  tolerancePercent?: number,
+  options?: CordySwapOptions,
+): Promise<CordySwapResult>;
+export async function cordy_swap(
+  amount: number | string,
+  fromOrNetwork: string | number,
+  toOrFrom: string,
+  toleranceOrTo?: number | string,
+  optionsOrTolerance?: CordySwapOptions | number,
+  networkOptions?: CordySwapOptions,
 ): Promise<CordySwapResult> {
   try {
+    const usesNetworkSelector = typeof fromOrNetwork === "number" || typeof toleranceOrTo === "string";
+    let networkSelector: CordyEvmNetworkSelector | undefined;
+    let from: string;
+    let to: string;
+    let tolerancePercent = DEFAULT_SWAP_TOLERANCE_PERCENT;
+    let options: CordySwapOptions = {};
+    if (usesNetworkSelector) {
+      if (typeof toleranceOrTo !== "string") {
+        throw new Error("Specify the source and destination assets after the selected EVM network.");
+      }
+      networkSelector = fromOrNetwork;
+      from = toOrFrom;
+      to = toleranceOrTo;
+      if (typeof optionsOrTolerance === "number") tolerancePercent = optionsOrTolerance;
+      else if (optionsOrTolerance && typeof optionsOrTolerance === "object") options = optionsOrTolerance;
+      if (networkOptions !== undefined) options = networkOptions;
+    } else {
+      from = fromOrNetwork;
+      to = toOrFrom;
+      if (typeof toleranceOrTo === "number") tolerancePercent = toleranceOrTo;
+      if (optionsOrTolerance && typeof optionsOrTolerance === "object") options = optionsOrTolerance;
+    }
     swapMinimumOutputBps(tolerancePercent);
     const normalized = normalizedAmount(amount);
     const activeWallet = getActiveWallet();
     requireWalletFamilyEnabled(activeWallet);
+    if (networkSelector !== undefined && activeWallet !== "evm") {
+      throw new Error("An EVM network can only be selected when an EVM wallet is connected.");
+    }
     if (activeWallet === "solana") return await swapSolana(normalized, from, to, tolerancePercent);
     return activeWallet === "stellar"
       ? await swapStellar(normalized, from, to, tolerancePercent)
-      : await swapEvm(normalized, from, to, tolerancePercent, options);
+      : await swapEvm(normalized, from, to, tolerancePercent, options, networkSelector);
   } catch (error) {
     return { success: false, error: error instanceof Error ? error.message : "Could not swap the selected assets." };
   }
@@ -1744,20 +1943,41 @@ export function cordy_configure(options: CordyConfigInput): void {
   configureCordyAssets(options);
 }
 
-/** Send a selected JSON-configured asset using Minikit's active wallet. */
+/** Send a configured asset using the active wallet; EVM calls may select a configured network. */
+export function cordy_transfer(
+  amount: number | string,
+  recipient: string,
+  options?: CordyTransferOptions,
+): Promise<CordyTransferResult>;
+export function cordy_transfer(
+  amount: number | string,
+  recipient: string,
+  network: CordyEvmNetworkSelector,
+  options?: CordyTransferOptions,
+): Promise<CordyTransferResult>;
 export async function cordy_transfer(
   amount: number | string,
   recipient: string,
-  options: CordyTransferOptions = {},
+  networkOrOptions?: CordyTransferOptions | CordyEvmNetworkSelector,
+  networkOptions?: CordyTransferOptions,
 ): Promise<CordyTransferResult> {
   try {
     const normalized = normalizedAmount(amount);
+    const networkSelector = typeof networkOrOptions === "number" || typeof networkOrOptions === "string"
+      ? networkOrOptions
+      : undefined;
+    const options = networkOrOptions && typeof networkOrOptions === "object"
+      ? networkOrOptions
+      : networkOptions ?? {};
     const activeWallet = getActiveWallet();
     requireWalletFamilyEnabled(activeWallet);
+    if (networkSelector !== undefined && activeWallet !== "evm") {
+      throw new Error("An EVM network can only be selected when an EVM wallet is connected.");
+    }
     if (activeWallet === "solana") return await transferSolana(normalized, recipient, options.asset);
     return activeWallet === "stellar"
       ? await transferStellar(normalized, recipient, options.asset, options.memo)
-      : await transferEvm(normalized, recipient, options.asset);
+      : await transferEvm(normalized, recipient, options.asset, networkSelector);
   } catch (error) {
     return {
       success: false,

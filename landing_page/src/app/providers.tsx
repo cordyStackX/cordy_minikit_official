@@ -38,16 +38,32 @@ const evmConfig: CordyEvmConfig = {
       blockExplorerUrl: "https://sepolia.etherscan.io/",
     },
     {
+      chainId: 84532,
+      name: "Base Sepolia",
+      nativeCurrency: { name: "Sepolia Ether", symbol: "ETH", decimals: 18 },
+      rpcUrl: "https://sepolia.base.org",
+      blockExplorerUrl: "https://sepolia.basescan.org/",
+    },
+    {
       chainId: 1,
       name: "Ethereum Mainnet",
       nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
       rpcUrl: "https://ethereum-rpc.publicnode.com",
       blockExplorerUrl: "https://etherscan.io/",
     },
+    {
+      chainId: 8453,
+      name: "Base Mainnet",
+      nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+      rpcUrl: "https://mainnet.base.org",
+      blockExplorerUrl: "https://basescan.org/",
+    },
   ],
   evm: {
     "11155111": [{ symbol: "USDC", contractAddress: "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238", decimals: 6 }],
+    "84532": [{ symbol: "USDC", contractAddress: "0x036CbD53842c5426634e7929541eC2318f3dCF7e", decimals: 6 }],
     "1": [{ symbol: "USDC", contractAddress: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48", decimals: 6 }],
+    "8453": [{ symbol: "USDC", contractAddress: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", decimals: 6 }],
   },
 };
 
@@ -85,6 +101,58 @@ const mainnetNonEvmConfig: CordyNonEvmConfig = {
 
 const bridgeConfig: CordyBridgeFileConfig = {
   routes: [
+    {
+      id: "sepolia-base-sepolia-usdc",
+      name: "Ethereum Sepolia ↔ Base Sepolia · USDC",
+      protocol: "cctp",
+      resourceId: "cctp-sepolia-base-sepolia",
+      internal: {
+        networkType: "evm",
+        networkName: "Ethereum Sepolia",
+        chainId: 11155111,
+        domain: 0,
+        assetSymbol: "USDC",
+        tokenAddress: "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+        tokenMessenger: "0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA",
+        messageTransmitter: "0xE737e5cEBEEBa77EFE34D4aa090756590b1CE275",
+      },
+      external: {
+        networkType: "evm",
+        networkName: "Base Sepolia",
+        chainId: 84532,
+        domain: 6,
+        assetSymbol: "USDC",
+        tokenAddress: "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+        tokenMessenger: "0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA",
+        messageTransmitter: "0xE737e5cEBEEBa77EFE34D4aa090756590b1CE275",
+      },
+    },
+    {
+      id: "ethereum-base-mainnet-usdc",
+      name: "Ethereum Mainnet ↔ Base Mainnet · USDC",
+      protocol: "cctp",
+      resourceId: "cctp-ethereum-base-mainnet",
+      internal: {
+        networkType: "evm",
+        networkName: "Ethereum Mainnet",
+        chainId: 1,
+        domain: 0,
+        assetSymbol: "USDC",
+        tokenAddress: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+        tokenMessenger: "0x28b5a0e9C621a5BadaA536219b3a228C8168cf5d",
+        messageTransmitter: "0x81D40F21F12A8F0E3252Bccb954D722d4c464B64",
+      },
+      external: {
+        networkType: "evm",
+        networkName: "Base Mainnet",
+        chainId: 8453,
+        domain: 6,
+        assetSymbol: "USDC",
+        tokenAddress: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+        tokenMessenger: "0x28b5a0e9C621a5BadaA536219b3a228C8168cf5d",
+        messageTransmitter: "0x81D40F21F12A8F0E3252Bccb954D722d4c464B64",
+      },
+    },
     {
       id: "solana-devnet-sepolia-usdc",
       name: "Solana Devnet ↔ Ethereum Sepolia · USDC",
