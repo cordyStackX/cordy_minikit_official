@@ -1,5 +1,5 @@
 'use client';
-import { ReactNode, useEffect, useMemo } from 'react';
+import { ReactNode, useEffect, useMemo, useState } from 'react';
 import {
   configureCordyAssets,
   mergeCordyConfig,
@@ -36,6 +36,17 @@ export default function ProvidersClientWrapper({
     [hasConfig, assets, config, evm, nonEvm, non_evm, bridge, wallets, walletTheme],
   );
 
+  const [isCompactViewport, setIsCompactViewport] = useState(() =>
+    typeof window !== "undefined" && window.matchMedia("(max-width: 790px)").matches,
+  );
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(max-width: 790px)");
+    const updateViewport = () => setIsCompactViewport(mediaQuery.matches);
+    mediaQuery.addEventListener("change", updateViewport);
+    return () => mediaQuery.removeEventListener("change", updateViewport);
+  }, []);
+
   if (resolvedAssets) configureCordyAssets({ assets: resolvedAssets });
   setConsPath(consPath);
 
@@ -56,9 +67,9 @@ export default function ProvidersClientWrapper({
     ]));
     return getConfig(customChains, {
       walletConnectProjectId: resolvedAssets?.walletConnectProjectId,
-      showWalletConnectQrModal: resolvedAssets?.walletTheme === "theme-2",
+      showWalletConnectQrModal: resolvedAssets?.walletTheme === "theme-2" || isCompactViewport,
     });
-  }, [resolvedAssets?.networks, resolvedAssets?.walletConnectProjectId, resolvedAssets?.walletTheme]);
+  }, [resolvedAssets?.networks, resolvedAssets?.walletConnectProjectId, resolvedAssets?.walletTheme, isCompactViewport]);
 
   useEffect(() => setActiveWagmiConfig(walletConfig), [walletConfig]);
 

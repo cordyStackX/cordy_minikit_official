@@ -1,6 +1,6 @@
 'use client';
 import { jsx as _jsx } from "react/jsx-runtime";
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { configureCordyAssets, mergeCordyConfig, } from './client/transfer';
 import getConfig, { config as defaultConfig, setActiveWagmiConfig } from './config/walletConfig';
 import { defineChain } from 'viem';
@@ -13,6 +13,13 @@ const WalletProviders = dynamic(() => import('./wagmi__providers'), {
 export default function ProvidersClientWrapper({ children, assets, config, evm, nonEvm, non_evm, wallets, walletTheme, bridge, consPath, }) {
     const hasConfig = Boolean(assets || config || evm || nonEvm || non_evm || bridge || wallets || walletTheme);
     const resolvedAssets = useMemo(() => (hasConfig ? mergeCordyConfig({ assets, config, evm, nonEvm, non_evm, bridge, wallets, walletTheme }) : undefined), [hasConfig, assets, config, evm, nonEvm, non_evm, bridge, wallets, walletTheme]);
+    const [isCompactViewport, setIsCompactViewport] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 790px)").matches);
+    useEffect(() => {
+        const mediaQuery = window.matchMedia("(max-width: 790px)");
+        const updateViewport = () => setIsCompactViewport(mediaQuery.matches);
+        mediaQuery.addEventListener("change", updateViewport);
+        return () => mediaQuery.removeEventListener("change", updateViewport);
+    }, []);
     if (resolvedAssets)
         configureCordyAssets({ assets: resolvedAssets });
     setConsPath(consPath);
@@ -34,9 +41,9 @@ export default function ProvidersClientWrapper({ children, assets, config, evm, 
         ]));
         return getConfig(customChains, {
             walletConnectProjectId: resolvedAssets?.walletConnectProjectId,
-            showWalletConnectQrModal: resolvedAssets?.walletTheme === "theme-2",
+            showWalletConnectQrModal: resolvedAssets?.walletTheme === "theme-2" || isCompactViewport,
         });
-    }, [resolvedAssets?.networks, resolvedAssets?.walletConnectProjectId, resolvedAssets?.walletTheme]);
+    }, [resolvedAssets?.networks, resolvedAssets?.walletConnectProjectId, resolvedAssets?.walletTheme, isCompactViewport]);
     useEffect(() => setActiveWagmiConfig(walletConfig), [walletConfig]);
     return _jsx(WalletProviders, { config: walletConfig, consPath: consPath, solanaChain: `solana:${resolvedAssets?.solanaNetwork?.cluster ?? "mainnet"}`, children: children });
 }
