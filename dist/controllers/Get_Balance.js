@@ -96,9 +96,9 @@ export async function readTokenBalance(address, options = {}) {
     };
 }
 /** @deprecated Use `cordy.balance({ asset })` for an explicit success or error result. */
-export default async function getTokenBalance(address, decimals) {
+export default async function getTokenBalance(address, decimals, expectedChainId) {
     try {
-        const result = await readTokenBalance(address, { decimals });
+        const result = await readTokenBalance(address, { decimals, expectedChainId });
         return { balance: result.balance, symbol: result.symbol };
     }
     catch (error) {

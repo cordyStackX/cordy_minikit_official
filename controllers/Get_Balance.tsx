@@ -122,9 +122,10 @@ export async function readTokenBalance(
 export default async function getTokenBalance(
   address: string,
   decimals?: number,
+  expectedChainId?: number,
 ): Promise<{ balance: string; symbol: string }> {
   try {
-    const result = await readTokenBalance(address, { decimals });
+    const result = await readTokenBalance(address, { decimals, expectedChainId });
     return { balance: result.balance, symbol: result.symbol };
   } catch (error) {
     console.error("Error fetching token balance:", error);

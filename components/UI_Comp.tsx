@@ -379,7 +379,7 @@ export default function UI_Comp() {
 
   useEffect(() => {
     if (!consSession && evmEnabled && isConnected && address) void Get_Balance();
-  }, [evmEnabled, isConnected, address, consSession]);
+  }, [evmEnabled, isConnected, address, chain?.id, consSession]);
 
   useEffect(() => {
     if (!consSession && stellarEnabled && stellarWallet.address) void loadStellarBalance(stellarWallet.address);
@@ -407,7 +407,7 @@ export default function UI_Comp() {
 
   const Get_Balance = async () => {
     if (!address) return;
-    const result = await getTokenBalance(address);
+    const result = await getTokenBalance(address, undefined, chain?.id);
     setBalance(result.balance);
     setSymbol(result.symbol);
   };

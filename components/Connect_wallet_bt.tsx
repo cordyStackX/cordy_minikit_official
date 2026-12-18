@@ -38,7 +38,7 @@ export default function ConnectWalletBT({
   const { openModal } = useWalletModal();
   const { stellarWallet, setStellarWallet } = useStellarWallet();
   const solana = useSolanaWallet();
-  const { isConnected, address } = useAccount();
+  const { isConnected, address, chain } = useAccount();
   const [balance, setBalance] = useState("");
   const [symbol, setSymbol] = useState("");
   const [solanaBalance, setSolanaBalance] = useState("");
@@ -59,11 +59,11 @@ export default function ConnectWalletBT({
 
   useEffect(() => {
     if (cons_session || !isConnected || !address) return;
-    void getTokenBalance(address).then(({ balance: nextBalance, symbol: nextSymbol }) => {
+    void getTokenBalance(address, undefined, chain?.id).then(({ balance: nextBalance, symbol: nextSymbol }) => {
       setBalance(nextBalance);
       setSymbol(nextSymbol);
     });
-  }, [address, isConnected, cons_session]);
+  }, [address, chain?.id, isConnected, cons_session]);
 
   useEffect(() => {
     if (!stellarWallet.address || cons_session) return;
