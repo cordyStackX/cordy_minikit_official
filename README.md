@@ -67,8 +67,8 @@ under `bridge.routes[]`.
 </p>
 
 <div align="center">
-  <img src="https://raw.githubusercontent.com/cordyStackX/cordy_minikit_official/refs/heads/main/assets/demo1.png" alt="Cordy Minikit wallet connection interface" width="31%" />
-  <img src="https://raw.githubusercontent.com/cordyStackX/cordy_minikit_official/refs/heads/main/assets/demo2.png" alt="Cordy Minikit EVM wallet interface" width="31%" />
+  <img src="https://raw.githubusercontent.com/cordyStackX/cordy_minikit_official/refs/heads/main/assets/demo_1.png" alt="Cordy Minikit EVM wallet connection interface" width="31%" />
+  <img src="https://raw.githubusercontent.com/cordyStackX/cordy_minikit_official/refs/heads/main/assets/demo_2.png" alt="Cordy Minikit Stellar and Solana wallet interface" width="31%" />
 </div>
 
 <p align="center">
