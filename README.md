@@ -56,9 +56,11 @@ flowchart LR
 
 ```
 
-Native currencies belong to `networks[].nativeCurrency`; ERC-20 contracts
-belong under `evm["<chainId>"]`; bridge directions and contract details belong
-under `bridge.routes[]`.
+Native EVM currencies belong to `networks[].nativeCurrency` and ERC-20 contracts
+belong under `evm["<chainId>"]` (in `evm.json` or `assets.json`); Stellar
+(`stellarNetwork`, `stellar[]`) and Solana (`solanaNetwork`, `solana[]`) belong
+in `non_evm.json` (or `assets.json`); bridge directions and contract details
+belong under `routes[]` in `bridge.json` (or `bridge.routes[]` in `assets.json`).
 
 <p align="center">
   <a href="https://badge.socket.dev/npm/package/@cordystackx/cordy_minikit/3.5.0">
