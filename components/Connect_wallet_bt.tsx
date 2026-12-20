@@ -128,11 +128,12 @@ export default function ConnectWalletBT({
       <button
         className={className}
         onClick={() => openModal({ consSession: cons_session, navigate })}
+        disabled={cons_session && walletConnected}
         data-cons-session={cons_session ? "enabled" : undefined}
         type="button"
       >
         {cons_session
-          ? walletConnected ? "Connected" : "Connect Wallet"
+          ? walletConnected ? "Redirecting..." : "Connect Wallet"
           : activeFamily === "solana" && solana.connected && solana.address
             ? `BAL ${solanaBalance || "0"} ${solanaSymbol}`
             : activeFamily === "stellar" && stellarWallet.address

@@ -105,8 +105,8 @@ export default function ConnectWalletBT({ className, cons_session = false, navig
         window.addEventListener(STELLAR_BALANCE_REFRESH_EVENT, handler);
         return () => window.removeEventListener(STELLAR_BALANCE_REFRESH_EVENT, handler);
     }, [cons_session, setStellarWallet, stellarWallet.address]);
-    return (_jsxs(_Fragment, { children: [cons_session && navigate && _jsx(ConsSessionRedirect, { navigate: navigate }), _jsx("button", { className: className, onClick: () => openModal({ consSession: cons_session, navigate }), "data-cons-session": cons_session ? "enabled" : undefined, type: "button", children: cons_session
-                    ? walletConnected ? "Connected" : "Connect Wallet"
+    return (_jsxs(_Fragment, { children: [cons_session && navigate && _jsx(ConsSessionRedirect, { navigate: navigate }), _jsx("button", { className: className, onClick: () => openModal({ consSession: cons_session, navigate }), disabled: cons_session && walletConnected, "data-cons-session": cons_session ? "enabled" : undefined, type: "button", children: cons_session
+                    ? walletConnected ? "Redirecting..." : "Connect Wallet"
                     : activeFamily === "solana" && solana.connected && solana.address
                         ? `BAL ${solanaBalance || "0"} ${solanaSymbol}`
                         : activeFamily === "stellar" && stellarWallet.address

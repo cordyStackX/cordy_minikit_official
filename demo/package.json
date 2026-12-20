@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@cordystackx/cordy_minikit": "github:cordyStackX/cordy_minikit_official",
-    "@tanstack/react-query": "^5.108.7",
+    "@tanstack/react-query": "^5.108.9",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0"
