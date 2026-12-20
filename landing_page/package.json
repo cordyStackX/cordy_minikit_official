@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@cordystackx/cordy_minikit": "github:cordyStackX/cordy_minikit_official",
-    "@next/third-parties": "^16.5.2",
+    "@next/third-parties": "^16.5.3",
     "next": "16.4.5",
     "react": "19.3.0",
     "react-dom": "19.3.0"
