@@ -1,7 +1,7 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useState, ReactNode, Dispatch, SetStateAction } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { WagmiProvider, type Config } from "wagmi";
+import { useAccount, WagmiProvider, type Config } from "wagmi";
 import { config } from "./config/walletConfig";
 import { UI_Comp } from "./components";
 import type { ConsSignedResult } from "./client/authTypes";
@@ -164,36 +164,85 @@ export default function WalletProviders({ children, config: walletConfig = confi
 }
 
 function WalletSessionDisconnectWatcher({ consPath, enabled }: { consPath: string; enabled: boolean }) {
-  const { stellarWallet, clearStellarWallet } = useStellarWallet();
-  const [authenticated, setAuthenticated] = useState(false);
+  const { stellarWallet, setStellarWallet, clearStellarWallet } = useStellarWallet();
+  const solana = useSolanaWallet();
+  const { isConnected, address: evmAddress } = useAccount();
+  const { setAuthError, openModal } = useWalletModal();
+  const [sessionIdentity, setSessionIdentity] = useState<{ address: string; chain: "evm" | "stellar" | "solana" } | null>(null);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) {
+      setSessionIdentity(null);
+      return;
+    }
     let active = true;
-    void fetch(getConsUrl("session", consPath), { credentials: "same-origin", cache: "no-store" })
-      .then((response) => response.json())
-      .then((body) => { if (active) setAuthenticated(body?.success === true); })
-      .catch(() => { if (active) setAuthenticated(false); });
-    const markAuthenticated = () => setAuthenticated(true);
-    const markCleared = () => setAuthenticated(false);
-    window.addEventListener("cordy:cons-session-authenticated", markAuthenticated);
+    const loadSession = () => {
+      void fetch(getConsUrl("session", consPath), { credentials: "same-origin", cache: "no-store" })
+        .then((response) => response.json())
+        .then((body) => {
+          if (!active) return;
+          if (body?.success === true && typeof body?.address === "string" && (body?.chain === "evm" || body?.chain === "stellar" || body?.chain === "solana")) {
+            setSessionIdentity({ address: body.address, chain: body.chain });
+          } else {
+            setSessionIdentity(null);
+          }
+        })
+        .catch(() => { if (active) setSessionIdentity(null); });
+    };
+    loadSession();
+    const markCleared = () => setSessionIdentity(null);
+    window.addEventListener("cordy:cons-session-authenticated", loadSession);
     window.addEventListener("cordy:cons-session-cleared", markCleared);
     return () => {
       active = false;
-      window.removeEventListener("cordy:cons-session-authenticated", markAuthenticated);
+      window.removeEventListener("cordy:cons-session-authenticated", loadSession);
       window.removeEventListener("cordy:cons-session-cleared", markCleared);
     };
   }, [consPath, enabled]);
 
   useEffect(() => {
+    if (!sessionIdentity) return;
+    const mismatchMessage = "Connected wallet address does not match the current login session. Please log out and sign in again.";
+    const activeAddress = sessionIdentity.chain === "evm"
+      ? (isConnected ? evmAddress : undefined)
+      : sessionIdentity.chain === "stellar"
+        ? stellarWallet.address
+        : (solana.connected ? solana.address : undefined);
+    if (!activeAddress) return;
+    const matches = sessionIdentity.chain === "evm"
+      ? activeAddress.toLowerCase() === sessionIdentity.address.toLowerCase()
+      : activeAddress === sessionIdentity.address;
+    if (!matches) {
+      openModal({ consSession: false });
+      setAuthError(mismatchMessage);
+    } else {
+      setAuthError((current) => (current === mismatchMessage ? undefined : current));
+    }
+  }, [evmAddress, isConnected, openModal, sessionIdentity, setAuthError, solana.address, solana.connected, stellarWallet.address]);
+
+  useEffect(() => {
     if (!stellarWallet.address) return;
     const watcher = new WatchWalletChanges();
-    watcher.watch(({ address, error }) => {
-      if (error || address || !stellarWallet.address) return;
-      clearStellarWallet();
+    watcher.watch(({ address, network, error }) => {
+      if (error || !stellarWallet.address) return;
+      if (!address) {
+        clearStellarWallet();
+        return;
+      }
+      if (address !== stellarWallet.address) {
+        if (typeof window !== "undefined") {
+          window.localStorage.setItem(ACTIVE_WALLET_SESSION_KEY, "stellar");
+        }
+        setStellarWallet((current) => ({
+          ...current,
+          address,
+          ...(network ? { network } : {}),
+          balance: undefined,
+        }));
+      }
     });
     return () => watcher.stop();
-  }, [clearStellarWallet, stellarWallet.address]);
+  }, [clearStellarWallet, setStellarWallet, stellarWallet.address]);
 
   return null;
 }
