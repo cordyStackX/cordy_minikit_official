@@ -4,6 +4,7 @@ export { useWalletModal } from "./wagmi__providers";
 export { ConnectWalletBT } from "./components";
 export { CordyStackTrans, CordyStackTransStellar, useWalletStatus, useDisconnectWallets, WalletButton, StellarWalletButton, SolanaWalletButton, BridgeEvmWalletModal, bridgeRequestNeedsEvmWallet, useBridgeEvmWallet } from "./controllers";
 export type { BridgeEvmWalletModalProps, BridgeEvmWalletRequest, UseBridgeEvmWalletOptions } from "./controllers";
+export type { CordyTxHistoryEntry } from "./controllers/pulsarTxHistory";
 export { cordy, cons_verify, cons_disconnect } from "./client";
 export { cordy_fetch_bridge_vault } from "./client/bridgeVaultApi";
 export type { CordyBridgeVaultRecord } from "./client/bridgeVaultTypes";

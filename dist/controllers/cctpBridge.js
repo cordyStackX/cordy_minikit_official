@@ -6,6 +6,7 @@ import { getNetworkDetails, requestAccess, signTransaction as freighterSignTrans
 import { getActiveConsWallet, getActiveSolanaAddress, getConfiguredEvmAssets, getCordyRuntimeConfig, isCordyWalletEnabled } from "../client/runtimeConfig";
 import { cordy_fetchBridgeVaultRecords, cordy_findBridgeVaultRecord, cordy_prepareBridgeVault, cordy_removeBridgeVaultRecord, cordy_storeBridgeVaultRecord } from "../client/bridgeVaultApi";
 import { getActiveWagmiConfig } from "../config/walletConfig";
+import { trackEvmTransactionWithPulsar } from "./pulsarEvmTracker";
 import { preflightSolanaCctpDestination, solanaCctpBurn, solanaCctpBurnFailed, solanaCctpReceive, validateSolanaCctpWallet } from "./solanaCctp";
 export async function disconnectCctpEvmWallets() {
     const walletConfig = getActiveWagmiConfig();
@@ -860,10 +861,14 @@ async function finishCctpEvmMint(burnHash, source, destination, destinationWalle
         catch { /* Keep the persistent pre-submit lock if storage becomes unavailable. */ }
         let receipt;
         try {
-            receipt = await waitForReplaceableEvmTransaction(mintTransaction, startBlock);
+            receipt = await trackEvmTransactionWithPulsar({
+                hash: mintTransaction.hash,
+                chainId: destination.chainId,
+                label: "EVM CCTP mint",
+            });
         }
         catch (error) {
-            if (error instanceof EvmTransactionCancelledError) {
+            if (error instanceof EvmTransactionCancelledError || (error instanceof Error && error.message.includes("was cancelled in the wallet"))) {
                 try {
                     window.localStorage.removeItem(lockKey);
                 }
@@ -892,7 +897,7 @@ async function finishCctpEvmMint(burnHash, source, destination, destinationWalle
             }
             catch { /* The receipt hash is still returned to the caller below. */ }
         }
-        if (!receipt || receipt.status !== 1)
+        if (receipt.status !== "success")
             throw new Error("EVM CCTP mint transaction failed.");
         try {
             window.localStorage.removeItem(lockKey);
@@ -1272,10 +1277,14 @@ export async function cctpBridge(amount, from, to, recipient, route) {
     }
     let receipt;
     try {
-        receipt = await waitForReplaceableEvmTransaction(transaction, burnStartBlock);
+        receipt = await trackEvmTransactionWithPulsar({
+            hash: transaction.hash,
+            chainId: source.chainId,
+            label: "EVM CCTP burn",
+        });
     }
     catch (error) {
-        if (error instanceof EvmTransactionCancelledError) {
+        if (error instanceof EvmTransactionCancelledError || (error instanceof Error && error.message.includes("was cancelled in the wallet"))) {
             if (recovery) {
                 removeStellarCctpRecoveryRecord(recovery.burnTransactionHash);
                 await removeBridgeVaultRecord(recovery.burnTransactionHash);
@@ -1311,7 +1320,7 @@ export async function cctpBridge(amount, from, to, recipient, route) {
         }
         throw new Error("CCTP burn receipt was not available.");
     }
-    if (receipt.status !== 1) {
+    if (receipt.status !== "success") {
         if (recovery) {
             removeStellarCctpRecoveryRecord(recovery.burnTransactionHash);
             await removeBridgeVaultRecord(recovery.burnTransactionHash);

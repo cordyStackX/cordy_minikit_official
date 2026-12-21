@@ -4,6 +4,7 @@ import { getConsUrl } from "./consRuntime";
 import { setActiveSolanaAddress } from "./runtimeConfig";
 import { disconnect as disconnectVarial } from "@stellar/varial-sdk";
 import { cordy_fetch_bridge_vault } from "./bridgeVaultApi";
+import { clearCordyTxHistory, getCordyTxHistory } from "../controllers/pulsarTxHistory";
 const STELLAR_WALLET_STORAGE_KEY = "cordy_minikit_stellar_wallet";
 const STELLAR_WALLET_SOURCE_KEY = "cordy_minikit_stellar_wallet_source";
 const SOLANA_WALLET_STORAGE_KEY = "cordy_minikit_solana_wallet";
@@ -92,4 +93,6 @@ export const cordy = {
     bridge: cordy_bridge,
     burn_recovery: cordy_burn_recovery,
     fetch_bridge_vault: cordy_fetch_bridge_vault,
+    tx_history: getCordyTxHistory,
+    tx_clearHistory: clearCordyTxHistory,
 };

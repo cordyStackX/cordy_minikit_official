@@ -5,6 +5,7 @@ import { getConsUrl } from "./consRuntime";
 import { setActiveSolanaAddress } from "./runtimeConfig";
 import { disconnect as disconnectVarial } from "@stellar/varial-sdk";
 import { cordy_fetch_bridge_vault } from "./bridgeVaultApi";
+import { clearCordyTxHistory, getCordyTxHistory } from "../controllers/pulsarTxHistory";
 
 export type ConsVerifyResult = {
   success: boolean;
@@ -111,4 +112,6 @@ export const cordy = {
   bridge: cordy_bridge,
   burn_recovery: cordy_burn_recovery,
   fetch_bridge_vault: cordy_fetch_bridge_vault,
+  tx_history: getCordyTxHistory,
+  tx_clearHistory: clearCordyTxHistory,
 };

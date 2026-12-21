@@ -35,6 +35,8 @@ The package does not create wallet accounts or guarantee liquidity or bridge del
 - `cordy.bridge()` — choose a configured EVM validator or EVM↔Stellar/Solana CCTP route with `routeId`, then choose its direction. EVM validator delivery is asynchronous; CCTP destination delivery may require a later recovery call and wallet signature.
 - `cordy.burn_recovery()` — resume a saved CCTP burn after attestation is available.
 - `cordy.fetch_bridge_vault()` — list browser-local CCTP recovery records for the active connected wallet.
+- `cordy.tx_history()` — read persisted EVM and Solana transaction history tracked by Pulsar.
+- `cordy.tx_clearHistory()` — clear persisted Pulsar transaction history.
 
 EVM assets are grouped by numeric chain ID under `assets.evm`. Native EVM
 currencies are defined only by `assets.networks[].nativeCurrency`. The SDK

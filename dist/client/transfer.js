@@ -9,6 +9,8 @@ import { getActiveWagmiConfig } from "../config/walletConfig";
 import { readTokenBalance } from "../controllers/Get_Balance";
 import loadStellarBalance from "../controllers/loadStellarBalance";
 import { cctpBridge, cctpIsEvmBurnFailed, cctpIsEvmToEvmAttestationReady, cctpIsSolanaBurnFailed, cctpIsStellarBurnFailed, cctpIsStellarToEvmAttestationReady, cctpRecoverBurn, cctpResumeEvmToEvm, cctpResumeEvmToSolana, cctpResumeEvmToStellar, cctpResumeStellarToEvm, disconnectCctpEvmWallets, getStellarCctpRecoveryRecords, removeStellarCctpRecoveryRecord } from "../controllers/cctpBridge";
+import { trackEvmTransactionWithPulsar } from "../controllers/pulsarEvmTracker";
+import { trackSolanaTransactionWithPulsar } from "../controllers/pulsarSolanaTracker";
 import tokenAbi from "../config/ERC20_ABI.json";
 import { setCordyRuntimeConfig } from "./runtimeConfig";
 import { cordy_findBridgeVaultRecord, cordy_removeBridgeVaultRecord } from "./bridgeVaultApi";
@@ -407,8 +409,12 @@ async function bridgeEvm(amount, from, to, recipient, options = {}) {
     }
     const bridge = new Contract(bridgeAddress, BOT_BRIDGE_ABI, signer);
     const transaction = await bridge.deposit(destinationChainId, route.resourceId, recipient, amountIn);
-    const receipt = await transaction.wait();
-    if (!receipt || receipt.status !== 1)
+    const receipt = await trackEvmTransactionWithPulsar({
+        hash: transaction.hash,
+        chainId,
+        label: "EVM bridge deposit",
+    });
+    if (receipt.status !== "success")
         throw new Error("The source-chain bridge deposit failed.");
     return {
         success: true,
@@ -987,8 +993,12 @@ async function transferEvm(amount, recipient, requestedSymbol, networkSelector) 
             to: recipient,
             value: parseUnits(amount, tokenConfig.decimals),
         });
-        const receipt = await transaction.wait();
-        if (!receipt || receipt.status !== 1)
+        const receipt = await trackEvmTransactionWithPulsar({
+            hash: transaction.hash,
+            chainId,
+            label: "Native EVM transfer",
+        });
+        if (receipt.status !== "success")
             throw new Error("Native EVM transfer did not complete successfully.");
         return { success: true, asset: tokenConfig.symbol, network: "evm", transactionHash: receipt.hash || transaction.hash };
     }
@@ -1019,8 +1029,12 @@ async function transferEvm(amount, recipient, requestedSymbol, networkSelector) 
         throw new Error(`Insufficient ${balance.symbol} balance for this transfer.`);
     const writeToken = new Contract(contractAddress, tokenAbi, signer);
     const transaction = await writeToken.transfer(recipient, value);
-    const receipt = await transaction.wait();
-    if (!receipt || receipt.status !== 1)
+    const receipt = await trackEvmTransactionWithPulsar({
+        hash: transaction.hash,
+        chainId,
+        label: "EVM token transfer",
+    });
+    if (receipt.status !== "success")
         throw new Error("EVM transfer did not complete successfully.");
     return { success: true, asset: balance.symbol, network: "evm", transactionHash: receipt.hash || transaction.hash };
 }
@@ -1190,6 +1204,12 @@ async function swapSolanaJupiter(amount, fromSymbol, toSymbol, tolerancePercent,
     if (!executeResponse.ok || execution.status !== "Success" || !execution.signature) {
         throw new Error(execution.errorMessage || execution.error || "Jupiter could not complete the Solana swap.");
     }
+    await trackSolanaTransactionWithPulsar({
+        signature: execution.signature,
+        rpcUrl: configuredAssets?.solanaNetwork?.rpcUrl || DEFAULT_SOLANA_RPC_URLS[cluster],
+        cluster,
+        label: `Solana ${fromAsset.symbol} → ${toAsset.symbol} swap`,
+    });
     return {
         success: true,
         network: "solana",
@@ -1242,6 +1262,12 @@ async function swapSolanaOrca(amount, fromSymbol, toSymbol, tolerancePercent, cl
     const quote = await swapQuoteByInputToken(pool, inputMint, inputAmount, slippage, ORCA_WHIRLPOOL_PROGRAM_ID.toBase58(), context.fetcher);
     const transaction = await pool.swap(quote, wallet.publicKey);
     const signature = await transaction.buildAndExecute();
+    await trackSolanaTransactionWithPulsar({
+        signature,
+        rpcUrl: configuredAssets?.solanaNetwork?.rpcUrl || DEFAULT_SOLANA_RPC_URLS[cluster],
+        cluster,
+        label: `Solana ${fromAsset.symbol} → ${toAsset.symbol} swap`,
+    });
     return {
         success: true,
         network: "solana",
@@ -1364,9 +1390,12 @@ async function transferSolana(amount, recipient, requestedSymbol) {
     }
     const signed = await wallet.signTransaction(transaction);
     const signature = await connection.sendRawTransaction(signed.serialize());
-    const confirmation = await connection.confirmTransaction({ ...latestBlockhash, signature }, "confirmed");
-    if (confirmation.value.err)
-        throw new Error(`Solana transfer failed on ${cluster}: ${JSON.stringify(confirmation.value.err)}`);
+    await trackSolanaTransactionWithPulsar({
+        signature,
+        rpcUrl,
+        cluster,
+        label: `Solana ${asset.symbol} transfer`,
+    });
     return { success: true, asset: asset.symbol, network: "solana", transactionHash: signature };
 }
 /** Read the full-precision balance for the active wallet and selected asset. */
@@ -1611,8 +1640,12 @@ async function swapEvm(amount, fromSymbol, toSymbol, tolerancePercent, options =
             ], overrides)
             : await router.getFunction("exactInputSingle").send(params, overrides);
     }
-    const receipt = await transaction.wait();
-    if (!receipt || receipt.status !== 1)
+    const receipt = await trackEvmTransactionWithPulsar({
+        hash: transaction.hash,
+        chainId,
+        label: `${fromSymbol} to ${toSymbol} swap`,
+    });
+    if (receipt.status !== "success")
         throw new Error(`The ${fromSymbol} to ${toSymbol} swap failed on ${networkName}.`);
     return {
         success: true,

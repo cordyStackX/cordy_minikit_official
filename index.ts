@@ -27,6 +27,7 @@ export {
 export type { BridgeEvmWalletModalProps, BridgeEvmWalletRequest, UseBridgeEvmWalletOptions } from "./controllers";
 
 // Client-side JWT session helpers (safe for browser imports).
+export type { CordyTxHistoryEntry } from "./controllers/pulsarTxHistory";
 export { cordy, cons_verify, cons_disconnect } from "./client";
 export { cordy_fetch_bridge_vault } from "./client/bridgeVaultApi";
 export type { CordyBridgeVaultRecord } from "./client/bridgeVaultTypes";

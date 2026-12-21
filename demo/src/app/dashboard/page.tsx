@@ -501,6 +501,26 @@ console.log(result.network, result.balance, result.asset);`}</pre>
       <section className="demo-api-card">
         <div className="demo-section-heading">
           <div>
+            <p className="demo-eyebrow">cordy.tx_history()</p>
+            <h2>EVM &amp; Solana transaction history</h2>
+          </div>
+          <span className="demo-tag">Pulsar store</span>
+        </div>
+        <p className="demo-help">Reads persisted EVM and Solana transactions tracked by Pulsar across transfers, swaps, and bridges, or clears the local history store. Available for EVM and Solana only.</p>
+        <div className="demo-button-row">
+          <button type="button" onClick={() => setResult({ title: "EVM & Solana transaction history", data: cordy.tx_history() })} disabled={busy}>
+            Read TX history
+          </button>
+          <button type="button" onClick={() => { cordy.tx_clearHistory(); setResult({ title: "EVM & Solana transaction history", data: { cleared: true, entries: cordy.tx_history() } }); }} disabled={busy}>
+            Clear TX history
+          </button>
+        </div>
+        <pre className="demo-code">{`const history = cordy.tx_history();\ncordy.tx_clearHistory();`}</pre>
+      </section>
+
+      <section className="demo-api-card">
+        <div className="demo-section-heading">
+          <div>
             <p className="demo-eyebrow">cordy.fetch_bridge_vault()</p>
             <h2>LocalStorage recovery vault</h2>
           </div>

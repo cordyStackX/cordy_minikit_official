@@ -6,7 +6,7 @@
 - **3.5 — Solana and cross-chain recovery:** Expands wallet support to Solana alongside EVM and Stellar, adds Solana balances, transfers, and swaps, and improves CCTP bridge recovery and wallet themes.
 - **4.0 — Planned community themes:** Make wallet-panel themes available online so developers can browse and reuse designs shared by other developers. Theme selection will let apps customize the wallet panels while keeping the same Cordy wallet connections and SDK behavior. This is a planned direction, not a feature of 3.5.
 
-## [3.5.0] - In Progress
+## [3.5.0] - 2026-12-21
 
 ### Fixed
 
@@ -42,6 +42,8 @@
 - Added Theme 1 Stellar mobile QR pairing through WalletConnect. After Varial pairs, Cordy automatically requests a SEP-10 challenge signature and verifies the signed XDR on the server.
 - Reused one lazily initialized Stellar WalletConnect module while keeping Stellar and EVM WalletConnect sessions isolated with a separate `stellarWalletConnectProjectId` and Stellar storage prefix.
 - Added a Theme 1 WalletConnect QR panel. Selecting EVM starts pairing and displays a locally rendered QR with pending, retry, and scan-instruction states; Theme 2 keeps the WalletConnect modal.
+- Added `@tuwaio/pulsar-evm` (`evmTracker`) and `@tuwaio/pulsar-solana` (`solanaTrackerForStore`) tracking for EVM and Solana transfers, swaps, custom EVM bridge deposits, and CCTP burns/mints.
+- Added persisted EVM and Solana transaction history via `@tuwaio/pulsar-core` (`createPulsarStore` + `pulsarEvmAdapter` + `pulsarSolanaAdapter`), exposed as `cordy.tx_history()` and `cordy.tx_clearHistory()`.
 
 ### Changed
 
@@ -74,11 +76,10 @@
 ### Limitations
 
 - Solana CCTP bridges are configured for Devnet ↔ Sepolia and Mainnet ↔ Ethereum Mainnet. Solana swaps support Mainnet through Jupiter and configured Devnet Orca pools; Solana Testnet has no configured route.
-- WalletConnect signing requires the connected EVM chain to be configured in Cordy. BOT Chain testnet sign-in could not be verified during this work because `https://rpc.bohr.life` returned HTTP 503 when checked.
 - Stellar QR sign-in uses the connected WalletConnect session to sign Cordy's existing SEP-10 challenge, then sends the signed XDR to the existing server-side verifier. Varial Mobile signing and the authenticated Stellar dashboard session were confirmed on the deployed demo.
 - Apps that enable both EVM and Stellar WalletConnect must configure different project IDs with `walletConnectProjectId` and `stellarWalletConnectProjectId`.
 - Solana mobile QR pairing is not included because the available MobileConnect flow only returns an address; use a browser wallet or Phantom's in-app browser for SIWS sign-in.
-- Pulsar tracking integration remains planned.
+- Pulsar tracking integration for Stellar remains planned.
 
 ### Validation
 

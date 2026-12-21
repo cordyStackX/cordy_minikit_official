@@ -7,6 +7,7 @@ import {
 } from "@solana/spl-token";
 import { Connection, Keypair, PublicKey, SystemProgram, Transaction, TransactionInstruction } from "@solana/web3.js";
 import { getActiveSolanaAddress } from "../client/runtimeConfig";
+import { trackSolanaTransactionWithPulsar } from "./pulsarSolanaTracker";
 
 const MESSAGE_TRANSMITTER_PROGRAM_ID = new PublicKey("CCTPV2Sm4AdWt5296sk4P66VBZ7bEhcARwFaaS9YPbeC");
 const TOKEN_MESSENGER_MINTER_PROGRAM_ID = new PublicKey("CCTPV2vPZJS2u2BBsUoscuikbYjnpFmbFsvVuJdgUMQe");
@@ -130,44 +131,23 @@ async function submitSolanaTransaction(connection: Connection, signer: ReturnTyp
     }
     await onSubmitted?.(signature);
     try {
-      let confirmation: Awaited<ReturnType<Connection["confirmTransaction"]>> | undefined;
-      let websocketError: unknown;
-      let timeout: ReturnType<typeof setTimeout> | undefined;
-      try {
-        confirmation = await Promise.race([
-          connection.confirmTransaction({ ...latest, signature }, "confirmed"),
-          new Promise<never>((_, reject) => {
-            timeout = setTimeout(() => reject(new Error("Timed out waiting for Solana websocket confirmation.")), 15_000);
-          }),
-        ]);
-      } catch (error) {
-        websocketError = error;
-      } finally {
-        if (timeout !== undefined) clearTimeout(timeout);
-      }
-      if (confirmation?.value.err) throw new Error(`Solana CCTP transaction failed: ${JSON.stringify(confirmation.value.err)}`);
-      if (confirmation) return signature;
-
-      // Some wallet/RPC combinations submit the transaction successfully but
-      // never deliver the websocket confirmation. Fall back to HTTP status.
-      for (let statusAttempt = 0; statusAttempt < 30; statusAttempt += 1) {
-        const statuses = await connection.getSignatureStatuses([signature], { searchTransactionHistory: true });
-        const status = statuses.value[0];
-        if (status?.err) throw new Error(`Solana CCTP transaction failed: ${JSON.stringify(status.err)}`);
-        if (status?.confirmationStatus === "confirmed" || status?.confirmationStatus === "finalized") return signature;
-        await new Promise((resolve) => setTimeout(resolve, 2000));
-      }
-      if (isExpired(websocketError)) {
-        lastError = websocketError;
+      await trackSolanaTransactionWithPulsar({
+        signature,
+        rpcUrl: connection.rpcEndpoint,
+        cluster: connection.rpcEndpoint.includes("mainnet")
+          ? "mainnet"
+          : connection.rpcEndpoint.includes("testnet")
+            ? "testnet"
+            : "devnet",
+        label: "Solana CCTP transaction",
+      });
+      return signature;
+    } catch (error) {
+      if (isExpired(error)) {
+        lastError = error;
         if (attempt < 2) continue;
       }
       throw new Error(`Solana transaction ${signature} was submitted, but confirmation is still pending. Check this signature in the Solana explorer before retrying.`);
-    } catch (error) {
-      if (attempt < 2 && isExpired(error)) {
-        lastError = error;
-        continue;
-      }
-      throw error;
     }
   }
   throw new Error(`The wallet approval took too long and the transaction expired. Try again and approve within a minute. ${lastError instanceof Error ? lastError.message : ""}`);

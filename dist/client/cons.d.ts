@@ -1,5 +1,6 @@
 import { configureCordyAssets, cordy_balance, cordy_bridge, cordy_burn_recovery, cordy_swap, cordy_transfer } from "./transfer";
 import { cordy_fetch_bridge_vault } from "./bridgeVaultApi";
+import { clearCordyTxHistory, getCordyTxHistory } from "../controllers/pulsarTxHistory";
 export type ConsVerifyResult = {
     success: boolean;
     authenticated: boolean;
@@ -30,5 +31,7 @@ export declare const cordy: {
     bridge: typeof cordy_bridge;
     burn_recovery: typeof cordy_burn_recovery;
     fetch_bridge_vault: typeof cordy_fetch_bridge_vault;
+    tx_history: typeof getCordyTxHistory;
+    tx_clearHistory: typeof clearCordyTxHistory;
 };
 //# sourceMappingURL=cons.d.ts.map

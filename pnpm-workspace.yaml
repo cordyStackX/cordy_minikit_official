@@ -3,8 +3,10 @@ packages:
 
 allowBuilds:
   '@reown/appkit': false
+  bigint-buffer: true
   bufferutil: true
   protobufjs: true
+  secp256k1: true
   sharp: true
   utf-8-validate: true
 
