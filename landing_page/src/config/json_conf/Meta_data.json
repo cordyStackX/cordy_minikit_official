@@ -1,8 +1,8 @@
 {
     "title" : "Cordy Minikit — Build wallet experiences from every angle",
-    "description" : "A TypeScript toolkit for connecting supported EVM, Stellar, and Solana wallets, reading balances, transferring assets, and building onchain experiences. Some network and bridge configurations are still under development.",
+    "description" : "TypeScript toolkit to connect EVM, Stellar and Solana wallets, read balances, transfer assets and bridge. Some setups still in development.",
     "domain__links": "https://cordy-minikit.vercel.app/",
-    "openGraph": "https://cordy-minikit.vercel.app/image.png",
+    "openGraph": "https://cordy-minikit.vercel.app/seo.jpeg",
     "openGraphSvg": "https://cordy-minikit.vercel.app/cordy-logo.svg",
     "site_name" : "Cordy Minikit",
     "wallet__connect_PRID": {

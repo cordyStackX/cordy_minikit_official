@@ -675,6 +675,8 @@ export function CctpBridgeActions({ amount, burnTransactionHash }: {
               <a href="https://github.com/cordyStackX/cordy_minikit_official/tree/main/docs" target="_blank" rel="noreferrer">Full documentation <ExternalIcon /></a>
               <a href="https://dev-docs.botchain.ai/docs/Developers/quick-guide/" target="_blank" rel="noreferrer">BOT Chain Developer Quick Guide <ExternalIcon /></a>
               <a href="https://pulsar.docs.tuwa.io/" target="_blank" rel="noreferrer">Pulsar Developer Quick Guide <ExternalIcon /></a>
+              <a href="https://developers.stellar.org/docs/build" target="_blank" rel="noreferrer">Stellar Developer Quick Guide <ExternalIcon /></a>
+              <a href="https://solana.com/developers/docs" target="_blank" rel="noreferrer">Solana Developer Quick Guide <ExternalIcon /></a>
               <a href="https://github.com/cordyStackX/cordy_minikit_official/blob/main/CHANGELOG.md" target="_blank" rel="noreferrer">Changelog <ExternalIcon /></a>
             </div>
           </section>
