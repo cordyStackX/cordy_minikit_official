@@ -9,6 +9,7 @@ const sections = [
   { id: "configuration", label: "Configure assets" },
   { id: "authentication", label: "Wallet sign-in" },
   { id: "wallet-checks", label: "Check session" },
+  { id: "tx-history", label: "Transaction history" },
   { id: "use-functions", label: "Use the functions" },
   { id: "balance", label: "Read balances" },
   { id: "transfer", label: "Transfer assets" },
@@ -80,6 +81,7 @@ export default function DocsHome() {
           <a className="sidebar-item" href="#configuration">Configure assets</a>
           <a className="sidebar-item" href="#authentication">Wallet sign-in</a>
           <a className="sidebar-item" href="#wallet-checks">Check session</a>
+          <a className="sidebar-item" href="#tx-history">Transaction history</a>
           <a className="sidebar-item" href="#use-functions">Use the functions</a>
           <a className="sidebar-item" href="#balance">Read balances</a>
           <a className="sidebar-item" href="#transfer">Transfer assets</a>
@@ -435,6 +437,20 @@ if (wallet.authenticated) {
 }`}</CodeBlock>
             <h3>Reactive session state with the optional hook</h3>
             <CodeBlock language="tsx">{`const { loading, authenticated, address, chain } = useConsSession();`}</CodeBlock>
+          </section>
+
+          <section id="tx-history" className="article-section">
+            <h2>Transaction history</h2>
+            <p>Cordy tracks <strong>EVM and Solana</strong> transactions with Pulsar (transfers, swaps, custom EVM bridge deposits, and CCTP burns/mints) and persists them locally in the browser, scoped to the active connected wallet. Stellar is not included yet.</p>
+            <h3>Read history for the active wallet</h3>
+            <CodeBlock language="ts">{`import { cordy } from "@cordystackx/cordy_minikit";
+import type { CordyTxHistoryEntry } from "@cordystackx/cordy_minikit";
+
+const history: CordyTxHistoryEntry[] = cordy.tx_history();
+console.log(history);`}</CodeBlock>
+            <h3>Clear history for the active wallet</h3>
+            <CodeBlock language="ts">{`cordy.tx_clearHistory();`}</CodeBlock>
+            <p><code>cordy.tx_history()</code> returns an empty array when no wallet is connected, and only includes entries matching the active EVM or Solana wallet address. <code>cordy.tx_clearHistory()</code> removes only the entries for that active wallet.</p>
           </section>
 
           <section id="use-functions" className="article-section">
