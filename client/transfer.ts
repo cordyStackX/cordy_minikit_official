@@ -380,7 +380,8 @@ function getActiveWallet(): "evm" | "stellar" | "solana" {
   } catch {
     // Ignore invalid stale wallet state and report that no wallet is active below.
   }
-  if (selected === "stellar" && stellarAddress) return "stellar";
+  const mobileStellarSelected = window.localStorage.getItem(MOBILE_STELLAR_SOURCE_KEY) === "walletconnect";
+  if (selected === "stellar" && (stellarAddress || mobileStellarSelected)) return "stellar";
   if (selected === "solana" && getActiveSolanaAddress()) return "solana";
   if (stellarAddress) return "stellar";
   if (getActiveSolanaAddress()) return "solana";
