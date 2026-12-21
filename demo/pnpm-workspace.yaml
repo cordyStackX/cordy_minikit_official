@@ -7,3 +7,5 @@ allowBuilds:
   sharp: false
   unrs-resolver: false
   utf-8-validate: true
+minimumReleaseAgeExclude:
+  - '@cordystackx/cordy_minikit@3.5.0'
