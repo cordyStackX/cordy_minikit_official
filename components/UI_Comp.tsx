@@ -34,6 +34,17 @@ const walletRoutes: { id: WalletRoute; title: string; subtitle: string; icon: st
   { id: "non-evm", title: "Non-EVM wallets", subtitle: "Connect Stellar with Varial or a Solana wallet", icon: "✦", hint: "Stellar · Solana" },
 ];
 
+const recommendedEvmWallets = [
+  { name: "MetaMask", subtitle: "The leading self-custody wallet for Ethereum & L2s", url: "https://metamask.io/download/", iconKey: "MetaMask", badge: "Most Popular" },
+  { name: "Coinbase Wallet", subtitle: "Beginner-friendly wallet with seamless multi-chain access", url: "https://www.coinbase.com/wallet/downloads", iconKey: "Coinbase Wallet", badge: "Easy Setup" },
+  { name: "Trust Wallet", subtitle: "Trusted mobile & browser wallet for 100+ blockchains", url: "https://trustwallet.com/download", iconKey: "Trust Wallet", badge: "Mobile & Web" },
+];
+
+const recommendedNonEvmWallets = [
+  { name: "Varial", subtitle: "Fast, secure wallet built for Stellar & Soroban", url: "https://www.freighter.app/", iconKey: "Varial", network: "Stellar", badge: "Recommended" },
+  { name: "Phantom", subtitle: "Sleek, high-speed wallet for Solana & multi-chain Web3", url: links.Phantom_Download, iconKey: "Phantom", network: "Solana", badge: "Top Solana" },
+];
+
 function CordyLogo() {
   return (
     <svg viewBox="0 0 512 512" role="img" aria-label="Cordy Minikit">
@@ -72,6 +83,8 @@ export default function UI_Comp() {
   const [stellarLoading, setStellarLoading] = useState(false);
   const [stellarError, setStellarError] = useState<string | undefined>();
   const [selectedRoute, setSelectedRoute] = useState<WalletRoute | null>(null);
+  const [showGetWallet, setShowGetWallet] = useState(false);
+  const [showWalletDirectory, setShowWalletDirectory] = useState(false);
   const [walletSearch, setWalletSearch] = useState("");
   const { disconnectEVM, disconnectStellar, disconnectAll } = useDisconnectWallets();
   const signingAttempt = useRef<string | null>(null);
@@ -509,12 +522,14 @@ export default function UI_Comp() {
   const hasNonEvmWalletMatches = showStellarWallet || showPhantomWallet || filteredSolanaWallets.length > 0;
   const themeTwoStellarLayout = themeTwo && activeRoute === "non-evm" && stellarEnabled;
   const themeTwoQrLayout = themeTwo && (activeRoute === "evm" || themeTwoStellarLayout);
-  const connectorClassName = [
-    UI_Comp__css.connector,
-    !themeTwo && activeRoute === "evm" ? UI_Comp__css.evm_connector : "",
-    !themeTwo && activeRoute === "non-evm" ? UI_Comp__css.non_evm_connector : "",
-    themeTwoQrLayout ? UI_Comp__css.theme_two_qr_connector : "",
-  ].filter(Boolean).join(" ");
+  const connectorClassName = showGetWallet
+    ? [UI_Comp__css.connector, UI_Comp__css.get_wallet_connector].join(" ")
+    : [
+      UI_Comp__css.connector,
+      !themeTwo && activeRoute === "evm" ? UI_Comp__css.evm_connector : "",
+      !themeTwo && activeRoute === "non-evm" ? UI_Comp__css.non_evm_connector : "",
+      themeTwoQrLayout ? UI_Comp__css.theme_two_qr_connector : "",
+    ].filter(Boolean).join(" ");
   const walletLayoutClassName = themeTwoQrLayout
     ? UI_Comp__css.theme_two_qr_layout
     : !themeTwo && activeRoute === "evm"
@@ -561,12 +576,117 @@ export default function UI_Comp() {
           {themeTwo
             ? <div className={UI_Comp__css.header_identity}>
                 <div className={UI_Comp__css.brand_mark}><CordyLogo /></div>
-                <div><p className={UI_Comp__css.eyebrow}>WALLET ACCESS</p><h2 id="wallet-modal-title">Connect Wallet</h2></div>
+                <div><p className={UI_Comp__css.eyebrow}>WALLET ACCESS</p><h2 id="wallet-modal-title">{showGetWallet ? "Get a Wallet" : "Connect Wallet"}</h2></div>
                 <span className={UI_Comp__css.theme_version}>v{pkg.version}</span>
               </div>
-            : <div className={UI_Comp__css.header_identity}><h2 id="wallet-modal-title">Connect a Wallet</h2></div>}
-          <button className={UI_Comp__css.close_button} type="button" onClick={() => { stopWalletConnect(); closeModal(); }} aria-label="Close wallet dialog">×</button>
+            : <div className={UI_Comp__css.header_identity}><h2 id="wallet-modal-title">{showGetWallet ? "Get a Wallet" : "Connect a Wallet"}</h2></div>}
+          <button className={UI_Comp__css.close_button} type="button" onClick={() => { stopWalletConnect(); setShowGetWallet(false); setShowWalletDirectory(false); closeModal(); }} aria-label="Close wallet dialog">×</button>
         </header>
+        {showGetWallet ? (
+          <div className={UI_Comp__css.get_wallet_panel}>
+            <button
+              type="button"
+              className={UI_Comp__css.back_button}
+              onClick={() => {
+                if (showWalletDirectory) setShowWalletDirectory(false);
+                else setShowGetWallet(false);
+              }}
+            >
+              <svg aria-hidden="true" viewBox="0 0 16 16" fill="none"><path d="M10 3 5 8l5 5M5 8h8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              {showWalletDirectory ? "Back" : "Back to wallets"}
+            </button>
+            {!showWalletDirectory ? (
+              <div className={UI_Comp__css.get_wallet_showcase}>
+                <div className={UI_Comp__css.get_wallet_pillars} aria-hidden="true">
+                  <div className={`${UI_Comp__css.get_wallet_pillar} ${UI_Comp__css.pillar_metamask}`}>
+                    <span className={UI_Comp__css.pillar_icon}>
+                      <img src={(Images as Record<string, string>).MetaMask} alt="" width={34} height={34} />
+                    </span>
+                  </div>
+                  <div className={`${UI_Comp__css.get_wallet_pillar} ${UI_Comp__css.pillar_phantom}`}>
+                    <span className={UI_Comp__css.pillar_icon}>
+                      <img src={(Images as Record<string, string>).Phantom} alt="" width={34} height={34} />
+                    </span>
+                  </div>
+                  <div className={`${UI_Comp__css.get_wallet_pillar} ${UI_Comp__css.pillar_coinbase}`}>
+                    <span className={UI_Comp__css.pillar_icon}>
+                      <img src={(Images as Record<string, string>)["Coinbase Wallet"]} alt="" width={34} height={34} />
+                    </span>
+                  </div>
+                  <div className={`${UI_Comp__css.get_wallet_pillar} ${UI_Comp__css.pillar_more}`}>
+                    <span className={UI_Comp__css.pillar_icon_grid}>
+                      <img src={(Images as Record<string, string>)["Trust Wallet"]} alt="" width={16} height={16} />
+                      <img src={(Images as Record<string, string>).WalletConnect} alt="" width={16} height={16} />
+                      <img src={(Images as Record<string, string>).Varial} alt="" width={16} height={16} />
+                      <img src={(Images as Record<string, string>).Phantom} alt="" width={16} height={16} />
+                    </span>
+                  </div>
+                </div>
+                <h3>Start Exploring Web3</h3>
+                <p>Your wallet is the gateway to all things crypto, the technology that makes it possible to explore Web3 across EVM, Stellar, and Solana.</p>
+                <button
+                  type="button"
+                  className={UI_Comp__css.get_wallet_primary_cta}
+                  onClick={() => setShowWalletDirectory(true)}
+                >
+                  Choose Your First Wallet <span aria-hidden="true">→</span>
+                </button>
+              </div>
+            ) : (
+              <>
+                {evmEnabled && <section className={UI_Comp__css.get_wallet_section}>
+                  <p className={UI_Comp__css.panel_label}>POPULAR EVM WALLETS</p>
+                  <div className={UI_Comp__css.get_wallet_grid}>
+                    {recommendedEvmWallets.map((wallet) => {
+                      const icon = (Images as Record<string, string>)[wallet.iconKey];
+                      return (
+                        <a key={wallet.name} className={UI_Comp__css.get_wallet_card} href={wallet.url} target="_blank" rel="noreferrer">
+                          <span className={UI_Comp__css.get_wallet_icon}>
+                            {icon ? <img src={icon} alt="" aria-hidden="true" width={24} height={24} /> : <span className={UI_Comp__css.wallet_icon_fallback} aria-hidden="true">{wallet.name[0]}</span>}
+                          </span>
+                          <span className={UI_Comp__css.get_wallet_copy}>
+                            <span className={UI_Comp__css.get_wallet_title_row}>
+                              <strong>{wallet.name}</strong>
+                              <span className={UI_Comp__css.get_wallet_badge}>{wallet.badge}</span>
+                            </span>
+                            <small>{wallet.subtitle}</small>
+                          </span>
+                          <span className={UI_Comp__css.get_wallet_cta}>Get ↗</span>
+                        </a>
+                      );
+                    })}
+                  </div>
+                </section>}
+                {(stellarEnabled || solanaEnabled) && <section className={UI_Comp__css.get_wallet_section}>
+                  <p className={UI_Comp__css.panel_label}>TOP NON-EVM WALLETS</p>
+                  <div className={UI_Comp__css.get_wallet_grid}>
+                    {recommendedNonEvmWallets
+                      .filter((wallet) => (wallet.network === "Stellar" ? stellarEnabled : solanaEnabled))
+                      .map((wallet) => {
+                        const icon = (Images as Record<string, string>)[wallet.iconKey];
+                        return (
+                          <a key={wallet.name} className={UI_Comp__css.get_wallet_card} href={wallet.url} target="_blank" rel="noreferrer">
+                            <span className={UI_Comp__css.get_wallet_icon}>
+                              {icon ? <img src={icon} alt="" aria-hidden="true" width={24} height={24} /> : <span className={UI_Comp__css.wallet_icon_fallback} aria-hidden="true">{wallet.name[0]}</span>}
+                            </span>
+                            <span className={UI_Comp__css.get_wallet_copy}>
+                              <span className={UI_Comp__css.get_wallet_title_row}>
+                                <strong>{wallet.name}</strong>
+                                <span className={UI_Comp__css.get_wallet_badge}>{wallet.network} · {wallet.badge}</span>
+                              </span>
+                              <small>{wallet.subtitle}</small>
+                            </span>
+                            <span className={UI_Comp__css.get_wallet_cta}>Get ↗</span>
+                          </a>
+                        );
+                      })}
+                  </div>
+                </section>}
+                <div className={UI_Comp__css.modal_footer}><span>Always download wallets from their official websites.</span>{footer}</div>
+              </>
+            )}
+          </div>
+        ) : <>
         {themeTwo && <p id="wallet-modal-description" className={UI_Comp__css.modal_description}>Get started by connecting your preferred wallet below.</p>}
         {themeTwo && enabledWalletRoutes.length > 0 && <nav className={UI_Comp__css.theme_nav} role="tablist" aria-label="Wallet family">
           {enabledWalletRoutes.map((route) => <button
@@ -700,10 +820,12 @@ export default function UI_Comp() {
           type="button"
           className={UI_Comp__css.no_wallet_link}
           onClick={() => {
-            // TODO: custom Get a Wallet screen
+            stopWalletConnect();
+            setShowGetWallet(true);
           }}
         >I don&apos;t have a wallet</button>
         <div className={UI_Comp__css.modal_footer}><span>Connecting only shares your public wallet address.</span>{footer}</div>
+        </>}
       </section>
     </div>
   );
