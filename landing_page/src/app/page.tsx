@@ -95,12 +95,6 @@ export default function Home() {
           <h1 id="hero-title"><RevealWords text="Build wallet experiences" /><br /><RevealWords className="hero-title-accent" text="from every angle." delayOffset={3} /></h1>
           <p className="hero-copy"><RevealWords text="A practical TypeScript toolkit for connecting wallets and working with assets across supported EVM, Stellar, and Solana networks." delayOffset={6} /></p>
 
-          <aside className="development-banner" role="note">
-            <strong>Development preview</strong>
-            <span>Some wallet, network, and bridge configurations are still being built and may change.</span>
-            <Link href="/docs">Check the docs <ArrowIcon /></Link>
-          </aside>
-
           <div className="hero-actions">
             <Link className="button button-primary" href="/docs">Open the docs <ArrowIcon /></Link>
             <a className="button button-secondary" href="https://github.com/cordyStackX/cordy_minikit_official" target="_blank" rel="noreferrer"><GithubIcon /> View on GitHub</a>
