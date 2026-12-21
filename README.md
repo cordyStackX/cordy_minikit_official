@@ -90,9 +90,9 @@ belong under `routes[]` in `bridge.json` (or `bridge.routes[]` in `assets.json`)
 ## Install
 
 ```bash
-npm install @cordystackx/cordy_minikit
+npm install @cordystackx/cordy_minikit @tanstack/react-query
 # or
-pnpm add @cordystackx/cordy_minikit
+pnpm add @cordystackx/cordy_minikit @tanstack/react-query
 ```
 
 ## Current documentation

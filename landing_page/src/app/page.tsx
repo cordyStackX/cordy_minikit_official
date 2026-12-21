@@ -1,7 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Fragment } from "react";
-import DevelopmentNotice from "./DevelopmentNotice";
 import ScrollRevealObserver from "./ScrollRevealObserver";
 
 export const instant = false;
@@ -68,7 +67,6 @@ function ArrowIcon() {
 export default function Home() {
   return (
     <>
-      <DevelopmentNotice />
       <ScrollRevealObserver />
       <main className="site-shell">
       <header className="site-header">
@@ -102,7 +100,7 @@ export default function Home() {
 
           <div className="install-block" aria-label="Install command">
             <span className="terminal-prompt">$</span>
-            <code>pnpm install @cordystackx/cordy_minikit</code>
+            <code>pnpm install @cordystackx/cordy_minikit @tanstack/react-query</code>
             <span className="install-tag">NPM</span>
           </div>
           <p className="install-note">Configurations are evolving. Check the docs for current network and bridge availability.</p>
