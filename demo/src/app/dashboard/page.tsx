@@ -81,6 +81,18 @@ export default function Dashboard() {
           ...(DEMO_EVM_CONFIG.evm?.[String(selectedEvmNetwork.chainId)] ?? []).map((token) => token.symbol),
         ]))
     : balanceAssets;
+  const swapAssets = isEvmWallet && selectedEvmNetwork
+    ? Array.from(new Set([
+        selectedEvmNetwork.nativeCurrency.symbol,
+        ...(DEMO_EVM_CONFIG.evm?.[String(selectedEvmNetwork.chainId)] ?? []).map((token) => token.symbol),
+      ]))
+    : isStellarWallet
+      ? Array.from(new Set((DEMO_NON_EVM_CONFIG.stellar ?? []).map((token) => token.symbol)))
+      : isSolanaWallet
+        ? Array.from(new Set((DEMO_NON_EVM_CONFIG.solana ?? [])
+            .filter((token) => !token.cluster || token.cluster === DEMO_SOLANA_CLUSTER)
+            .map((token) => token.symbol)))
+        : [];
 
   function selectEvmNetwork(chainId: string) {
     const network = DEMO_EVM_NETWORKS.find((candidate) => candidate.chainId === Number(chainId));
@@ -139,8 +151,24 @@ export default function Dashboard() {
     if (isSolanaWallet) {
       setSwapFrom("SOL");
       setSwapTo(DEMO_SOLANA_TO_ASSET);
+      return;
     }
-  }, [isSolanaWallet]);
+    if (isStellarWallet) {
+      setSwapFrom("XLM");
+      setSwapTo("USDC");
+      return;
+    }
+    if (isEvmWallet && selectedEvmNetwork) {
+      const symbols = [
+        selectedEvmNetwork.nativeCurrency.symbol,
+        ...(DEMO_EVM_CONFIG.evm?.[String(selectedEvmNetwork.chainId)] ?? []).map((token) => token.symbol),
+      ];
+      setSwapFrom((current) => symbols.includes(current) ? current : symbols[0] ?? "");
+      setSwapTo((current) => symbols.includes(current) && current !== symbols[0]
+        ? current
+        : symbols.find((symbol) => symbol !== symbols[0]) ?? symbols[0] ?? "");
+    }
+  }, [isEvmWallet, isSolanaWallet, isStellarWallet, selectedEvmNetwork]);
 
   async function readBalance(symbol?: string) {
     setBusy(true);
@@ -330,11 +358,21 @@ console.log(result.network, result.balance, result.asset);`}</pre>
           </label>
           <label>
             From asset symbol
-            <input value={swapFrom} onChange={(event) => setSwapFrom(event.target.value)} placeholder="ETH" />
+            <select value={swapFrom} onChange={(event) => {
+              const nextFrom = event.target.value;
+              setSwapFrom(nextFrom);
+              if (swapTo === nextFrom) {
+                setSwapTo(swapAssets.find((symbol) => symbol !== nextFrom) ?? nextFrom);
+              }
+            }} disabled={busy || swapAssets.length === 0}>
+              {swapAssets.map((symbol) => <option key={symbol} value={symbol}>{symbol}</option>)}
+            </select>
           </label>
           <label>
             To asset symbol
-            <input value={swapTo} onChange={(event) => setSwapTo(event.target.value)} placeholder="USDC" />
+            <select value={swapTo} onChange={(event) => setSwapTo(event.target.value)} disabled={busy || swapAssets.length === 0}>
+              {swapAssets.map((symbol) => <option key={symbol} value={symbol} disabled={symbol === swapFrom}>{symbol}</option>)}
+            </select>
           </label>
           {isEvmWallet && <label>
               EVM router version
