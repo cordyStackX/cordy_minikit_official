@@ -24,6 +24,8 @@
 - Changed the landing-page burn recovery flow to rely on SDK-managed wallet prompts. Cordy infers direction from the burn hash and opens the EVM modal only when attestation is ready and a destination EVM connection is needed.
 - Fixed the recovery prompt loop for new local vault records. New records use a random non-exportable AES-GCM key stored in IndexedDB, so bridge, recovery, and vault refresh do not request an extra wallet message signature. The encrypted record remains in localStorage and is partitioned by wallet address.
 - EVM-to-Stellar/Solana CCTP now disconnects the EVM wallet after the `depositForBurn` is confirmed (or confirmation becomes unknown after saving the hash). `cordy.burn_recovery()` reconnects an EVM wallet later if the destination action needs one.
+- Stellar/Solana-to-EVM CCTP now disconnects the destination EVM wallet as soon as the source burn is submitted, including while source confirmation is pending or unknown. The saved hash remains available for explicit `cordy.burn_recovery()`.
+- The connected Solana wallet panel now displays the native SOL balance, matching the Stellar wallet panel; the wallet button continues to show the configured default Solana asset balance.
 - Corrected the Sepolia demo swap configuration to use the `SwapRouter02` call format for its configured Uniswap router.
 - Added the 0.01% V3 fee tier to the Sepolia demo and set its swap example to ETH → USDC; bridge-test USDT may not have a Uniswap pool.
 - Stellar-origin bridge transactions now use the paired Varial Mobile wallet to sign standard Stellar bridge deposits and Stellar CCTP approvals/burns when mobile pairing is active.
@@ -72,6 +74,7 @@
 - Grouped Stellar and Solana wallet choices together in the Non-EVM panel, with the Varial mobile QR alongside them. Removed Solana QR pairing because its MobileConnect flow only shares an address and cannot sign SIWS.
 - Extended `cordy.balance()` to use the active Solana wallet for native and configured SPL assets.
 - Updated package exports, setup/environment docs, and the landing-page documentation for wallet-family configuration and wallet themes.
+- Updated the landing-page recovery guide to state that `BridgeEvmWalletModal` only handles an explicit recovery/bridge request and never scans or resumes saved burns on mount.
 
 ### Limitations
 

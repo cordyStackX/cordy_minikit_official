@@ -241,6 +241,24 @@
 }
 .container[data-cordy-wallet-theme="theme-2"] .theme_two_qr_layout .wallet_panel { min-width: 0; }
 .container[data-cordy-wallet-theme="theme-2"] .theme_two_qr_layout .connection_panel { width: 100%; min-width: 0; }
+.container[data-cordy-wallet-theme="theme-2"] .theme_nav,
+.container[data-cordy-wallet-theme="theme-1"] .wallet_family_nav { animation: panelReveal 360ms cubic-bezier(0.2, 0.8, 0.2, 1) 70ms both; }
+.container[data-cordy-wallet-theme="theme-2"] .wallet_panel,
+.container[data-cordy-wallet-theme="theme-2"] .connection_panel,
+.container[data-cordy-wallet-theme="theme-1"] .wallet_panel,
+.container[data-cordy-wallet-theme="theme-1"] .connection_panel { animation: panelReveal 420ms cubic-bezier(0.2, 0.8, 0.2, 1) 110ms both; }
+.container[data-cordy-wallet-theme="theme-2"] .wallet_options > *,
+.container[data-cordy-wallet-theme="theme-1"] .wallet_options > * { animation: walletCardIn 360ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.container[data-cordy-wallet-theme="theme-2"] .wallet_options > :nth-child(2),
+.container[data-cordy-wallet-theme="theme-1"] .wallet_options > :nth-child(2) { animation-delay: 45ms; }
+.container[data-cordy-wallet-theme="theme-2"] .wallet_options > :nth-child(3),
+.container[data-cordy-wallet-theme="theme-1"] .wallet_options > :nth-child(3) { animation-delay: 90ms; }
+.container[data-cordy-wallet-theme="theme-2"] .wallet_options > :nth-child(4),
+.container[data-cordy-wallet-theme="theme-1"] .wallet_options > :nth-child(4) { animation-delay: 135ms; }
+.container[data-cordy-wallet-theme="theme-2"] .wallet_options > :nth-child(5),
+.container[data-cordy-wallet-theme="theme-1"] .wallet_options > :nth-child(5) { animation-delay: 180ms; }
+.container[data-cordy-wallet-theme="theme-2"] .wallet_options > :nth-child(6),
+.container[data-cordy-wallet-theme="theme-1"] .wallet_options > :nth-child(6) { animation-delay: 225ms; }
 .container[data-cordy-wallet-theme="theme-2"] .modal_header {
   flex-wrap: wrap;
   gap: 0;
@@ -516,6 +534,11 @@
 @keyframes modalIn { from { opacity: 0; transform: translateY(8px) scale(0.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @keyframes sheetGrowBottom { from { opacity: 0; transform: translateY(28px) scaleY(0.94); } to { opacity: 1; transform: translateY(0) scaleY(1); } }
 @keyframes sheetContentGrow { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes panelReveal { from { opacity: 0; transform: translateY(9px); filter: blur(3px); } to { opacity: 1; transform: translateY(0); filter: blur(0); } }
+@keyframes walletCardIn { from { opacity: 0; transform: translateY(8px) scale(0.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes pillarRise { from { opacity: 0; transform: translateY(24px) scaleY(0.82); } to { opacity: 1; transform: translateY(0) scaleY(1); } }
+@keyframes pillarFall { 0% { opacity: 0; transform: translateY(-72px) scale(0.92); filter: blur(5px); } 62% { opacity: 1; transform: translateY(5px) scale(1.015); filter: blur(0); } 82% { transform: translateY(-2px) scale(0.995); } 100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); } }
+@keyframes pillarGlow { from { background-position: 0 100%; } to { background-position: 0 0; } }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 @media (max-width: 540px) {
@@ -637,10 +660,10 @@
 .get_wallet_pillars { display: grid; width: min(100%, 340px); height: 220px; grid-template-columns: repeat(4, 1fr); align-items: end; gap: 0.7rem; margin: 0.25rem auto 1.4rem; }
 .get_wallet_pillar { display: flex; width: 100%; align-items: flex-end; justify-content: center; padding: 0.55rem; border-radius: 999px; transition: transform 220ms ease; }
 .get_wallet_pillar:hover { transform: translateY(-4px); }
-.pillar_metamask { height: 68%; margin-bottom: 14%; background: linear-gradient(180deg, rgba(246, 133, 27, 0) 0%, rgba(246, 133, 27, 0.2) 100%); }
-.pillar_phantom { height: 78%; margin-bottom: 22%; background: linear-gradient(180deg, rgba(171, 159, 242, 0) 0%, rgba(171, 159, 242, 0.24) 100%); }
-.pillar_coinbase { height: 92%; margin-bottom: 4%; background: linear-gradient(180deg, rgba(0, 82, 255, 0) 0%, rgba(0, 82, 255, 0.22) 100%); }
-.pillar_more { height: 98%; margin-bottom: 0; background: linear-gradient(180deg, rgba(34, 197, 94, 0) 0%, rgba(34, 197, 94, 0.2) 100%); }
+.pillar_metamask { height: 68%; margin-bottom: 14%; background: linear-gradient(180deg, rgba(246, 133, 27, 0) 0%, rgba(246, 133, 27, 0.2) 100%); background-size: 100% 180%; animation: pillarFall 640ms cubic-bezier(0.18, 0.82, 0.22, 1) both, pillarGlow 5.5s ease-in-out 640ms infinite alternate; }
+.pillar_phantom { height: 78%; margin-bottom: 22%; background: linear-gradient(180deg, rgba(171, 159, 242, 0) 0%, rgba(171, 159, 242, 0.24) 100%); background-size: 100% 180%; animation: pillarFall 680ms cubic-bezier(0.18, 0.82, 0.22, 1) 100ms both, pillarGlow 5.5s ease-in-out 780ms infinite alternate; }
+.pillar_coinbase { height: 92%; margin-bottom: 4%; background: linear-gradient(180deg, rgba(0, 82, 255, 0) 0%, rgba(0, 82, 255, 0.22) 100%); background-size: 100% 180%; animation: pillarFall 720ms cubic-bezier(0.18, 0.82, 0.22, 1) 200ms both, pillarGlow 5.5s ease-in-out 920ms infinite alternate; }
+.pillar_more { height: 98%; margin-bottom: 0; background: linear-gradient(180deg, rgba(34, 197, 94, 0) 0%, rgba(34, 197, 94, 0.2) 100%); background-size: 100% 180%; animation: pillarFall 760ms cubic-bezier(0.18, 0.82, 0.22, 1) 300ms both, pillarGlow 5.5s ease-in-out 1060ms infinite alternate; }
 .pillar_icon { display: grid; width: 2.75rem; height: 2.75rem; place-items: center; overflow: hidden; border-radius: 14px; background: var(--foreground_wagmi_11111); box-shadow: 0 8px 20px rgba(1, 4, 9, 0.22); }
 .pillar_icon img { width: 1.9rem; height: 1.9rem; object-fit: contain; }
 .pillar_icon_grid { display: grid; width: 2.75rem; height: 2.75rem; grid-template-columns: repeat(2, 1fr); place-items: center; gap: 0.2rem; padding: 0.35rem; border-radius: 14px; background: var(--foreground_wagmi_11111); box-shadow: 0 8px 20px rgba(1, 4, 9, 0.22); }
@@ -659,6 +682,14 @@
 .get_wallet_section { display: flex; flex-direction: column; gap: 0.5rem; }
 .get_wallet_grid { display: grid; grid-template-columns: 1fr; gap: 0.5rem; }
 .get_wallet_card { display: flex; width: 100%; align-items: center; gap: 0.75rem; padding: 0.75rem 0.85rem; border: 1px solid var(--panel-border_wagmi_34535); border-radius: 12px; color: var(--foreground_wagmi_34535); background: var(--panel_wagmi_34535); text-decoration: none; transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease, background 140ms ease; }
+.get_wallet_card { position: relative; isolation: isolate; overflow: hidden; animation: walletCardIn 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.get_wallet_card:nth-child(2) { animation-delay: 55ms; }
+.get_wallet_card:nth-child(3) { animation-delay: 110ms; }
+.get_wallet_card:nth-child(4) { animation-delay: 165ms; }
+.get_wallet_card:nth-child(5) { animation-delay: 220ms; }
+.get_wallet_card::after { position: absolute; z-index: 0; top: -70%; left: -45%; width: 34%; height: 240%; content: ""; opacity: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent_wagmi_34535) 12%, transparent), transparent); transform: rotate(20deg); transition: left 420ms ease, opacity 180ms ease; pointer-events: none; }
+.get_wallet_card > * { position: relative; z-index: 1; }
+.get_wallet_card:hover::after { left: 115%; opacity: 1; }
 .get_wallet_card:hover { transform: translateY(-1px); border-color: var(--accent_wagmi_34535); box-shadow: 0 8px 24px rgba(1, 4, 9, 0.28); }
 .get_wallet_icon { display: grid; width: 2.5rem; height: 2.5rem; flex: 0 0 auto; place-items: center; overflow: hidden; border: 1px solid var(--panel-border_wagmi_34535); border-radius: 11px; background: var(--foreground_wagmi_11111); }
 .get_wallet_icon img { width: 1.55rem; height: 1.55rem; object-fit: contain; }
