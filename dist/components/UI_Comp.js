@@ -53,6 +53,7 @@ export default function UI_Comp() {
     const mobileAutoSignInAddress = useRef(null);
     const mobileSep10AttemptAddress = useRef(null);
     const walletConnectAttempt = useRef(null);
+    const walletConnectTimeout = useRef(null);
     const walletConnectAutoStarted = useRef(false);
     const [walletConnectUri, setWalletConnectUri] = useState();
     const [walletConnectStatus, setWalletConnectStatus] = useState("idle");
@@ -112,7 +113,14 @@ export default function UI_Comp() {
         openModal({ consSession: false, navigate });
         setAuthError(mobilePairing.error || "Varial mobile pairing failed.");
     }, [activeRoute, mobilePairing.error, mobilePairing.state, navigate, openModal, setAuthError, themeTwo]);
+    const clearWalletConnectTimeout = useCallback(() => {
+        if (walletConnectTimeout.current !== null) {
+            clearTimeout(walletConnectTimeout.current);
+            walletConnectTimeout.current = null;
+        }
+    }, []);
     const stopWalletConnect = useCallback(() => {
+        clearWalletConnectTimeout();
         const attempt = walletConnectAttempt.current;
         if (!attempt)
             return;
@@ -123,7 +131,7 @@ export default function UI_Comp() {
         setWalletConnectStatus("cancelled");
         setWalletConnectError(undefined);
         void attempt.connector.disconnect().catch(() => undefined);
-    }, []);
+    }, [clearWalletConnectTimeout]);
     const startWalletConnect = useCallback(() => {
         stopWalletConnect();
         setWalletConnectUri(undefined);
@@ -145,6 +153,7 @@ export default function UI_Comp() {
             cancelled: false,
             onMessage: (message) => {
                 if (message.type === "display_uri" && typeof message.data === "string") {
+                    clearWalletConnectTimeout();
                     setWalletConnectUri(message.data);
                     setWalletConnectStatus("waiting");
                 }
@@ -152,8 +161,20 @@ export default function UI_Comp() {
         };
         walletConnectAttempt.current = attempt;
         connector.emitter.on("message", attempt.onMessage);
+        walletConnectTimeout.current = setTimeout(() => {
+            if (attempt.cancelled || walletConnectAttempt.current !== attempt)
+                return;
+            attempt.cancelled = true;
+            walletConnectAttempt.current = null;
+            connector.emitter.off("message", attempt.onMessage);
+            setWalletConnectUri(undefined);
+            setWalletConnectStatus("error");
+            setWalletConnectError("WalletConnect pairing timed out. Tap retry to try again.");
+            void connector.disconnect().catch(() => undefined);
+        }, 15000);
         console.log("[evm] WalletConnect connect requested; wagmi initializes its Core here if needed");
         void connectAsync({ connector }).then(() => {
+            clearWalletConnectTimeout();
             connector.emitter.off("message", attempt.onMessage);
             if (attempt.cancelled)
                 return;
@@ -163,6 +184,7 @@ export default function UI_Comp() {
             setWalletConnectUri(undefined);
             setWalletConnectStatus("idle");
         }).catch((error) => {
+            clearWalletConnectTimeout();
             connector.emitter.off("message", attempt.onMessage);
             if (attempt.cancelled)
                 return;
@@ -172,7 +194,7 @@ export default function UI_Comp() {
             setWalletConnectStatus("error");
             setWalletConnectError(error instanceof Error ? error.message : "WalletConnect pairing failed.");
         });
-    }, [connectAsync, connectors, stopWalletConnect]);
+    }, [clearWalletConnectTimeout, connectAsync, connectors, stopWalletConnect]);
     useEffect(() => {
         if (activeRoute !== "evm" || isConnected || isCompactViewport) {
             if (isCompactViewport && walletConnectAttempt.current)
@@ -200,6 +222,7 @@ export default function UI_Comp() {
         }
     };
     useEffect(() => () => {
+        clearWalletConnectTimeout();
         const attempt = walletConnectAttempt.current;
         if (!attempt)
             return;
@@ -207,7 +230,7 @@ export default function UI_Comp() {
         attempt.connector.emitter.off("message", attempt.onMessage);
         void attempt.connector.disconnect().catch(() => undefined);
         walletConnectAttempt.current = null;
-    }, []);
+    }, [clearWalletConnectTimeout]);
     useEffect(() => {
         if (!consSession) {
             signingAttempt.current = null;
