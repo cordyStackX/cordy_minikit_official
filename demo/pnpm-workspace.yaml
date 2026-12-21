@@ -8,4 +8,4 @@ allowBuilds:
   unrs-resolver: false
   utf-8-validate: true
 minimumReleaseAgeExclude:
-  - '@cordystackx/cordy_minikit@3.5.0'
+  - '@cordystackx/cordy_minikit@3.5.0 || 3.5.1'
