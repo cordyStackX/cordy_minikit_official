@@ -30,7 +30,9 @@
         "EVM Wallets",
         "Non-EVM Wallets",
         "Stellar",
-        "Coinbased"
+        "Coinbased",
+        "Tuwa",
+        "Pulsar"
     ],
     "author": "Marc Giestin Louis Cordova a.k.a. (CordyStackX)",
     "license": "MIT",
