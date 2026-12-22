@@ -64,8 +64,8 @@ belong under `routes[]` in `bridge.json` (or `bridge.routes[]` in `assets.json`)
 
 <p align="center">
   <!-- socket-badge:start -->
-  <a href="https://badge.socket.dev/npm/package/@cordystackx/cordy_minikit/3.5.1">
-    <img src="https://badge.socket.dev/npm/package/@cordystackx/cordy_minikit/3.5.1" alt="Socket Badge for Cordy Minikit 3.5.1" />
+  <a href="https://badge.socket.dev/npm/package/@cordystackx/cordy_minikit/3.5.2">
+    <img src="https://badge.socket.dev/npm/package/@cordystackx/cordy_minikit/3.5.2" alt="Socket Badge for Cordy Minikit 3.5.2" />
   </a>
   <!-- socket-badge:end -->
 </p>
