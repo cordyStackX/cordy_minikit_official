@@ -14,6 +14,7 @@
 - EVM transaction replacements now count as successful only when they are repriced replacements and their receipt succeeded. Cancelled or different same-nonce transactions are reported as failures, and reverted speed-ups no longer report success.
 - Solana transaction tracking now surfaces the readable on-chain error instead of `[object Object]`. Failed Solana CCTP burns are reported as failed and their recovery records are removed.
 - EVM transaction history now starts tracking immediately after a record is saved, so `cordy.tx_history()` reflects mined, reverted, cancelled, and replaced transactions without requiring a page reload.
+- `ConnectWalletBT` now recognizes an active Varial WalletConnect QR pairing for `cons_session`, disabling the button and showing “Redirecting…” while the authenticated flow completes. This applies only to `cons_session`; ordinary wallet buttons remain unchanged, and a rejected sign-in re-enables the button.
 
 ## [3.5.1] - 2026-12-21
 
