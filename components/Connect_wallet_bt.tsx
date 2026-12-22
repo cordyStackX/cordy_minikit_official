@@ -38,7 +38,7 @@ export default function ConnectWalletBT({
   cons_session = false,
   navigate,
 }: ConnectWalletBTProps) {
-  const { openModal } = useWalletModal();
+  const { openModal, consSession: walletModalConsSession } = useWalletModal();
   const { stellarWallet, setStellarWallet } = useStellarWallet();
   const solana = useSolanaWallet();
   const { isConnected, address, chain } = useAccount();
@@ -95,6 +95,20 @@ export default function ConnectWalletBT({
   useEffect(() => {
     if (!walletConnected) setSessionConnectRequested(false);
   }, [walletConnected]);
+
+  useEffect(() => {
+    if (cons_session && !walletModalConsSession) setSessionConnectRequested(false);
+  }, [cons_session, walletModalConsSession]);
+
+  useEffect(() => {
+    if (!cons_session) return;
+    const resetAfterLogout = () => {
+      setRedirecting(false);
+      setSessionConnectRequested(false);
+    };
+    window.addEventListener("cordy:cons-session-cleared", resetAfterLogout);
+    return () => window.removeEventListener("cordy:cons-session-cleared", resetAfterLogout);
+  }, [cons_session]);
 
   useEffect(() => {
     setActiveFamily(window.localStorage.getItem(ACTIVE_WALLET_SESSION_KEY));

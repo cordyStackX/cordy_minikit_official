@@ -23,7 +23,7 @@ function ConsSessionRedirect({ navigate, setRedirecting }) {
 const STELLAR_BALANCE_REFRESH_EVENT = "cordy:stellar-balance-updated";
 const ACTIVE_WALLET_SESSION_KEY = "cordy_minikit_active_wallet_session";
 export default function ConnectWalletBT({ className, cons_session = false, navigate, }) {
-    const { openModal } = useWalletModal();
+    const { openModal, consSession: walletModalConsSession } = useWalletModal();
     const { stellarWallet, setStellarWallet } = useStellarWallet();
     const solana = useSolanaWallet();
     const { isConnected, address, chain } = useAccount();
@@ -79,6 +79,20 @@ export default function ConnectWalletBT({ className, cons_session = false, navig
         if (!walletConnected)
             setSessionConnectRequested(false);
     }, [walletConnected]);
+    useEffect(() => {
+        if (cons_session && !walletModalConsSession)
+            setSessionConnectRequested(false);
+    }, [cons_session, walletModalConsSession]);
+    useEffect(() => {
+        if (!cons_session)
+            return;
+        const resetAfterLogout = () => {
+            setRedirecting(false);
+            setSessionConnectRequested(false);
+        };
+        window.addEventListener("cordy:cons-session-cleared", resetAfterLogout);
+        return () => window.removeEventListener("cordy:cons-session-cleared", resetAfterLogout);
+    }, [cons_session]);
     useEffect(() => {
         setActiveFamily(window.localStorage.getItem(ACTIVE_WALLET_SESSION_KEY));
     }, [address, isConnected, solana.address, solana.connected, stellarWallet.address]);
