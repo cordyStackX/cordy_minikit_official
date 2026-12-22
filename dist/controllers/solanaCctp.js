@@ -131,6 +131,10 @@ async function submitSolanaTransaction(connection, signer, instructions, extraSi
             return signature;
         }
         catch (error) {
+            const errorMessage = error instanceof Error ? error.message : String(error);
+            if (errorMessage.startsWith("The transaction failed on the chain:")) {
+                throw new Error(`Solana CCTP transaction failed: ${errorMessage}`);
+            }
             if (isExpired(error)) {
                 lastError = error;
                 if (attempt < 2)

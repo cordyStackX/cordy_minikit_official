@@ -84,6 +84,8 @@ export function recordEvmTxInPulsarHistory({ hash, chainId, title, description, 
         pending: true,
         localTimestamp: Math.floor(Date.now() / 1000),
         connectorType: connection?.connector.name ? `evm:${connection.connector.name.toLowerCase()}` : "evm:unknown",
+    }).then(() => state.initializeTransactionsPool()).catch((error) => {
+        console.error("[Cordy] Could not start the EVM transaction history tracker.", error);
     });
 }
 /** Record a Solana transaction in the Pulsar history store and return the created entry. */

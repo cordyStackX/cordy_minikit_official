@@ -77,9 +77,6 @@ export default function Home() {
           <Image className="brand-logo" src="/cordy-logo.svg" alt="" width={34} height={34} priority />
           <span>Cordy<span className="brand-light"> Minikit</span></span>
           <span className="brand-version">v{CORDY_MINIKIT_VERSION}</span>
-          <a className="header-socket-badge" href={`https://badge.socket.dev/npm/package/@cordystackx/cordy_minikit/${CORDY_MINIKIT_VERSION}`} target="_blank" rel="noreferrer" aria-label={`Socket security badge for Cordy Minikit ${CORDY_MINIKIT_VERSION}`}>
-            <Image src={`https://badge.socket.dev/npm/package/@cordystackx/cordy_minikit/${CORDY_MINIKIT_VERSION}`} alt={`Socket badge for Cordy Minikit ${CORDY_MINIKIT_VERSION}`} width={145} height={22} unoptimized />
-          </a>
         </Link>
 
         <nav className="header-nav" aria-label="Main navigation">
@@ -98,6 +95,9 @@ export default function Home() {
           <div className="eyebrow"><span className="status-dot" /> OPEN SOURCE WALLET TOOLKIT <span className="eyebrow-divider">·</span> EVM + MULTI-CHAIN</div>
           <h1 id="hero-title"><RevealWords text="Build wallet experiences" /><br /><RevealWords className="hero-title-accent" text="from every angle." delayOffset={3} /></h1>
           <p className="hero-copy"><RevealWords text="A practical TypeScript toolkit for connecting wallets and working with assets across supported EVM, Stellar, and Solana networks." delayOffset={6} /></p>
+          <a className="hero-socket-badge" href={`https://badge.socket.dev/npm/package/@cordystackx/cordy_minikit/${CORDY_MINIKIT_VERSION}`} target="_blank" rel="noreferrer" aria-label={`Socket security badge for Cordy Minikit ${CORDY_MINIKIT_VERSION}`}>
+            <Image src={`https://badge.socket.dev/npm/package/@cordystackx/cordy_minikit/${CORDY_MINIKIT_VERSION}`} alt={`Socket badge for Cordy Minikit ${CORDY_MINIKIT_VERSION}`} width={145} height={22} unoptimized />
+          </a>
 
           <div className="hero-actions">
             <Link className="button button-primary" href="/docs">Open the docs <ArrowIcon /></Link>

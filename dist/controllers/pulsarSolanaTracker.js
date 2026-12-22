@@ -31,8 +31,10 @@ export function trackSolanaTransactionWithPulsar({ signature, rpcUrl, cluster, l
             onSuccess: async () => {
                 finishResolve();
             },
-            onError: async (error) => {
-                finishReject(error ?? new Error(`${label} failed on Solana.`));
+            onError: async (error, failedTransaction) => {
+                const message = failedTransaction?.error?.message
+                    ?? (error instanceof Error ? error.message : typeof error === "string" ? error : `${label} failed on Solana.`);
+                finishReject(new Error(message));
             },
         }).catch(finishReject);
     });

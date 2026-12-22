@@ -13,10 +13,12 @@ export function trackEvmTransactionWithPulsar({
   hash,
   chainId,
   label = "EVM transaction",
+  receiptAttempts,
 }: {
   hash: string;
   chainId: number;
   label?: string;
+  receiptAttempts?: number;
 }): Promise<PulsarEvmTrackedResult> {
   const config = getActiveWagmiConfig();
   recordEvmTxInPulsarHistory({ hash, chainId, title: label });
@@ -36,6 +38,7 @@ export function trackEvmTransactionWithPulsar({
     void evmTracker({
       tx: { txKey: hash as Hex, chainId },
       config,
+      ...(receiptAttempts === undefined ? {} : { receiptAttempts }),
       onTxDetailsFetched: () => {},
       onSuccess: async (_txDetails, receipt) => {
         finishResolve({
@@ -44,13 +47,13 @@ export function trackEvmTransactionWithPulsar({
         });
       },
       onReplaced: (replacement) => {
-        if (replacement.reason === "cancelled") {
+        if (replacement.reason !== "repriced") {
           finishReject(new Error(`${label} was cancelled in the wallet.`));
           return;
         }
         finishResolve({
           hash: replacement.transaction.hash,
-          status: "success",
+          status: replacement.transactionReceipt.status,
         });
       },
       onFailure: (error) => {

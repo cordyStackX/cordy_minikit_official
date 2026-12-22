@@ -2,7 +2,7 @@ import { evmTracker } from "@tuwaio/pulsar-evm";
 import { getActiveWagmiConfig } from "../config/walletConfig";
 import { recordEvmTxInPulsarHistory } from "./pulsarTxHistory";
 /** Track an already-submitted EVM transaction hash using @tuwaio/pulsar-evm's standalone evmTracker. */
-export function trackEvmTransactionWithPulsar({ hash, chainId, label = "EVM transaction", }) {
+export function trackEvmTransactionWithPulsar({ hash, chainId, label = "EVM transaction", receiptAttempts, }) {
     const config = getActiveWagmiConfig();
     recordEvmTxInPulsarHistory({ hash, chainId, title: label });
     return new Promise((resolve, reject) => {
@@ -22,6 +22,7 @@ export function trackEvmTransactionWithPulsar({ hash, chainId, label = "EVM tran
         void evmTracker({
             tx: { txKey: hash, chainId },
             config,
+            ...(receiptAttempts === undefined ? {} : { receiptAttempts }),
             onTxDetailsFetched: () => { },
             onSuccess: async (_txDetails, receipt) => {
                 finishResolve({
@@ -30,13 +31,13 @@ export function trackEvmTransactionWithPulsar({ hash, chainId, label = "EVM tran
                 });
             },
             onReplaced: (replacement) => {
-                if (replacement.reason === "cancelled") {
+                if (replacement.reason !== "repriced") {
                     finishReject(new Error(`${label} was cancelled in the wallet.`));
                     return;
                 }
                 finishResolve({
                     hash: replacement.transaction.hash,
-                    status: "success",
+                    status: replacement.transactionReceipt.status,
                 });
             },
             onFailure: (error) => {

@@ -108,6 +108,8 @@ export function recordEvmTxInPulsarHistory({
     pending: true,
     localTimestamp: Math.floor(Date.now() / 1000),
     connectorType: connection?.connector.name ? `evm:${connection.connector.name.toLowerCase()}` : "evm:unknown",
+  }).then(() => state.initializeTransactionsPool()).catch((error: unknown) => {
+    console.error("[Cordy] Could not start the EVM transaction history tracker.", error);
   });
 }
 

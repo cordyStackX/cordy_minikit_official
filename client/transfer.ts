@@ -1125,6 +1125,9 @@ async function transferEvm(
       hash: transaction.hash,
       chainId,
       label: "Native EVM transfer",
+      // A submitted transfer can remain in the mempool for longer than Pulsar's default 435-second wait.
+      // Keep tracking until it is mined or replaced so a pending transaction is never reported as a failed transfer.
+      receiptAttempts: Infinity,
     });
     if (receipt.status !== "success") throw new Error("Native EVM transfer did not complete successfully.");
     return { success: true, asset: tokenConfig.symbol, network: "evm", transactionHash: receipt.hash || transaction.hash };
@@ -1161,6 +1164,8 @@ async function transferEvm(
     hash: transaction.hash,
     chainId,
     label: "EVM token transfer",
+    // A submitted transfer can remain in the mempool for longer than Pulsar's default 435-second wait.
+    receiptAttempts: Infinity,
   });
   if (receipt.status !== "success") throw new Error("EVM transfer did not complete successfully.");
 

@@ -6,6 +6,15 @@
 - **3.5 — Solana and cross-chain recovery:** Expands wallet support to Solana alongside EVM and Stellar, adds Solana balances, transfers, and swaps, and improves CCTP bridge recovery and wallet themes.
 - **4.0 — Planned community themes:** Make wallet-panel themes available online so developers can browse and reuse designs shared by other developers. Theme selection will let apps customize the wallet panels while keeping the same Cordy wallet connections and SDK behavior. This is a planned direction, not a feature of 3.5.
 
+## [3.5.2] - Unreleased
+
+### Fixed
+
+- EVM transfers now continue tracking past Pulsar's default 435-second receipt window, so a slow transaction is not reported as failed while it remains pending in the mempool.
+- EVM transaction replacements now count as successful only when they are repriced replacements and their receipt succeeded. Cancelled or different same-nonce transactions are reported as failures, and reverted speed-ups no longer report success.
+- Solana transaction tracking now surfaces the readable on-chain error instead of `[object Object]`. Failed Solana CCTP burns are reported as failed and their recovery records are removed.
+- EVM transaction history now starts tracking immediately after a record is saved, so `cordy.tx_history()` reflects mined, reverted, cancelled, and replaced transactions without requiring a page reload.
+
 ## [3.5.1] - 2026-12-21
 
 ### Fixed
