@@ -171,8 +171,8 @@ importers:
   .:
     dependencies:
       '@cordystackx/cordy_minikit':
-        specifier: 3.5.2
-        version: 3.5.2(ae2947b58977ffbcf3ad1e2e5f3f3687)
+        specifier: 3.5.3
+        version: 3.5.3(ae2947b58977ffbcf3ad1e2e5f3f3687)
       '@next/third-parties':
         specifier: ^16.5.3
         version: 16.5.3(next@16.4.5(@babel/core@7.29.21)(@types/node@20.19.43)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)
@@ -349,8 +349,8 @@ packages:
     peerDependencies:
       '@solana/web3.js': ^1.69.0
 
-  '@cordystackx/cordy_minikit@3.5.2':
-    resolution: {integrity: sha512-RdLg1loU3gVC+wGGix4wcO57frQb8uJIgBxivCudguO+v1RtokL1kbaZIXNMTmTr4YgCwERlt7rccANxAfgEYg==}
+  '@cordystackx/cordy_minikit@3.5.3':
+    resolution: {integrity: sha512-MOQohJT/wngCB1U3ZCpcpK5G0BqJ9Yzd1gyK+t33xE/PXLFQ7XJgHPQgIZejHnnOhzmyfU4ivvsi5cjU1CouyA==}
     peerDependencies:
       next: '>=13'
       react: '>=18'
@@ -4934,7 +4934,7 @@ snapshots:
       bn.js: 5.2.5
       buffer-layout: 1.2.2
 
-  '@cordystackx/cordy_minikit@3.5.2(ae2947b58977ffbcf3ad1e2e5f3f3687)':
+  '@cordystackx/cordy_minikit@3.5.3(ae2947b58977ffbcf3ad1e2e5f3f3687)':
     dependencies:
       '@coinbase/wallet-sdk': 4.4.0(bufferutil@4.2.0)(typescript@5.9.3)(zod@4.6.7)
       '@creit.tech/stellar-wallets-kit': 2.8.0(@types/react@19.3.4)(bufferutil@4.2.0)(debug@4.4.3)(fastestsmallesttextencoderdecoder@1.0.22)(immer@11.2.15)(near-api-js@5.1.1)(react@19.3.0)(tslib@2.9.1)(typescript@5.9.3)(use-sync-external-store@1.4.0(react@19.3.0))(zod@4.6.7)
