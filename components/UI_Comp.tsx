@@ -808,7 +808,7 @@ export default function UI_Comp() {
                     {mobilePairing.state === "starting" && <div className={UI_Comp__css.mobile_pairing_overlay} role="status" aria-label="Preparing wallet pairing"><span className={UI_Comp__css.spinner} /><small>Preparing secure pairing…</small></div>}
                     {mobilePairing.state === "paired" && <div className={`${UI_Comp__css.mobile_pairing_overlay} ${UI_Comp__css.mobile_pairing_success}`} role="status"><span aria-hidden="true">✓</span><small>{mobilePairing.address?.slice(0, 6)}…{mobilePairing.address?.slice(-5)}</small></div>}
                   </div>
-                  <p className={UI_Comp__css.mobile_pairing_note}>{mobilePairing.state === "error" ? mobilePairing.error : mobilePairing.state === "paired" ? "Wallet paired. Approve the SEP-10 sign-in request on Varial Mobile." : mobilePairing.state === "waiting" ? "QR ready. Scan with Varial Mobile; Cordy will then request SEP-10 sign-in." : "Preparing a Varial Mobile pairing QR."}</p>
+                  <p className={UI_Comp__css.mobile_pairing_note}>{mobilePairing.state === "error" ? mobilePairing.error : mobilePairing.state === "paired" ? "Wallet paired. Approve the SEP-10 sign-in request on Varial Mobile." : mobilePairing.state === "waiting" ? "QR ready. Scan with Varial Mobile." : "Preparing a Varial Mobile pairing QR."}</p>
                 </aside>}
               </div>}
             </div>
