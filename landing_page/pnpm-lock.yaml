@@ -170,8 +170,8 @@ importers:
   .:
     dependencies:
       '@cordystackx/cordy_minikit':
-        specifier: github:cordyStackX/cordy_minikit_official
-        version: https://codeload.github.com/cordyStackX/cordy_minikit_official/tar.gz/eb5e3a174c2a925dc18c93a14a810d2c61f0246d(ee079c278a2b8c6bd48b7cf0b3aa1ffe)
+        specifier: 3.5.1
+        version: 3.5.1(ee079c278a2b8c6bd48b7cf0b3aa1ffe)
       '@next/third-parties':
         specifier: ^16.5.3
         version: 16.5.3(next@16.4.5(@babel/core@7.29.21(supports-color@7.2.0))(@types/node@20.19.43)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)
@@ -342,9 +342,8 @@ packages:
     peerDependencies:
       '@solana/web3.js': ^1.69.0
 
-  '@cordystackx/cordy_minikit@https://codeload.github.com/cordyStackX/cordy_minikit_official/tar.gz/eb5e3a174c2a925dc18c93a14a810d2c61f0246d':
-    resolution: {gitHosted: true, integrity: sha512-IJOMQfjsnecQNiBciMvSNisuoHHdCB3QvXMy0uap8G5TQjtpDUkB1GaOaFEZjr/CKJSnVPxN3mHKwKU0rXISUw==, tarball: https://codeload.github.com/cordyStackX/cordy_minikit_official/tar.gz/eb5e3a174c2a925dc18c93a14a810d2c61f0246d}
-    version: 3.5.0
+  '@cordystackx/cordy_minikit@3.5.1':
+    resolution: {integrity: sha512-9WjvO8e5Oc3fYAUEjZKuJer4YpaZCnceFzPB8+PL74uZuVvF50ThTC1TXfKxl6uFuexG5c7zfz8JksB4Gsp+6w==}
     peerDependencies:
       next: '>=13'
       react: '>=18'
@@ -1706,6 +1705,7 @@ packages:
 
   '@stellar/freighter-api@6.0.0':
     resolution: {integrity: sha512-8CTQcKQmTq/wL715ZUzn1x1POpR0eYhYPKEiaeA7AT0WYBOauOGTxfWPFtSidX3ohAlJZP5HFXy1kG29cVjqxw==}
+    deprecated: '@stellar/freighter-api is deprecated. Use @stellar/varial-sdk for new features. Bug fixes continue for now.'
 
   '@stellar/js-xdr@5.0.0':
     resolution: {integrity: sha512-HBDNKnxr+ecdaEmbZ0mcKkirOF8tXXEbWSw34P3wT40Tn3g+u+cCH17xAWZymzscq8cojHB8340pR8QNVaD32w==}
@@ -4962,7 +4962,7 @@ snapshots:
       bn.js: 5.2.5
       buffer-layout: 1.2.2
 
-  '@cordystackx/cordy_minikit@https://codeload.github.com/cordyStackX/cordy_minikit_official/tar.gz/eb5e3a174c2a925dc18c93a14a810d2c61f0246d(ee079c278a2b8c6bd48b7cf0b3aa1ffe)':
+  '@cordystackx/cordy_minikit@3.5.1(ee079c278a2b8c6bd48b7cf0b3aa1ffe)':
     dependencies:
       '@coinbase/wallet-sdk': 4.4.0(bufferutil@4.2.0)(typescript@5.9.3)(zod@4.6.7)
       '@creit.tech/stellar-wallets-kit': 2.8.0(@types/react@19.3.4)(bufferutil@4.2.0)(debug@4.4.3(supports-color@7.2.0))(fastestsmallesttextencoderdecoder@1.0.22)(immer@11.2.15)(near-api-js@5.1.1)(react@19.3.0)(supports-color@7.2.0)(tslib@2.9.1)(typescript@5.9.3)(use-sync-external-store@1.4.0(react@19.3.0))(zod@4.6.7)

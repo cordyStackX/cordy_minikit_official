@@ -2,8 +2,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { Fragment } from "react";
 import ScrollRevealObserver from "./ScrollRevealObserver";
+import packageJson from "../../package.json";
 
 export const instant = false;
+
+const CORDY_MINIKIT_VERSION = packageJson.dependencies["@cordystackx/cordy_minikit"];
 
 const features = [
   {
@@ -73,7 +76,10 @@ export default function Home() {
         <Link className="brand" href="/" aria-label="Cordy Minikit home">
           <Image className="brand-logo" src="/cordy-logo.svg" alt="" width={34} height={34} priority />
           <span>Cordy<span className="brand-light"> Minikit</span></span>
-          <span className="brand-version">3.0</span>
+          <span className="brand-version">v{CORDY_MINIKIT_VERSION}</span>
+          <a className="header-socket-badge" href={`https://badge.socket.dev/npm/package/@cordystackx/cordy_minikit/${CORDY_MINIKIT_VERSION}`} target="_blank" rel="noreferrer" aria-label={`Socket security badge for Cordy Minikit ${CORDY_MINIKIT_VERSION}`}>
+            <Image src={`https://badge.socket.dev/npm/package/@cordystackx/cordy_minikit/${CORDY_MINIKIT_VERSION}`} alt={`Socket badge for Cordy Minikit ${CORDY_MINIKIT_VERSION}`} width={145} height={22} unoptimized />
+          </a>
         </Link>
 
         <nav className="header-nav" aria-label="Main navigation">
