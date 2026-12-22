@@ -9,8 +9,22 @@ export type SolanaWalletControllerValue = {
     disconnect: () => Promise<void>;
     signIn: (input: SolanaSignInInput) => Promise<SolanaSignInOutput | undefined>;
 };
+type PhantomSolanaProvider = {
+    isPhantom?: boolean;
+    isConnected?: boolean;
+    disconnect: () => Promise<void> | void;
+};
+declare global {
+    interface Window {
+        phantom?: {
+            solana?: PhantomSolanaProvider;
+        };
+        solana?: PhantomSolanaProvider;
+    }
+}
 /** Disconnect the stored Wallet Standard wallet during SDK logout. */
 export declare function disconnectActiveSolanaWallet(): Promise<void>;
 /** Owns Wallet Standard discovery, connection state, reconnect, events, and signing. */
 export declare function useSolanaWalletController(solanaChain: `solana:${"mainnet" | "devnet" | "testnet"}`): SolanaWalletControllerValue;
+export {};
 //# sourceMappingURL=useSolanaWalletController.d.ts.map

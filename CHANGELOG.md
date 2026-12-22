@@ -15,7 +15,8 @@
 - Solana transaction tracking now surfaces the readable on-chain error instead of `[object Object]`. Failed Solana CCTP burns are reported as failed and their recovery records are removed.
 - EVM transaction history now starts tracking immediately after a record is saved, so `cordy.tx_history()` reflects mined, reverted, cancelled, and replaced transactions without requiring a page reload.
 - EVM-to-Solana CCTP recovery now checks the Solana used-nonce account before submitting a receive. If the message was already received, it removes the stale recovery-vault entry instead of retrying a transaction that fails with an account-already-in-use error.
-- Session-gated `ConnectWalletBT` now shows “Redirecting…” only while an authenticated redirect is underway or a connected wallet is inside the open sign-in modal. Clearing the web session also closes and resets the session modal. External Solana wallet disconnect events clear Cordy's saved wallet selection.
+- Session-gated `ConnectWalletBT` now shows “Redirecting…” only while an authenticated redirect is underway or a connected wallet is inside the open sign-in modal. A local UI reset marker clears stale redirect state after logout, and a three-second fallback resets the modal if authenticated navigation does not complete. External Solana wallet disconnect events clear Cordy's saved wallet selection.
+- Phantom disconnect now calls its injected Solana provider when Wallet Standard disconnect is unavailable or leaves the provider connected, so explicit disconnect and Cordy logout revoke the Phantom site connection as well as clearing local wallet state.
 - `ConnectWalletBT` now recognizes an active Varial WalletConnect QR pairing for `cons_session`, disabling the button and showing “Redirecting…” while the authenticated flow completes. This applies only to `cons_session`; ordinary wallet buttons remain unchanged, and a rejected sign-in re-enables the button.
 
 ## [3.5.1] - 2026-12-21

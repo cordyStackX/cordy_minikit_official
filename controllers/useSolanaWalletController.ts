@@ -22,8 +22,45 @@ const SOLANA_WALLET_STORAGE_KEY = "cordy_minikit_solana_wallet";
 const ACTIVE_WALLET_SESSION_KEY = "cordy_minikit_active_wallet_session";
 
 async function disconnectWallet(wallet?: Wallet) {
-  const feature = wallet?.features["standard:disconnect"] as { disconnect: () => Promise<void> } | undefined;
-  if (feature) await feature.disconnect();
+  if (!wallet) return;
+  const feature = wallet.features["standard:disconnect"] as { disconnect: () => Promise<void> } | undefined;
+  let standardDisconnectError: unknown;
+  if (feature) {
+    try {
+      await feature.disconnect();
+    } catch (error) {
+      standardDisconnectError = error;
+    }
+  }
+
+  if (wallet.name.toLowerCase().includes("phantom") && typeof window !== "undefined") {
+    const provider = window.phantom?.solana ?? (window.solana?.isPhantom ? window.solana : undefined);
+    if (provider && provider.isConnected !== false) {
+      try {
+        await provider.disconnect();
+        return;
+      } catch (error) {
+        if (!standardDisconnectError) standardDisconnectError = error;
+      }
+    } else if (!standardDisconnectError) {
+      return;
+    }
+  }
+
+  if (standardDisconnectError) throw standardDisconnectError;
+}
+
+type PhantomSolanaProvider = {
+  isPhantom?: boolean;
+  isConnected?: boolean;
+  disconnect: () => Promise<void> | void;
+};
+
+declare global {
+  interface Window {
+    phantom?: { solana?: PhantomSolanaProvider };
+    solana?: PhantomSolanaProvider;
+  }
 }
 
 /** Disconnect the stored Wallet Standard wallet during SDK logout. */

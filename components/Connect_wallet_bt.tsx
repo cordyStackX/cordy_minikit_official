@@ -10,15 +10,31 @@ import { useConsSession } from "../client/useConsSession";
 import { cordy_balance } from "../client/transfer";
 import { getPairedStellarMobileAddress, MOBILE_STELLAR_PAIRING_EVENT } from "../controllers/useMobileWalletPairing";
 
-function ConsSessionRedirect({ navigate, setRedirecting }: { navigate: string; setRedirecting: (redirecting: boolean) => void }) {
+const CONS_SESSION_UI_RESET_KEY = "cordy_minikit_cons_session_ui_reset";
+
+function ConsSessionRedirect({ navigate, setRedirecting, setSessionUiReset, closeModal }: {
+  navigate: string;
+  setRedirecting: (redirecting: boolean) => void;
+  setSessionUiReset: (reset: boolean) => void;
+  closeModal: () => void;
+}) {
   const router = useRouter();
   const session = useConsSession();
 
   useEffect(() => {
     if (!session.authenticated) return;
+    window.localStorage.removeItem(CONS_SESSION_UI_RESET_KEY);
+    setSessionUiReset(false);
     setRedirecting(true);
     router.replace(navigate);
-  }, [navigate, router, session.authenticated, setRedirecting]);
+    const fallback = window.setTimeout(() => {
+      setRedirecting(false);
+      setSessionUiReset(true);
+      window.localStorage.setItem(CONS_SESSION_UI_RESET_KEY, "1");
+      closeModal();
+    }, 3000);
+    return () => window.clearTimeout(fallback);
+  }, [closeModal, navigate, router, session.authenticated, setRedirecting, setSessionUiReset]);
 
   return null;
 }
@@ -38,7 +54,7 @@ export default function ConnectWalletBT({
   cons_session = false,
   navigate,
 }: ConnectWalletBTProps) {
-  const { openModal, consSession: walletModalConsSession } = useWalletModal();
+  const { openModal, closeModal, consSession: walletModalConsSession } = useWalletModal();
   const { stellarWallet, setStellarWallet } = useStellarWallet();
   const solana = useSolanaWallet();
   const { isConnected, address, chain } = useAccount();
@@ -48,9 +64,10 @@ export default function ConnectWalletBT({
   const [solanaSymbol, setSolanaSymbol] = useState("SOL");
   const [activeFamily, setActiveFamily] = useState<string | null>(null);
   const [redirecting, setRedirecting] = useState(false);
+  const [sessionUiReset, setSessionUiReset] = useState(false);
   const [mobileStellarConnected, setMobileStellarConnected] = useState(false);
   const walletConnected = Boolean((isConnected && address) || stellarWallet.address || (solana.connected && solana.address) || mobileStellarConnected);
-  const sessionConnectionPending = cons_session && walletModalConsSession && walletConnected;
+  const sessionConnectionPending = cons_session && !sessionUiReset && walletModalConsSession && walletConnected;
 
   if (cons_session !== Boolean(navigate)) {
     throw new Error('ConnectWalletBT: provide both "cons_session={true}" and a "navigate" path, or neither.');
@@ -92,8 +109,14 @@ export default function ConnectWalletBT({
   }, [cons_session, setStellarWallet, stellarWallet.address]);
 
   useEffect(() => {
+    setSessionUiReset(window.localStorage.getItem(CONS_SESSION_UI_RESET_KEY) === "1");
+  }, []);
+
+  useEffect(() => {
     if (!cons_session) return;
     const resetAfterLogout = () => {
+      window.localStorage.setItem(CONS_SESSION_UI_RESET_KEY, "1");
+      setSessionUiReset(true);
       setRedirecting(false);
     };
     window.addEventListener("cordy:cons-session-cleared", resetAfterLogout);
@@ -148,10 +171,17 @@ export default function ConnectWalletBT({
 
   return (
     <>
-      {cons_session && navigate && <ConsSessionRedirect navigate={navigate} setRedirecting={setRedirecting} />}
+      {cons_session && navigate && <ConsSessionRedirect navigate={navigate} setRedirecting={setRedirecting} setSessionUiReset={setSessionUiReset} closeModal={closeModal} />}
       <button
         className={className}
-        onClick={() => openModal({ consSession: cons_session, navigate })}
+        onClick={() => {
+          if (cons_session) {
+            window.localStorage.removeItem(CONS_SESSION_UI_RESET_KEY);
+            setSessionUiReset(false);
+            setRedirecting(false);
+          }
+          openModal({ consSession: cons_session, navigate });
+        }}
         disabled={cons_session && (sessionConnectionPending || redirecting)}
         data-cons-session={cons_session ? "enabled" : undefined}
         type="button"
