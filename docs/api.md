@@ -226,14 +226,17 @@ For Solana, the `solanaNetwork.cluster` selects the route: Jupiter on `mainnet` 
 
 ### If a transfer or swap is interrupted
 
-`cordy.transfer()` and `cordy.swap()` run in the current page; they do not
-save a resumable operation record. If the page closes or connectivity drops
-after a wallet signs, a transaction may still have been broadcast and may
-confirm even though Cordy did not return its hash. Check wallet activity and
-the network explorer before retrying. This is especially important when an
-EVM swap first submits a separate token-approval transaction: approval may
-confirm even if the swap itself was never submitted. A wallet can show
-transactions, but it does not resume Cordy's in-page workflow.
+Pulsar tracks submitted EVM and Solana transactions and persists their status
+in local transaction history. EVM transfers, swaps, and non-CCTP bridge
+deposits continue waiting beyond Pulsar's default receipt window, so a slow
+transaction is not reported as failed while it may still be mined. If the page
+closes, Cordy does not replay or resume the original SDK operation; after
+reconnecting the same wallet, pending transaction history can continue to be
+tracked. Check `cordy.tx_history()` and the network explorer before retrying.
+An EVM swap may also submit a separate token-approval transaction, so an
+approval can confirm even if the swap itself was never submitted. For the
+landing page's clearer walkthrough of Pulsar transaction history, see the
+[transaction history guide](https://cordy-minikit.vercel.app/docs#tx-history).
 
 ## `cordy.bridge(amount, from, to, options?)`
 

@@ -355,6 +355,37 @@ export function WalletAccess() {
   ]
 }
 `}</CodeBlock>
+            <h3>Configure Solana</h3>
+            <p>Solana configuration has two parts: <code>solanaNetwork</code> selects the cluster and RPC used by wallet operations, while <code>solana</code> lists the native coin and SPL tokens available on that cluster. Set the cluster explicitly; if omitted, Cordy uses <code>mainnet</code>. An asset-level <code>cluster</code> filters that asset to one cluster, which lets the same symbol refer to different mints on Devnet and Mainnet.</p>
+            <CodeBlock language="json">{`{
+  "solanaNetwork": {
+    "cluster": "devnet",
+    "rpcUrl": "https://api.devnet.solana.com",
+    "orcaPools": ["YOUR_DEVNET_WHIRLPOOL_ADDRESS"]
+  },
+  "solana": [
+    {
+      "symbol": "SOL",
+      "type": "native",
+      "decimals": 9
+    },
+    {
+      "symbol": "devUSDC",
+      "type": "spl",
+      "mint": "YOUR_DEVNET_TOKEN_MINT",
+      "decimals": 6,
+      "cluster": "devnet"
+    }
+  ]
+}`}</CodeBlock>
+            <ul>
+              <li><code>solanaNetwork.cluster</code> is <code>&quot;mainnet&quot;</code>, <code>&quot;devnet&quot;</code>, or <code>&quot;testnet&quot;</code>. This is the network Cordy reads from and asks the wallet to use.</li>
+              <li><code>rpcUrl</code> is optional; without it, Cordy uses its default public RPC for the selected cluster. Set a provider URL for production reliability or rate limits.</li>
+              <li>Native SOL uses <code>type: &quot;native&quot;</code> and has no mint. SPL tokens use <code>type: &quot;spl&quot;</code>, their token <code>mint</code> address, and the mint’s exact <code>decimals</code>.</li>
+              <li><code>programId</code> is optional and defaults to the original SPL Token program. Set it to the Token-2022 program ID for a Token-2022 mint.</li>
+              <li><code>orcaPools</code> lists configured Devnet Whirlpool addresses for Solana swaps. Mainnet swaps use Jupiter; Testnet has no configured swap route.</li>
+            </ul>
+            <p>To support both USDC mints, add two <code>USDC</code> entries with different <code>mint</code> and <code>cluster</code> values. The selected network decides which entry Cordy uses. Keep each mint, cluster, decimals, and swap-pool configuration matched to the same Solana network.</p>
             <h3><code>bridge.json</code></h3>
             <CodeBlock language="json">{`{
   "routes": [
@@ -461,7 +492,7 @@ export function WalletAccess() {
   ]
 }
 `}</CodeBlock>
-            <p>Native EVM currencies come from <code>networks[].nativeCurrency</code>; group ERC-20 assets under <code>evm[&quot;&lt;chainId&gt;&quot;]</code>. Wallets may connect on another chain, but balance, transfer, and swap operations reject chains absent from <code>networks</code>. Use a Horizon URL and passphrase for the same Stellar network, and make sure the connected wallet matches its configured network. For Solana, declare native <code>SOL</code> and SPL tokens (<code>type: &quot;spl&quot;</code>, <code>mint</code>, <code>decimals</code>, optional <code>cluster</code>/<code>programId</code>) in <code>solana[]</code>; Cordy supports native and SPL balance reads and transfers, plus configured swaps and CCTP bridges. See the <a href="https://github.com/cordyStackX/cordy_minikit_official/blob/main/docs/environment.md" target="_blank" rel="noreferrer">configuration reference</a> for all supported fields.</p>
+            <p>Native EVM currencies come from <code>networks[].nativeCurrency</code>; group ERC-20 assets under <code>evm[&quot;&lt;chainId&gt;&quot;]</code>. Wallets may connect on another chain, but balance, transfer, and swap operations reject chains absent from <code>networks</code>. For Stellar, set a Horizon URL, Soroban RPC URL, and passphrase for the same network; the connected wallet must match it. See the <a href="https://github.com/cordyStackX/cordy_minikit_official/blob/main/docs/environment.md" target="_blank" rel="noreferrer">configuration reference</a> for all supported fields.</p>
             <p><code>bridge.json</code> can define <code>{`{ "routes": [...] }`}</code> directly or wrap it in <code>{`{ "bridge": { "routes": [...] } }`}</code>. Every route has an ID, two sides (<code>internal</code> and <code>external</code>), and a <code>networkType</code> for each side. EVM validator routes need a registered <code>resourceId</code>, deployed bridge and token addresses on both chains, and a relayer/validator service. The wallet signs the source approval and deposit; the destination release is asynchronous.</p>
             <p>For Stellar Testnet ↔ Ethereum Sepolia USDC, use <code>protocol: &quot;cctp&quot;</code>, Circle domain IDs (<code>27</code> for Stellar Testnet and <code>0</code> for Sepolia), and the deployed Circle contracts on both sides. Stellar also needs <code>sorobanRpcUrl</code>, Horizon, the matching passphrase, and a USDC trustline. Add the EVM chain/token to <code>networks</code> and <code>evm</code> in <code>evm.json</code>. The exact, copyable route configuration and direction-specific wallet requirements are in the <a href="https://github.com/cordyStackX/cordy_minikit_official/blob/main/docs/environment.md#bridge-routes" target="_blank" rel="noreferrer">bridge setup guide</a>.</p>
             <p>For apps that configure Cordy directly, import the client and separated JSON files (or unified <code>assets.json</code>), then call <code>cordy.configure()</code> once before balance, transfer, or swap operations:</p>
@@ -518,6 +549,7 @@ if (wallet.authenticated) {
           <section id="tx-history" className="article-section">
             <h2>Transaction history</h2>
             <p>Cordy tracks <strong>EVM and Solana</strong> transactions with Pulsar (transfers, swaps, custom EVM bridge deposits, and CCTP burns/mints) and persists them locally in the browser, scoped to the active connected wallet. Stellar is not included yet.</p>
+            <p>Pulsar monitors submitted transactions and updates their local history as they are mined, reverted, cancelled, or replaced. EVM transfers, swaps, and bridge deposits keep waiting past Pulsar&apos;s default receipt window, so a slow transaction remains pending instead of returning a timeout while it could still be mined. Closing the page does not replay the original SDK operation; after reconnecting the same wallet, Cordy can continue tracking the saved transaction history.</p>
             <h3>Read history for the active wallet</h3>
             <CodeBlock language="ts">{`import { cordy } from "@cordystackx/cordy_minikit";
 import type { CordyTxHistoryEntry } from "@cordystackx/cordy_minikit";
@@ -526,7 +558,7 @@ const history: CordyTxHistoryEntry[] = cordy.tx_history();
 console.log(history);`}</CodeBlock>
             <h3>Clear history for the active wallet</h3>
             <CodeBlock language="ts">{`cordy.tx_clearHistory();`}</CodeBlock>
-            <p><code>cordy.tx_history()</code> returns an empty array when no wallet is connected, and only includes entries matching the active EVM or Solana wallet address. <code>cordy.tx_clearHistory()</code> removes only the entries for that active wallet.</p>
+            <p><code>cordy.tx_history()</code> returns an empty array when no wallet is connected, and only includes entries matching the active EVM or Solana wallet address. <code>cordy.tx_clearHistory()</code> removes only the entries for that active wallet. If a transfer or swap page is interrupted, check transaction history and the network explorer before retrying: history tracks the submitted transaction, but it does not resume the app&apos;s in-page workflow or decide whether a separate approval completed.</p>
           </section>
 
           <section id="use-functions" className="article-section">
