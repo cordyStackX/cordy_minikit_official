@@ -221,57 +221,142 @@ export function WalletAccess() {
             <CodeBlock language="json">{`{
   "networks": [
     {
-      "chainId": 1,
-      "name": "Ethereum Mainnet",
-      "nativeCurrency": { "name": "Ether", "symbol": "ETH", "decimals": 18 },
-      "rpcUrl": "https://ethereum.publicnode.com",
-      "blockExplorerUrl": "https://etherscan.io",
-      "swapRouterAddress": "0xRouterAddress",
+      "chainId": 11155111,
+      "name": "Ethereum Sepolia",
+      "nativeCurrency": { "name": "Sepolia Ether", "symbol": "ETH", "decimals": 18 },
+      "rpcUrl": "https://ethereum-sepolia-rpc.publicnode.com",
+      "blockExplorerUrl": "https://sepolia.etherscan.io/",
       "swapV3": {
-        "routerAddress": "0xV3SwapRouter",
-        "quoterAddress": "0xQuoterV2",
-        "feeTiers": [500, 3000, 10000],
-        "routerType": "swapRouter"
+        "routerAddress": "0x3bFA4769FB09eefC5a80d6E87c3B9C650f7Ae48E",
+        "quoterAddress": "0xEd1f6473345F45b75F8179591dd5bA1888cf2FB3",
+        "feeTiers": [100, 500, 3000, 10000],
+        "routerType": "swapRouter02"
       },
-      "wrappedNativeTokenAddress": "0xWrappedNativeAddress"
+      "wrappedNativeTokenAddress": "0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14"
+    },
+    {
+      "chainId": 84532,
+      "name": "Base Sepolia",
+      "nativeCurrency": { "name": "Sepolia Ether", "symbol": "ETH", "decimals": 18 },
+      "rpcUrl": "https://sepolia.base.org",
+      "blockExplorerUrl": "https://sepolia.basescan.org/",
+      "swapV3": {
+        "routerAddress": "0x94cC0AaC535CCDB3C01d6787D6413C739ae12bc4",
+        "quoterAddress": "0xC5290058841028F1614F3A6F0F5816cAd0df5E27",
+        "feeTiers": [100, 500, 3000, 10000],
+        "routerType": "swapRouter02"
+      },
+      "wrappedNativeTokenAddress": "0x4200000000000000000000000000000000000006"
+    },
+    {
+      "chainId": 97,
+      "name": "BNB Smart Chain Testnet",
+      "nativeCurrency": { "name": "Test BNB", "symbol": "tBNB", "decimals": 18 },
+      "rpcUrl": "https://data-seed-prebsc-1-s1.bnbchain.org:8545",
+      "blockExplorerUrl": "https://testnet.bscscan.com/"
     }
   ],
   "evm": {
-    "1": [
-      { "symbol": "USDC", "contractAddress": "0xTokenContract", "decimals": 6 }
+    "11155111": [
+      {
+        "symbol": "USDT",
+        "contractAddress": "0x7B1e05a39adF207a759EAf89E867dBcC1C615130",
+        "decimals": 6
+      },
+      {
+        "symbol": "USDC",
+        "contractAddress": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+        "decimals": 6
+      }
+    ],
+    "84532": [
+      {
+        "symbol": "USDC",
+        "contractAddress": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+        "decimals": 6
+      }
+    ],
+    "97": [
+      {
+        "symbol": "USDT",
+        "contractAddress": "0x5d012516D129Ab3aE7673FE32E5ABFCD9be4d086",
+        "decimals": 18
+      }
     ]
   }
-}`}</CodeBlock>
+}
+`}</CodeBlock>
             <h3><code>non_evm.json</code></h3>
             <CodeBlock language="json">{`{
   "stellarNetwork": {
-    "horizonUrl": "https://horizon-testnet.stellar.org",
+    "horizonUrl": "https://horizon-testnet.stellar.org/",
     "sorobanRpcUrl": "https://soroban-testnet.stellar.org",
-    "contractId": "CCXI...",
+    "contractId": "CCXI.....",
     "networkPassphrase": "Test SDF Network ; September 2015"
   },
   "stellar": [
-    { "symbol": "XLM", "type": "native" },
-    { "symbol": "USDC", "type": "credit", "code": "USDC", "issuer": "G..." }
+    {
+      "symbol": "USDC",
+      "type": "credit",
+      "code": "USDC",
+      "issuer": "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+    },
+    {
+      "symbol": "USDT",
+      "type": "credit",
+      "code": "USDT",
+      "issuer": "CBL6KD2LFMLAUKFFWNNXWOXFN73GAXLEA4WMJRLQ5L76DMYTM3KWQVJN"
+    },
+    {
+      "symbol": "XLM",
+      "type": "native"
+    }
   ],
   "solanaNetwork": {
     "cluster": "devnet",
-    "rpcUrl": "https://api.devnet.solana.com"
+    "orcaPools": [
+      "3KBZiL2g8C7tiJ32hTv5v3KM7aK9htpqTw4cTXz1HvPt"
+    ]
   },
   "solana": [
-    { "symbol": "SOL", "type": "native", "decimals": 9 },
+    {
+      "symbol": "SOL",
+      "type": "native",
+      "decimals": 9
+    },
     {
       "symbol": "USDC",
       "type": "spl",
       "mint": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
       "decimals": 6,
       "cluster": "devnet"
+    },
+    {
+      "symbol": "devUSDC",
+      "type": "spl",
+      "mint": "BRjpCHtyQLNCo8gqRUr8jtdAj5AjPYQaoqbvcZiHok1k",
+      "decimals": 6,
+      "cluster": "devnet"
+    },
+    {
+      "symbol": "USDT",
+      "type": "spl",
+      "mint": "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+      "decimals": 6,
+      "cluster": "mainnet"
+    },
+    {
+      "symbol": "USDC",
+      "type": "spl",
+      "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "decimals": 6,
+      "cluster": "mainnet"
     }
   ]
-}`}</CodeBlock>
+}
+`}</CodeBlock>
             <h3><code>bridge.json</code></h3>
             <CodeBlock language="json">{`{
-  {
   "routes": [
     {
       "id": "sepolia-bsc-testnet-usdt",
@@ -292,6 +377,32 @@ export function WalletAccess() {
         "bridgeAddress": "0xbCAA929FdB16f5a7185C96A4Ed0CC4F25ab86E40",
         "tokenAddress": "0x5d012516D129Ab3aE7673FE32E5ABFCD9be4d086",
         "assetSymbol": "USDT"
+      }
+    },
+    {
+      "id": "sepolia-base-sepolia-usdc",
+      "name": "Ethereum Sepolia ↔ Base Sepolia · USDC",
+      "protocol": "cctp",
+      "resourceId": "cctp-sepolia-base-sepolia",
+      "internal": {
+        "networkType": "evm",
+        "chainId": 11155111,
+        "networkName": "Ethereum Sepolia",
+        "domain": 0,
+        "assetSymbol": "USDC",
+        "tokenAddress": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+        "tokenMessenger": "0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA",
+        "messageTransmitter": "0xE737e5cEBEEBa77EFE34D4aa090756590b1CE275"
+      },
+      "external": {
+        "networkType": "evm",
+        "chainId": 84532,
+        "networkName": "Base Sepolia",
+        "domain": 6,
+        "assetSymbol": "USDC",
+        "tokenAddress": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+        "tokenMessenger": "0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA",
+        "messageTransmitter": "0xE737e5cEBEEBa77EFE34D4aa090756590b1CE275"
       }
     },
     {
@@ -346,37 +457,10 @@ export function WalletAccess() {
         "messageTransmitter": "0xE737e5cEBEEBa77EFE34D4aa090756590b1CE275",
         "tokenAddress": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238"
       }
-    },
-    {
-      "id": "solana-mainnet-ethereum-usdc",
-      "name": "Solana Mainnet ↔ Ethereum Mainnet · USDC",
-      "protocol": "cctp",
-      "resourceId": "cctp-solana-mainnet-ethereum",
-      "internal": {
-        "networkType": "solana",
-        "cluster": "mainnet",
-        "networkName": "Solana Mainnet",
-        "domain": 5,
-        "assetSymbol": "USDC",
-        "tokenAddress": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
-        "tokenMessengerMinter": "CCTPV2vPZJS2u2BBsUoscuikbYjnpFmbFsvVuJdgUMQe",
-        "messageTransmitter": "CCTPV2Sm4AdWt5296sk4P66VBZ7bEhcARwFaaS9YPbeC"
-      },
-      "external": {
-        "networkType": "evm",
-        "networkName": "Ethereum Mainnet",
-        "chainId": 1,
-        "domain": 0,
-        "assetSymbol": "USDC",
-        "tokenMessenger": "0x28b5a0e9C621a5BadaA536219b3a228C8168cf5d",
-        "messageTransmitter": "0x81D40F21F12A8F0E3252Bccb954D722d4c464B64",
-        "tokenAddress": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48"
-      }
     }
   ]
 }
-
-}`}</CodeBlock>
+`}</CodeBlock>
             <p>Native EVM currencies come from <code>networks[].nativeCurrency</code>; group ERC-20 assets under <code>evm[&quot;&lt;chainId&gt;&quot;]</code>. Wallets may connect on another chain, but balance, transfer, and swap operations reject chains absent from <code>networks</code>. Use a Horizon URL and passphrase for the same Stellar network, and make sure the connected wallet matches its configured network. For Solana, declare native <code>SOL</code> and SPL tokens (<code>type: &quot;spl&quot;</code>, <code>mint</code>, <code>decimals</code>, optional <code>cluster</code>/<code>programId</code>) in <code>solana[]</code>; Cordy supports native and SPL balance reads and transfers, plus configured swaps and CCTP bridges. See the <a href="https://github.com/cordyStackX/cordy_minikit_official/blob/main/docs/environment.md" target="_blank" rel="noreferrer">configuration reference</a> for all supported fields.</p>
             <p><code>bridge.json</code> can define <code>{`{ "routes": [...] }`}</code> directly or wrap it in <code>{`{ "bridge": { "routes": [...] } }`}</code>. Every route has an ID, two sides (<code>internal</code> and <code>external</code>), and a <code>networkType</code> for each side. EVM validator routes need a registered <code>resourceId</code>, deployed bridge and token addresses on both chains, and a relayer/validator service. The wallet signs the source approval and deposit; the destination release is asynchronous.</p>
             <p>For Stellar Testnet ↔ Ethereum Sepolia USDC, use <code>protocol: &quot;cctp&quot;</code>, Circle domain IDs (<code>27</code> for Stellar Testnet and <code>0</code> for Sepolia), and the deployed Circle contracts on both sides. Stellar also needs <code>sorobanRpcUrl</code>, Horizon, the matching passphrase, and a USDC trustline. Add the EVM chain/token to <code>networks</code> and <code>evm</code> in <code>evm.json</code>. The exact, copyable route configuration and direction-specific wallet requirements are in the <a href="https://github.com/cordyStackX/cordy_minikit_official/blob/main/docs/environment.md#bridge-routes" target="_blank" rel="noreferrer">bridge setup guide</a>.</p>
