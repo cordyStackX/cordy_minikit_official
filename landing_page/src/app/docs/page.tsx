@@ -111,49 +111,41 @@ export default function DocsHome() {
             <p>Install the package, then add <code>ProvidersClientWrapper</code> to your client provider tree. Pass separated JSON config files via <code>config</code>, <code>evm</code>, <code>nonEvm</code>, and <code>bridge</code>—or pass a single unified object via <code>assets</code>.</p>
             <h3>1. Create the client provider</h3>
             <p>In a Next.js app, create <code>app/providers.tsx</code>:</p>
-            <CodeBlock language="tsx">{`"use client";
+            <CodeBlock language="tsx">{`
+"use client";
 
-import dynamic from "next/dynamic";
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type {
-  CordyBridgeFileConfig,
-  CordyConfigInput,
-  CordyEvmConfig,
-  CordyNonEvmConfig,
-  CordyWalletConfig,
+import {
+  ProvidersClientWrapper,
+  type CordyBridgeFileConfig,
+  type CordyEvmConfig,
+  type CordyNonEvmConfig,
+  type CordyWalletConfig,
 } from "@cordystackx/cordy_minikit";
-import configJson from "@/config/config.json";
-import evmJson from "@/config/evm.json";
-import nonEvmJson from "@/config/non_evm.json";
-import bridgeJson from "@/config/bridge.json";
+import config from "@/config/config.json";
+import evm from "@/config/evm.json";
+import nonEvm from "@/config/non_evm.json";
+import bridge from "@/config/bridge.json";
 
 const queryClient = new QueryClient();
-const CordyProvidersClient = dynamic<
-  CordyConfigInput & {
-    children: ReactNode;
-    consPath?: string;
-  }
->(
-  () => import("@cordystackx/cordy_minikit").then((sdk) => sdk.ProvidersClientWrapper),
-  { ssr: false, loading: () => <div className="min-h-screen bg-background" aria-busy="true" /> },
-);
 
 export default function Providers({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
-      <CordyProvidersClient
-        config={configJson as CordyWalletConfig}
-        evm={evmJson as CordyEvmConfig}
-        nonEvm={nonEvmJson as CordyNonEvmConfig}
-        bridge={bridgeJson as CordyBridgeFileConfig}
-        wallets={{ evm: true, stellar: false, solana: false }}
+      <ProvidersClientWrapper
+        config={config as CordyWalletConfig}
+        evm={evm as CordyEvmConfig}
+        nonEvm={nonEvm as CordyNonEvmConfig}
+        bridge={bridge as CordyBridgeFileConfig}
+        wallets={{ solana: true, evm: true, stellar: true }}
       >
         {children}
-      </CordyProvidersClient>
+      </ProvidersClientWrapper>
     </QueryClientProvider>
   );
 }
+
 `}</CodeBlock>
             <h3>2. Wrap the application</h3>
             <p>Import the SDK wallet stylesheet in the root layout, then wrap the app with the provider:</p>

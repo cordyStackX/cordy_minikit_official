@@ -32,6 +32,9 @@ export default function getConfig(customChains = {}, options = {}) {
     }, {});
     const nextConfig = createConfig({
         chains: allChains,
+        // WalletProviders is mounted client-side. Defer wagmi's persisted connection
+        // hydration to an effect instead of mutating subscribers during render.
+        ssr: true,
         connectors: [
             metaMask(),
             ...(options.walletConnectProjectId ? [walletConnect({ projectId: options.walletConnectProjectId, showQrModal: options.showWalletConnectQrModal ?? true })] : []),

@@ -19,6 +19,7 @@ These changes are in the upcoming 3.5.2 release and have not been published yet.
 - EVM-to-Solana CCTP recovery now checks the Solana used-nonce account before submitting a receive. If the message was already received, it removes the stale recovery-vault entry instead of retrying a transaction that fails with an account-already-in-use error.
 - Session-gated `ConnectWalletBT` now shows “Redirecting…” only during the active sign-in flow or authenticated redirect. Logout clears stale redirect state, and a three-second fallback resets the button state without closing the modal if navigation does not complete. Clearing the previous session before a new wallet selection keeps the sign-in modal open for signature approval. External Solana disconnect events clear Cordy's saved wallet selection.
 - Phantom disconnect now calls its injected Solana provider when Wallet Standard disconnect is unavailable or leaves the provider connected, so explicit disconnect and Cordy logout revoke the Phantom site connection as well as clearing local wallet state.
+- Wagmi now hydrates persisted connections after mount in Next.js apps, preventing connection-state updates from firing during React hydration.
 
 ## [3.5.1] - 2026-12-21
 
