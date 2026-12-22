@@ -91,13 +91,15 @@ export default function ConnectWalletBT({ className, cons_session = false, navig
         if (!cons_session)
             return;
         const resetAfterLogout = () => {
+            if (walletModalConsSession)
+                return;
             window.localStorage.setItem(CONS_SESSION_UI_RESET_KEY, "1");
             setSessionUiReset(true);
             setRedirecting(false);
         };
         window.addEventListener("cordy:cons-session-cleared", resetAfterLogout);
         return () => window.removeEventListener("cordy:cons-session-cleared", resetAfterLogout);
-    }, [cons_session]);
+    }, [cons_session, walletModalConsSession]);
     useEffect(() => {
         setActiveFamily(window.localStorage.getItem(ACTIVE_WALLET_SESSION_KEY));
     }, [address, isConnected, solana.address, solana.connected, stellarWallet.address]);

@@ -78,9 +78,13 @@ export default function WalletProviders({ children, config: walletConfig = confi
         const handleSessionAuthenticated = () => setConsSessionEnabled(true);
         const handleSessionCleared = () => {
             setConsSessionEnabled(false);
-            setConsSession(false);
-            setNavigate(undefined);
-            setOpen(false);
+            // Wallet selection clears the old session before starting a fresh sign-in.
+            // Keep that active sign-in modal mounted so it can continue to the signature step.
+            if (!consSession) {
+                setConsSession(false);
+                setNavigate(undefined);
+                setOpen(false);
+            }
         };
         window.addEventListener("cordy:cons-session-authenticated", handleSessionAuthenticated);
         window.addEventListener("cordy:cons-session-active", handleSessionAuthenticated);
@@ -90,7 +94,7 @@ export default function WalletProviders({ children, config: walletConfig = confi
             window.removeEventListener("cordy:cons-session-active", handleSessionAuthenticated);
             window.removeEventListener("cordy:cons-session-cleared", handleSessionCleared);
         };
-    }, []);
+    }, [consSession]);
     useEffect(() => {
         if (typeof window === "undefined")
             return;
