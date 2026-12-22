@@ -24,6 +24,9 @@ export declare function solanaCctpReceive(params: {
     remoteDomain: number;
     cluster: SolanaCluster;
     rpcUrl: string;
-}): Promise<string>;
+}): Promise<{
+    transactionHash?: string;
+    alreadyReceived?: boolean;
+}>;
 export {};
 //# sourceMappingURL=solanaCctp.d.ts.map

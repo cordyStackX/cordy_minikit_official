@@ -932,14 +932,14 @@ async function cordy_claimBridge(burnTransactionHash: string, restoredRecord?: C
       throw new Error("The saved bridge record does not match its configured EVM-to-Solana route.");
     }
     requireWalletFamilyEnabled("solana");
-    const transactionHash = await cctpResumeEvmToSolana(
+    const resumed = await cctpResumeEvmToSolana(
       record.burnTransactionHash,
       route,
       record.from,
       record.to,
       record.recipient,
     );
-    if (!transactionHash) {
+    if (!resumed.transactionHash && !resumed.alreadyReceived) {
       return {
         success: true,
         asset: record.asset,
@@ -968,8 +968,9 @@ async function cordy_claimBridge(burnTransactionHash: string, restoredRecord?: C
       routeName: record.routeName,
       amount: record.amount,
       burnTransactionHash: record.burnTransactionHash,
-      transactionHash,
+      ...(resumed.transactionHash ? { transactionHash: resumed.transactionHash } : {}),
       status: "submitted",
+      ...(resumed.alreadyReceived ? { warning: "This CCTP message was already received on Solana. Its stale recovery record was removed; no additional mint was submitted." } : {}),
     };
   } catch (error) {
     const errorDetail = error instanceof Error ? error.message : String(error);

@@ -984,7 +984,7 @@ export async function cctpResumeEvmToSolana(burnHash, route, from, to, recipient
     const isTestnet = /testnet|devnet|sepolia/i.test(source.networkName);
     const attestation = await getCctpAttestation(source.domain, burnHash, isTestnet);
     if (!attestation)
-        return undefined;
+        return {};
     const cluster = destination.cluster;
     const rpcUrl = destination.rpcUrl ?? getCordyRuntimeConfig()?.solanaNetwork?.rpcUrl ?? (cluster === "mainnet" ? "https://api.mainnet-beta.solana.com" :
         cluster === "testnet" ? "https://api.testnet.solana.com" : "https://api.devnet.solana.com");

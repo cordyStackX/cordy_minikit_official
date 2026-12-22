@@ -236,6 +236,8 @@ export async function solanaCctpReceive(params) {
     const transmitterInfo = await connection.getAccountInfo(tokenMessenger, "confirmed");
     if (!transmitterInfo || transmitterInfo.data.length < 141)
         throw new Error("The Solana CCTP TokenMessenger account is unavailable.");
+    if (await connection.getAccountInfo(usedNonce, "confirmed"))
+        return { alreadyReceived: true };
     const feeRecipient = new PublicKey(transmitterInfo.data.subarray(109, 141));
     const feeRecipientTokenAccount = await getAssociatedTokenAddress(mint, feeRecipient, false, TOKEN_PROGRAM_ID, ASSOCIATED_TOKEN_PROGRAM_ID);
     const keys = [
@@ -269,5 +271,13 @@ export async function solanaCctpReceive(params) {
     if (!userTokenInfo)
         instructions.push(createAssociatedTokenAccountInstruction(signer.publicKey, userTokenAccount, recipientKey, mint));
     instructions.push(instruction);
-    return submitSolanaTransaction(connection, signer, instructions);
+    try {
+        return { transactionHash: await submitSolanaTransaction(connection, signer, instructions) };
+    }
+    catch (error) {
+        // Another relayer may have received this CCTP message after our first nonce check.
+        if (await connection.getAccountInfo(usedNonce, "confirmed"))
+            return { alreadyReceived: true };
+        throw error;
+    }
 }

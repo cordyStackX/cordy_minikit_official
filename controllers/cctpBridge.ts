@@ -1006,7 +1006,7 @@ export async function cctpIsStellarToEvmAttestationReady(burnHash: string, route
   return Boolean(await getCctpAttestation(source.domain, burnHash, isTestnet));
 }
 
-export async function cctpResumeEvmToSolana(burnHash: string, route: CordyBridgeRouteConfig, from: CordyBridgeSide, to: CordyBridgeSide, recipient: string): Promise<string | undefined> {
+export async function cctpResumeEvmToSolana(burnHash: string, route: CordyBridgeRouteConfig, from: CordyBridgeSide, to: CordyBridgeSide, recipient: string): Promise<{ transactionHash?: string; alreadyReceived?: boolean }> {
   const source = route[from];
   const destination = route[to];
   if (!source || source.networkType !== "evm" || source.domain === undefined || !destination || destination.networkType !== "solana" || !destination.tokenAddress || !destination.cluster) {
@@ -1014,7 +1014,7 @@ export async function cctpResumeEvmToSolana(burnHash: string, route: CordyBridge
   }
   const isTestnet = /testnet|devnet|sepolia/i.test(source.networkName);
   const attestation = await getCctpAttestation(source.domain, burnHash, isTestnet);
-  if (!attestation) return undefined;
+  if (!attestation) return {};
   const cluster = destination.cluster;
   const rpcUrl = destination.rpcUrl ?? getCordyRuntimeConfig()?.solanaNetwork?.rpcUrl ?? (
     cluster === "mainnet" ? "https://api.mainnet-beta.solana.com" :
