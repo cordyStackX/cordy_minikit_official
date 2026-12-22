@@ -171,7 +171,7 @@ importers:
     dependencies:
       '@cordystackx/cordy_minikit':
         specifier: github:cordyStackX/cordy_minikit_official
-        version: https://codeload.github.com/cordyStackX/cordy_minikit_official/tar.gz/8c6391d100d4b862e4cff01f20da20a7e308496c(16df0b35c148750133d534b48fdcb8c6)
+        version: https://codeload.github.com/cordyStackX/cordy_minikit_official/tar.gz/48466213aaa720619178b4ec092f3bbdb461dad6(16df0b35c148750133d534b48fdcb8c6)
       '@tanstack/react-query':
         specifier: ^5.108.9
         version: 5.108.9(@types/react@19.3.4)(react@19.3.0)
@@ -345,9 +345,9 @@ packages:
     peerDependencies:
       '@solana/web3.js': ^1.69.0
 
-  '@cordystackx/cordy_minikit@https://codeload.github.com/cordyStackX/cordy_minikit_official/tar.gz/8c6391d100d4b862e4cff01f20da20a7e308496c':
-    resolution: {gitHosted: true, integrity: sha512-nFmopGpk2T+sFiw7dr1XqGXfQmDvdrw03Pm45It59fdcJUPH4nGc44Vva0/RmNzIAH5eaN4XIamG5tGpL6GEOQ==, tarball: https://codeload.github.com/cordyStackX/cordy_minikit_official/tar.gz/8c6391d100d4b862e4cff01f20da20a7e308496c}
-    version: 3.5.3
+  '@cordystackx/cordy_minikit@https://codeload.github.com/cordyStackX/cordy_minikit_official/tar.gz/48466213aaa720619178b4ec092f3bbdb461dad6':
+    resolution: {gitHosted: true, integrity: sha512-SJES5ouN5aRIyzIgrDzjvoEMU3lB7VA2t0oe5cz6ZGekG3QJqDnT3SqNn3iwdi9tJvS6N5VYx4Hv8m+sAWus2A==, tarball: https://codeload.github.com/cordyStackX/cordy_minikit_official/tar.gz/48466213aaa720619178b4ec092f3bbdb461dad6}
+    version: 3.5.4
     peerDependencies:
       next: '>=13'
       react: '>=18'
@@ -3661,8 +3661,8 @@ packages:
   minimalistic-crypto-utils@1.0.1:
     resolution: {integrity: sha512-JIYlbt6g8i5jKfJ3xz7rF0LXmv2TkDxBLUkiBeZ7bAx4GnnNMr8xFpGnOxn6GhTEHx3SjRrZEoU+j04prX1ktg==}
 
-  minimatch@11.0.20:
-    resolution: {integrity: sha512-X7fy4MvfXcAfczUoo+PJm3HGgJQW6AeDXTjrfTSj3CQe7kWrSP34FataWix0jI5+nyhWFoLtnP9nuyKWjpOqhw==}
+  minimatch@11.0.21:
+    resolution: {integrity: sha512-MhIDAXkYLC3dd86HJ0tXjjwa1f0KqNG9God8K4clEF1RoSPN2ewMH9qbglXX2r/ik/S1ihBgFUWYVre2jwTpVg==}
     engines: {node: 20 || >=22}
 
   minimatch@3.1.5:
@@ -4905,7 +4905,7 @@ snapshots:
       bn.js: 5.2.5
       buffer-layout: 1.2.2
 
-  '@cordystackx/cordy_minikit@https://codeload.github.com/cordyStackX/cordy_minikit_official/tar.gz/8c6391d100d4b862e4cff01f20da20a7e308496c(16df0b35c148750133d534b48fdcb8c6)':
+  '@cordystackx/cordy_minikit@https://codeload.github.com/cordyStackX/cordy_minikit_official/tar.gz/48466213aaa720619178b4ec092f3bbdb461dad6(16df0b35c148750133d534b48fdcb8c6)':
     dependencies:
       '@coinbase/wallet-sdk': 4.4.0(bufferutil@4.2.0)(typescript@5.9.3)(zod@4.6.7)
       '@creit.tech/stellar-wallets-kit': 2.8.0(@types/react@19.3.4)(bufferutil@4.2.0)(debug@4.4.3)(fastestsmallesttextencoderdecoder@1.0.22)(immer@11.2.15)(near-api-js@5.1.1)(react@19.3.0)(tslib@2.9.1)(typescript@5.9.3)(use-sync-external-store@1.4.0(react@19.3.0))(zod@4.6.7)
@@ -5082,7 +5082,7 @@ snapshots:
     dependencies:
       '@eslint/object-schema': 3.0.5
       debug: 4.4.3
-      minimatch: 11.0.20
+      minimatch: 11.0.21
     transitivePeerDependencies:
       - supports-color
 
@@ -7558,7 +7558,7 @@ snapshots:
       '@typescript-eslint/types': 8.77.0
       '@typescript-eslint/visitor-keys': 8.77.0
       debug: 4.4.3
-      minimatch: 11.0.20
+      minimatch: 11.0.21
       semver: 7.8.6
       tinyglobby: 0.2.17
       ts-api-utils: 2.5.0(typescript@5.9.3)
@@ -9215,7 +9215,7 @@ snapshots:
       imurmurhash: 0.1.4
       is-glob: 4.0.3
       json-stable-stringify-without-jsonify: 1.0.1
-      minimatch: 11.0.20
+      minimatch: 11.0.21
       natural-compare: 1.4.0
       optionator: 0.9.4
     optionalDependencies:
@@ -9885,7 +9885,7 @@ snapshots:
 
   minimalistic-crypto-utils@1.0.1: {}
 
-  minimatch@11.0.20:
+  minimatch@11.0.21:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.9
       brace-expansion: 5.1.6
