@@ -529,6 +529,7 @@ async function bridgeEvm(
     hash: transaction.hash,
     chainId,
     label: "EVM bridge deposit",
+    receiptAttempts: Infinity,
   });
   if (receipt.status !== "success") throw new Error("The source-chain bridge deposit failed.");
   return {
@@ -1844,6 +1845,7 @@ async function swapEvm(
     hash: transaction.hash,
     chainId,
     label: `${fromSymbol} to ${toSymbol} swap`,
+    receiptAttempts: Infinity,
   });
   if (receipt.status !== "success") throw new Error(`The ${fromSymbol} to ${toSymbol} swap failed on ${networkName}.`);
 

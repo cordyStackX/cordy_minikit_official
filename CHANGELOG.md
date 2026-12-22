@@ -10,6 +10,10 @@
 
 These changes are in the upcoming 3.5.3 release and have not been published yet.
 
+### Fixed
+
+- EVM `cordy.swap()` and non-CCTP `cordy.bridge()` deposits now keep tracking submitted transactions beyond Pulsar's default receipt window. Slow transactions remain pending instead of being reported as failed while they can still be mined, preventing a retry from submitting a duplicate swap or deposit.
+
 ## [3.5.2] - 2026-12-23
 
 ### Fixed
