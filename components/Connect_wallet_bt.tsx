@@ -12,11 +12,10 @@ import { getPairedStellarMobileAddress, MOBILE_STELLAR_PAIRING_EVENT } from "../
 
 const CONS_SESSION_UI_RESET_KEY = "cordy_minikit_cons_session_ui_reset";
 
-function ConsSessionRedirect({ navigate, setRedirecting, setSessionUiReset, closeModal }: {
+function ConsSessionRedirect({ navigate, setRedirecting, setSessionUiReset }: {
   navigate: string;
   setRedirecting: (redirecting: boolean) => void;
   setSessionUiReset: (reset: boolean) => void;
-  closeModal: () => void;
 }) {
   const router = useRouter();
   const session = useConsSession();
@@ -31,10 +30,9 @@ function ConsSessionRedirect({ navigate, setRedirecting, setSessionUiReset, clos
       setRedirecting(false);
       setSessionUiReset(true);
       window.localStorage.setItem(CONS_SESSION_UI_RESET_KEY, "1");
-      closeModal();
     }, 3000);
     return () => window.clearTimeout(fallback);
-  }, [closeModal, navigate, router, session.authenticated, setRedirecting, setSessionUiReset]);
+  }, [navigate, router, session.authenticated, setRedirecting, setSessionUiReset]);
 
   return null;
 }
@@ -54,7 +52,7 @@ export default function ConnectWalletBT({
   cons_session = false,
   navigate,
 }: ConnectWalletBTProps) {
-  const { openModal, closeModal, consSession: walletModalConsSession } = useWalletModal();
+  const { openModal, consSession: walletModalConsSession } = useWalletModal();
   const { stellarWallet, setStellarWallet } = useStellarWallet();
   const solana = useSolanaWallet();
   const { isConnected, address, chain } = useAccount();
@@ -171,7 +169,7 @@ export default function ConnectWalletBT({
 
   return (
     <>
-      {cons_session && navigate && <ConsSessionRedirect navigate={navigate} setRedirecting={setRedirecting} setSessionUiReset={setSessionUiReset} closeModal={closeModal} />}
+      {cons_session && navigate && <ConsSessionRedirect navigate={navigate} setRedirecting={setRedirecting} setSessionUiReset={setSessionUiReset} />}
       <button
         className={className}
         onClick={() => {
