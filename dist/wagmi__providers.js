@@ -76,7 +76,12 @@ export default function WalletProviders({ children, config: walletConfig = confi
     }, []);
     useEffect(() => {
         const handleSessionAuthenticated = () => setConsSessionEnabled(true);
-        const handleSessionCleared = () => setConsSessionEnabled(false);
+        const handleSessionCleared = () => {
+            setConsSessionEnabled(false);
+            setConsSession(false);
+            setNavigate(undefined);
+            setOpen(false);
+        };
         window.addEventListener("cordy:cons-session-authenticated", handleSessionAuthenticated);
         window.addEventListener("cordy:cons-session-active", handleSessionAuthenticated);
         window.addEventListener("cordy:cons-session-cleared", handleSessionCleared);
