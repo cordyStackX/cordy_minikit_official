@@ -118,6 +118,10 @@ export function useSolanaWalletController(solanaChain) {
             else {
                 setSelection(null);
                 setActiveSolanaAddress(null);
+                if (typeof window !== "undefined") {
+                    window.localStorage.removeItem(SOLANA_WALLET_STORAGE_KEY);
+                    window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY);
+                }
             }
         });
     }, [selection, solanaChain]);

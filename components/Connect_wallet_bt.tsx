@@ -48,8 +48,10 @@ export default function ConnectWalletBT({
   const [solanaSymbol, setSolanaSymbol] = useState("SOL");
   const [activeFamily, setActiveFamily] = useState<string | null>(null);
   const [redirecting, setRedirecting] = useState(false);
+  const [sessionConnectRequested, setSessionConnectRequested] = useState(false);
   const [mobileStellarConnected, setMobileStellarConnected] = useState(false);
   const walletConnected = Boolean((isConnected && address) || stellarWallet.address || (solana.connected && solana.address) || mobileStellarConnected);
+  const sessionConnectionPending = cons_session && sessionConnectRequested && walletConnected;
 
   if (cons_session !== Boolean(navigate)) {
     throw new Error('ConnectWalletBT: provide both "cons_session={true}" and a "navigate" path, or neither.');
@@ -89,6 +91,10 @@ export default function ConnectWalletBT({
       });
     return () => { active = false; };
   }, [cons_session, setStellarWallet, stellarWallet.address]);
+
+  useEffect(() => {
+    if (!walletConnected) setSessionConnectRequested(false);
+  }, [walletConnected]);
 
   useEffect(() => {
     setActiveFamily(window.localStorage.getItem(ACTIVE_WALLET_SESSION_KEY));
@@ -141,13 +147,16 @@ export default function ConnectWalletBT({
       {cons_session && navigate && <ConsSessionRedirect navigate={navigate} setRedirecting={setRedirecting} />}
       <button
         className={className}
-        onClick={() => openModal({ consSession: cons_session, navigate })}
-        disabled={cons_session && (walletConnected || redirecting)}
+        onClick={() => {
+          if (cons_session) setSessionConnectRequested(true);
+          openModal({ consSession: cons_session, navigate });
+        }}
+        disabled={cons_session && (sessionConnectionPending || redirecting)}
         data-cons-session={cons_session ? "enabled" : undefined}
         type="button"
       >
         {cons_session
-          ? walletConnected || redirecting ? "Redirecting..." : "Connect Wallet"
+          ? sessionConnectionPending || redirecting ? "Redirecting..." : "Connect Wallet"
           : activeFamily === "solana" && solana.connected && solana.address
             ? `BAL ${solanaBalance || "0"} ${solanaSymbol}`
             : activeFamily === "stellar" && stellarWallet.address
