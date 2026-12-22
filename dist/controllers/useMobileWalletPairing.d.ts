@@ -1,3 +1,5 @@
+export declare const MOBILE_STELLAR_SOURCE_KEY = "cordy_minikit_stellar_wallet_source";
+export declare const MOBILE_STELLAR_PAIRING_EVENT = "cordy:mobile-stellar-pairing-changed";
 export declare function getPairedStellarMobileAddress(): string | null;
 export declare function signWithPairedStellarMobileWallet(xdr: string, networkPassphrase: string, address: string, requestLabel?: "sep10" | "stellar"): Promise<string | null>;
 export declare function signMessageWithPairedStellarMobileWallet(message: string, address: string): Promise<string | null>;

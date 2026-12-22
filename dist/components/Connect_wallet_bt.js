@@ -8,13 +8,16 @@ import { useStellarWallet, useWalletModal } from "../wagmi__providers";
 import { useSolanaWallet } from "../wagmi__providers";
 import { useConsSession } from "../client/useConsSession";
 import { cordy_balance } from "../client/transfer";
-function ConsSessionRedirect({ navigate }) {
+import { getPairedStellarMobileAddress, MOBILE_STELLAR_PAIRING_EVENT } from "../controllers/useMobileWalletPairing";
+function ConsSessionRedirect({ navigate, setRedirecting }) {
     const router = useRouter();
     const session = useConsSession();
     useEffect(() => {
-        if (session.authenticated)
-            router.replace(navigate);
-    }, [navigate, router, session.authenticated]);
+        if (!session.authenticated)
+            return;
+        setRedirecting(true);
+        router.replace(navigate);
+    }, [navigate, router, session.authenticated, setRedirecting]);
     return null;
 }
 const STELLAR_BALANCE_REFRESH_EVENT = "cordy:stellar-balance-updated";
@@ -29,7 +32,9 @@ export default function ConnectWalletBT({ className, cons_session = false, navig
     const [solanaBalance, setSolanaBalance] = useState("");
     const [solanaSymbol, setSolanaSymbol] = useState("SOL");
     const [activeFamily, setActiveFamily] = useState(null);
-    const walletConnected = Boolean((isConnected && address) || stellarWallet.address || (solana.connected && solana.address));
+    const [redirecting, setRedirecting] = useState(false);
+    const [mobileStellarConnected, setMobileStellarConnected] = useState(false);
+    const walletConnected = Boolean((isConnected && address) || stellarWallet.address || (solana.connected && solana.address) || mobileStellarConnected);
     if (cons_session !== Boolean(navigate)) {
         throw new Error('ConnectWalletBT: provide both "cons_session={true}" and a "navigate" path, or neither.');
     }
@@ -72,6 +77,14 @@ export default function ConnectWalletBT({ className, cons_session = false, navig
         setActiveFamily(window.localStorage.getItem(ACTIVE_WALLET_SESSION_KEY));
     }, [address, isConnected, solana.address, solana.connected, stellarWallet.address]);
     useEffect(() => {
+        const updateMobilePairing = () => {
+            setMobileStellarConnected(Boolean(getPairedStellarMobileAddress()));
+        };
+        updateMobilePairing();
+        window.addEventListener(MOBILE_STELLAR_PAIRING_EVENT, updateMobilePairing);
+        return () => window.removeEventListener(MOBILE_STELLAR_PAIRING_EVENT, updateMobilePairing);
+    }, []);
+    useEffect(() => {
         if (cons_session || !solana.connected || !solana.address || (activeFamily && activeFamily !== "solana"))
             return;
         let active = true;
@@ -105,8 +118,8 @@ export default function ConnectWalletBT({ className, cons_session = false, navig
         window.addEventListener(STELLAR_BALANCE_REFRESH_EVENT, handler);
         return () => window.removeEventListener(STELLAR_BALANCE_REFRESH_EVENT, handler);
     }, [cons_session, setStellarWallet, stellarWallet.address]);
-    return (_jsxs(_Fragment, { children: [cons_session && navigate && _jsx(ConsSessionRedirect, { navigate: navigate }), _jsx("button", { className: className, onClick: () => openModal({ consSession: cons_session, navigate }), disabled: cons_session && walletConnected, "data-cons-session": cons_session ? "enabled" : undefined, type: "button", children: cons_session
-                    ? walletConnected ? "Redirecting..." : "Connect Wallet"
+    return (_jsxs(_Fragment, { children: [cons_session && navigate && _jsx(ConsSessionRedirect, { navigate: navigate, setRedirecting: setRedirecting }), _jsx("button", { className: className, onClick: () => openModal({ consSession: cons_session, navigate }), disabled: cons_session && (walletConnected || redirecting), "data-cons-session": cons_session ? "enabled" : undefined, type: "button", children: cons_session
+                    ? walletConnected || redirecting ? "Redirecting..." : "Connect Wallet"
                     : activeFamily === "solana" && solana.connected && solana.address
                         ? `BAL ${solanaBalance || "0"} ${solanaSymbol}`
                         : activeFamily === "stellar" && stellarWallet.address

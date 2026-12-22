@@ -15,7 +15,8 @@ type PairedStellarMobileSession = {
   targetChain: string;
 };
 let pairedStellarMobileSession: PairedStellarMobileSession | null = null;
-const MOBILE_STELLAR_SOURCE_KEY = "cordy_minikit_stellar_wallet_source";
+export const MOBILE_STELLAR_SOURCE_KEY = "cordy_minikit_stellar_wallet_source";
+export const MOBILE_STELLAR_PAIRING_EVENT = "cordy:mobile-stellar-pairing-changed";
 
 export function getPairedStellarMobileAddress(): string | null {
   return pairedStellarMobileSession?.address ?? null;
@@ -57,7 +58,10 @@ export async function signMessageWithPairedStellarMobileWallet(message: string, 
 export async function disconnectPairedStellarMobileWallet(): Promise<void> {
   const paired = pairedStellarMobileSession;
   pairedStellarMobileSession = null;
-  if (typeof window !== "undefined") window.localStorage.removeItem(MOBILE_STELLAR_SOURCE_KEY);
+  if (typeof window !== "undefined") {
+    window.localStorage.removeItem(MOBILE_STELLAR_SOURCE_KEY);
+    window.dispatchEvent(new Event(MOBILE_STELLAR_PAIRING_EVENT));
+  }
   if (paired) await paired.module.closeSession(paired.topic, "Cordy wallet disconnected").catch(() => undefined);
 }
 
@@ -171,6 +175,7 @@ export function useMobileWalletPairing(enabled: boolean) {
       }
       pairedStellarMobileSession = { module, topic: connectedTopic, address: account, networkPassphrase: expectedNetworkPassphrase, targetChain };
       window.localStorage.setItem(MOBILE_STELLAR_SOURCE_KEY, "walletconnect");
+      window.dispatchEvent(new Event(MOBILE_STELLAR_PAIRING_EVENT));
       setPairingUri("");
       setAddress(account);
       setState("paired");
