@@ -318,8 +318,15 @@ html.scroll-reveal-ready .scroll-reveal:not(.is-visible) { opacity: 0; transform
 .sidebar-item span { color: #8b8b90; }
 .sidebar-label { margin: 19px 12px 4px; color: #77777d; font-size: 9px; letter-spacing: .15em; }
 .sidebar-bottom { display: flex; align-items: center; gap: 8px; margin-top: auto; padding: 14px 12px 0; border-top: 1px solid #333336; color: #a7a7ac; font-size: 11px; }
-.sidebar-bottom > span:last-child { margin-left: auto; color: #797980; font-family: var(--font-geist-mono), monospace; }
+.sidebar-bottom > .sidebar-version { margin-left: auto; color: #f0c66e; font-family: var(--font-geist-mono), monospace; }
 .version-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--purple); }
+.docs-release-notice { position: fixed; z-index: 30; top: 64px; right: 18px; display: flex; align-items: flex-start; gap: 11px; width: min(320px, calc(100vw - 32px)); padding: 14px 16px; border: 1px solid rgba(240,198,110,.42); border-radius: 10px; background: linear-gradient(135deg, #1a1720, #111015); box-shadow: 0 14px 40px rgba(0,0,0,.38); color: #e9e5ef; }
+.docs-release-notice-dot { flex: 0 0 8px; width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; background: #f0c66e; box-shadow: 0 0 12px rgba(240,198,110,.65); }
+.docs-release-notice > div { display: grid; gap: 7px; }
+.docs-release-notice strong { font-size: 12px; font-weight: 650; }
+.docs-release-notice a { display: inline-flex; align-items: center; gap: 5px; color: #c5afff; font-size: 11px; text-decoration: none; }
+.docs-release-notice a:hover { color: #fff; }
+.docs-release-notice svg { width: 12px; height: 12px; }
 .documentation-article { width: 100%; max-width: 1120px; min-width: 0; margin: 0 auto; padding: 42px clamp(28px, 4.2vw, 66px) 90px; }
 .article-eyebrow { margin-bottom: 18px; color: #7f8085; font: 9px var(--font-geist-mono), monospace; letter-spacing: .12em; }
 .article-eyebrow span { margin: 0 7px; color: #4f5055; }
@@ -498,6 +505,7 @@ html.scroll-reveal-ready .scroll-reveal:not(.is-visible) { opacity: 0; transform
   .article-section p { font-size: 13px; }
   .api-list > div { grid-template-columns: 1fr; gap: 5px; }
   .docs-code { font-size: 10px; padding: 12px; }
+  .docs-release-notice { top: 58px; right: 10px; width: min(300px, calc(100vw - 20px)); padding: 12px 14px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

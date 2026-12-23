@@ -1,7 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import packageJson from "../../../package.json";
 import { DocsToc } from "./docs-toc";
+
+const CORDY_MINIKIT_VERSION = packageJson.dependencies["@cordystackx/cordy_minikit"];
+const CORDY_MINIKIT_RELEASE_URL = `https://github.com/cordyStackX/cordy_minikit_official/releases/tag/v${CORDY_MINIKIT_VERSION}`;
 
 const sections = [
   { id: "install", label: "Install" },
@@ -71,6 +75,16 @@ export default function DocsHome() {
         </div>
       </header>
 
+      <aside className="docs-release-notice" aria-label="Documentation update">
+        <span className="docs-release-notice-dot" aria-hidden="true" />
+        <div>
+          <strong>Docs updated for v{CORDY_MINIKIT_VERSION}</strong>
+          <a href={CORDY_MINIKIT_RELEASE_URL} target="_blank" rel="noreferrer">
+            View release notes <ExternalIcon />
+          </a>
+        </div>
+      </aside>
+
       <div className="documentation-body">
         <aside className="documentation-sidebar" aria-label="Documentation navigation">
           <div className="sidebar-project">CORDY MINIKIT<br /><span>DEVELOPER DOCUMENTATION</span></div>
@@ -89,7 +103,7 @@ export default function DocsHome() {
           <a className="sidebar-item" href="#disconnect">Disconnect wallet</a>
           <a className="sidebar-item" href="#bridge-api">Bridge</a>
           <div className="sidebar-bottom">
-            <span className="version-dot" /> Cordy Minikit <span>v3.5.0</span>
+            <span className="version-dot" /> Cordy Minikit <span className="sidebar-version">v{CORDY_MINIKIT_VERSION}</span>
           </div>
         </aside>
 
