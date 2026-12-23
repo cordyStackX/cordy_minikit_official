@@ -1,11 +1,28 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import packageJson from "../../../package.json";
+import { DocsReleaseNotice } from "./docs-release-notice";
 import { DocsToc } from "./docs-toc";
 
 const CORDY_MINIKIT_VERSION = packageJson.dependencies["@cordystackx/cordy_minikit"];
-const CORDY_MINIKIT_RELEASE_URL = `https://github.com/cordyStackX/cordy_minikit_official/releases/tag/v${CORDY_MINIKIT_VERSION}`;
+const CHANGELOG_URL = "https://github.com/cordyStackX/cordy_minikit_official/blob/main/CHANGELOG.md";
+const RELEASE_URL = `https://github.com/cordyStackX/cordy_minikit_official/releases/tag/v${CORDY_MINIKIT_VERSION}`;
+
+function readUnreleasedNotes(): string[] {
+  const changelog = readFileSync(resolve(process.cwd(), "../CHANGELOG.md"), "utf8");
+  const header = /^## \[Unreleased\][^\n]*\n/m.exec(changelog);
+  if (!header || header.index === undefined) return [];
+  const remaining = changelog.slice(header.index + header[0].length);
+  const nextSection = /^##\s+\[/m.exec(remaining);
+  const section = nextSection?.index === undefined ? remaining : remaining.slice(0, nextSection.index);
+  return section
+    .split("\n")
+    .filter((line) => /^-\s+/.test(line))
+    .map((line) => line.replace(/^-\s+/, "").replace(/`([^`]+)`/g, "$1").replace(/\*\*/g, ""));
+}
 
 const sections = [
   { id: "install", label: "Install" },
@@ -62,6 +79,8 @@ function CodeBlock({ language, children }: { language: "bash" | "tsx" | "json" |
 }
 
 export default function DocsHome() {
+  const unreleasedNotes = readUnreleasedNotes();
+
   return (
     <div className="documentation-layout">
       <header className="documentation-header">
@@ -75,15 +94,12 @@ export default function DocsHome() {
         </div>
       </header>
 
-      <aside className="docs-release-notice" aria-label="Documentation update">
-        <span className="docs-release-notice-dot" aria-hidden="true" />
-        <div>
-          <strong>Docs updated for v{CORDY_MINIKIT_VERSION}</strong>
-          <a href={CORDY_MINIKIT_RELEASE_URL} target="_blank" rel="noreferrer">
-            View release notes <ExternalIcon />
-          </a>
-        </div>
-      </aside>
+      <DocsReleaseNotice
+        version={CORDY_MINIKIT_VERSION}
+        releaseUrl={RELEASE_URL}
+        changelogUrl={CHANGELOG_URL}
+        notes={unreleasedNotes}
+      />
 
       <div className="documentation-body">
         <aside className="documentation-sidebar" aria-label="Documentation navigation">

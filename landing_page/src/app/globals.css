@@ -320,10 +320,14 @@ html.scroll-reveal-ready .scroll-reveal:not(.is-visible) { opacity: 0; transform
 .sidebar-bottom { display: flex; align-items: center; gap: 8px; margin-top: auto; padding: 14px 12px 0; border-top: 1px solid #333336; color: #a7a7ac; font-size: 11px; }
 .sidebar-bottom > .sidebar-version { margin-left: auto; color: #f0c66e; font-family: var(--font-geist-mono), monospace; }
 .version-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--purple); }
-.docs-release-notice { position: fixed; z-index: 30; top: 64px; right: 18px; display: flex; align-items: flex-start; gap: 11px; width: min(320px, calc(100vw - 32px)); padding: 14px 16px; border: 1px solid rgba(240,198,110,.42); border-radius: 10px; background: linear-gradient(135deg, #1a1720, #111015); box-shadow: 0 14px 40px rgba(0,0,0,.38); color: #e9e5ef; }
+.docs-release-notice { position: fixed; z-index: 30; top: 64px; right: 18px; display: flex; align-items: flex-start; gap: 11px; width: min(320px, calc(100vw - 32px)); padding: 14px 16px; border: 1px solid rgba(240,198,110,.42); border-radius: 10px; background: linear-gradient(135deg, #1a1720, #111015); box-shadow: 0 14px 40px rgba(0,0,0,.38); color: #e9e5ef; opacity: 1; transform: translateY(0); transition: opacity .25s ease, transform .25s ease; }
+.docs-release-notice-hidden { opacity: 0; pointer-events: none; transform: translateY(-6px); }
 .docs-release-notice-dot { flex: 0 0 8px; width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; background: #f0c66e; box-shadow: 0 0 12px rgba(240,198,110,.65); }
 .docs-release-notice > div { display: grid; gap: 7px; }
 .docs-release-notice strong { font-size: 12px; font-weight: 650; }
+.docs-release-notice ul { display: grid; gap: 4px; margin: 0; padding-left: 16px; color: #aaa6b2; font-size: 10px; line-height: 1.45; }
+.docs-release-notice li { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.docs-release-more { color: #96919f; font-size: 10px; }
 .docs-release-notice a { display: inline-flex; align-items: center; gap: 5px; color: #c5afff; font-size: 11px; text-decoration: none; }
 .docs-release-notice a:hover { color: #fff; }
 .docs-release-notice svg { width: 12px; height: 12px; }
