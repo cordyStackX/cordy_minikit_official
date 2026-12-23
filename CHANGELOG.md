@@ -10,7 +10,43 @@
 
 These changes are in the upcoming 3.5.5 release and have not been published yet.
 
-🚧 No Changes Yet So Far. 🚧
+### Added
+
+- Added browser-side CCTP Bridge Vault attestation monitoring through `client/bridgeVaultMonitor.ts`.
+- Added `checkBridgeVaultAttestations()` to inspect pending Vault records and check Circle Iris for completed CCTP attestations.
+- Added `startBridgeVaultAttestationMonitor()` for periodic attestation checks, with configurable polling intervals and an update callback.
+- Added the `ready_to_mint` Vault status to distinguish burns with available Circle attestations from transfers still awaiting attestation.
+- Added route-aware attestation detection for supported EVM, Stellar, and Solana CCTP source-to-destination combinations.
+- Added automated tests for EVM → EVM, Stellar → EVM, Solana → EVM, EVM → Stellar, and EVM → Solana attestation monitoring.
+- Added a test confirming unsupported Stellar → Solana CCTP routes are skipped.
+
+### Changed
+
+- Reused the existing `cordy_fetch_bridge_vault()` API to retrieve pending recovery records instead of introducing another Vault retrieval function.
+- Reused the existing encrypted Bridge Vault storage implementation to persist `ready_to_mint` status updates.
+- Kept Vault retrieval separate from network monitoring: calling `cordy.fetch_bridge_vault()` does not independently trigger Circle API requests.
+- Reused existing CCTP attestation helpers for route-specific Circle Iris verification.
+- Added protection against overlapping attestation-check operations within the monitor.
+
+### Behavior
+
+- Pending CCTP recovery records can be checked automatically while the browser application is running.
+- Records are updated to `ready_to_mint` when a completed Circle attestation is detected.
+- Attestation detection does not automatically submit destination-chain mint transactions. Users must explicitly initiate recovery through `cordy.burn_recovery()`.
+- Unsupported CCTP route combinations are skipped rather than incorrectly marked as ready.
+
+### Limitations / Follow-up
+
+- Monitoring currently depends on the browser application running; independent backend monitoring is not included.
+- Public package export integration for the monitoring functions remains to be completed and verified.
+- Additional tests for HTTP 404, rate limiting, network failures, wallet switching, and monitor shutdown should be added.
+- Pulsar remains responsible for its existing EVM and Solana transaction-tracking functionality; the new monitor handles Circle attestation readiness separately.
+- Stellar transaction tracking through Pulsar remains outside this change.
+
+### Validation
+
+- Added `tests/bridgeVaultMonitor.test.mjs` covering supported CCTP directions, unsupported routes, Vault persistence, and separation between Vault retrieval and network requests.
+- Final release validation, including package build, TypeScript checks, and test execution, remains subject to completion of the release work.
 
 ## [3.5.4] - 2026-12-23
 
