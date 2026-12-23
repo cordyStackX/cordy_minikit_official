@@ -14,7 +14,7 @@ These changes are in the upcoming 3.5.4 release and have not been published yet.
 
 - Hardened server-side wallet authentication: auth request bodies are limited to 64 KiB, forwarded host headers are ignored unless trusted proxy headers are explicitly enabled, and verified sign-in challenges can only be consumed once. Multi-instance deployments should configure an atomic shared challenge store; the default store is process-local.
 - Updated vulnerable transitive dependencies where patched releases are available. `bigint-buffer` and `elliptic` still have upstream advisories with no patched release available.
-- Added GitHub Actions dependency security checks. Production dependency audits fail on high or critical advisories, and pull requests are blocked when they introduce high or critical dependency vulnerabilities.
+- Added GitHub Actions dependency security checks. Production dependency audits emit a warning when high or critical advisories are found; pull requests are blocked when they introduce high or critical dependency vulnerabilities.
 - CCTP EVM mint recovery now reports an unknown confirmation as pending with the submitted hash, retains its recovery record and blocks another mint while that transaction has no definitive receipt. A reverted mint clears its saved hash so recovery can retry; a consumed CCTP nonce remains authoritative.
 - Clarified that v2 recovery encryption uses a random IndexedDB-persisted key and protects data at rest, not against same-origin JavaScript or XSS. Documented that deleting the key makes local records unrecoverable and that legacy v1 records use wallet-signature-derived keys.
 
