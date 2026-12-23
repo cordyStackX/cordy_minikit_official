@@ -1003,6 +1003,13 @@ export async function cctpResumeStellarToEvm(burnHash, route, from, to) {
     const result = await finishCctpEvmMint(burnHash, source, destination, wallet);
     return { transactionHash: result.hash, alreadyReceived: result.alreadyReceived };
 }
+export async function cctpIsAttestationReady(burnHash, route, from) {
+    const source = route[from];
+    if (!source || source.domain === undefined)
+        return false;
+    const isTestnet = /testnet|devnet|sepolia/i.test(source.networkName);
+    return Boolean(await getCctpAttestation(source.domain, burnHash, isTestnet));
+}
 export async function cctpIsEvmToEvmAttestationReady(burnHash, route, from, to) {
     const source = route[from];
     const destination = route[to];

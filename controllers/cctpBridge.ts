@@ -1000,6 +1000,17 @@ export async function cctpResumeStellarToEvm(burnHash: string, route: CordyBridg
   return { transactionHash: result.hash, alreadyReceived: result.alreadyReceived };
 }
 
+export async function cctpIsAttestationReady(
+  burnHash: string,
+  route: CordyBridgeRouteConfig,
+  from: CordyBridgeSide,
+): Promise<boolean> {
+  const source = route[from];
+  if (!source || source.domain === undefined) return false;
+  const isTestnet = /testnet|devnet|sepolia/i.test(source.networkName);
+  return Boolean(await getCctpAttestation(source.domain, burnHash, isTestnet));
+}
+
 export async function cctpIsEvmToEvmAttestationReady(
   burnHash: string,
   route: CordyBridgeRouteConfig,

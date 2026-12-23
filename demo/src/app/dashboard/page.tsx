@@ -227,19 +227,21 @@ export default function Dashboard() {
     }
   }
 
-  async function recoverBurn() {
-    if (!selectedRecoveryRoute) {
-      setResult({ title: "CCTP burn recovery", data: { success: false, error: "Choose the configured CCTP route used for this burn." } });
+  async function recoverBurn(burnHashOverride?: string, routeIdOverride?: string) {
+    const targetRouteId = routeIdOverride ?? selectedRecoveryRoute?.id;
+    const targetBurnHash = (burnHashOverride ?? recoveryBurnHash).trim();
+    if (!targetRouteId || !targetBurnHash) {
+      setResult({ title: "CCTP burn recovery", data: { success: false, error: "Choose the configured CCTP route and burn hash for this recovery." } });
       return;
     }
     setBusy(true);
     try {
       const recovery = await cordy.burn_recovery({
-        burnTransactionHash: recoveryBurnHash.trim(),
-        routeId: selectedRecoveryRoute.id,
+        burnTransactionHash: targetBurnHash,
+        routeId: targetRouteId,
       });
       setResult({ title: "CCTP burn recovery", data: recovery });
-      if (recovery.success && recovery.ownerAddress) await refreshRecoveryVault();
+      await refreshRecoveryVault();
     } catch (error) {
       setResult({
         title: "CCTP burn recovery",
@@ -569,7 +571,47 @@ console.log(result.network, result.balance, result.asset);`}</pre>
         <p className="demo-help">The vault is automatically scoped to your active connected Cordy wallet. Cordy stores a non-exportable encryption key in this browser's IndexedDB, so bridge, recovery, and refresh do not ask for a separate message signature. This local key is not an authorization boundary against scripts running on this site. Clearing this site's browser data removes the recovery copy, not the on-chain burns.</p>
         {recoveryVaultError && <p className="demo-help" role="alert">{recoveryVaultError}</p>}
         {!recoveryVaultError && !recoveryVaultLoading && recoveryRecords.length === 0 && <p className="demo-help">No local CCTP recovery records found.</p>}
-        {recoveryRecords.length > 0 && <pre className="demo-code">{JSON.stringify(recoveryRecords, null, 2)}</pre>}
+        {recoveryRecords.length > 0 && (
+          <>
+            <div className="demo-button-row" style={{ flexDirection: "column", alignItems: "stretch" }}>
+              {recoveryRecords.map((record) => (
+                <div
+                  key={record.burnTransactionHash}
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "0.75rem",
+                    padding: "0.75rem 0.9rem",
+                    border: "1px solid rgba(220, 210, 255, 0.12)",
+                    borderRadius: "0.7rem",
+                    background: "#0b0b10",
+                  }}
+                >
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ fontSize: "0.85rem", fontWeight: 600 }}>
+                      {record.amount} {record.asset} · {record.fromNetwork} → {record.toNetwork}
+                    </div>
+                    <div className="demo-help" style={{ margin: "0.2rem 0 0", fontSize: "0.75rem", wordBreak: "break-all" }}>
+                      {record.status} · {record.routeId} · {record.burnTransactionHash}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="demo-primary-button"
+                    style={{ marginTop: 0 }}
+                    disabled={busy}
+                    onClick={() => void recoverBurn(record.burnTransactionHash, record.routeId)}
+                  >
+                    {busy ? "Recovering…" : (record.status as string) === "ready_to_mint" ? "Claim now" : "Recover & claim"}
+                  </button>
+                </div>
+              ))}
+            </div>
+            <pre className="demo-code">{JSON.stringify(recoveryRecords, null, 2)}</pre>
+          </>
+        )}
       </section>
 
       {result && (

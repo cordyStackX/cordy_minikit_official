@@ -17,7 +17,7 @@ export type CordyBridgeVaultRecord = {
     toNetwork: string;
     fromNetworkType: "evm" | "stellar" | "solana";
     toNetworkType: "evm" | "stellar" | "solana";
-    status: "pending";
+    status: "pending" | "ready_to_mint";
     createdAt?: string;
     mintTransactionHash?: string;
 };

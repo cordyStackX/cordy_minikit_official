@@ -28,6 +28,7 @@ export declare function cctpResumeStellarToEvm(burnHash: string, route: CordyBri
     transactionHash?: string;
     alreadyReceived?: boolean;
 }>;
+export declare function cctpIsAttestationReady(burnHash: string, route: CordyBridgeRouteConfig, from: CordyBridgeSide): Promise<boolean>;
 export declare function cctpIsEvmToEvmAttestationReady(burnHash: string, route: CordyBridgeRouteConfig, from: CordyBridgeSide, to: CordyBridgeSide): Promise<boolean>;
 export declare function cctpResumeEvmToEvm(burnHash: string, route: CordyBridgeRouteConfig, from: CordyBridgeSide, to: CordyBridgeSide): Promise<{
     transactionHash?: string;
