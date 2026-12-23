@@ -298,6 +298,17 @@ recovery entry is lost. The on-chain burn is not undone or erased, and its
 transaction hash remains valid; recovery can still be attempted from the hash
 and chain/Circle data, though automatic kit recovery may need route details
 that were in the deleted record.
+
+This encryption protects recovery data at rest from casual inspection of
+`localStorage`; it does not protect against same-origin JavaScript, XSS, browser
+extensions with site access, or compromise of the browser profile. The v2 key
+is generated randomly and persisted as a non-exportable `CryptoKey` in
+IndexedDB; it is not derived from a wallet signature and cannot be restored if
+the IndexedDB key is deleted. Legacy v1 records use wallet-signature-derived
+key material. Do not treat the local vault as a backup or as an XSS security
+boundary; keep the burn transaction hash and route details somewhere safe if
+recovery must survive browser data loss.
+
 For EVM-to-EVM CCTP, `cordy.burn_recovery()` submits the destination
 `receiveMessage` transaction after Circle attestation is ready. It opens the
 EVM wallet modal if needed, switches a connected wallet to the destination

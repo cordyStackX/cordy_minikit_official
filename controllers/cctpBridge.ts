@@ -150,7 +150,7 @@ export function getStellarCctpRecoveryRecords(): StellarCctpRecoveryRecord[] {
 
 function saveStellarCctpRecoveryRecord(record: StellarCctpRecoveryRecord): void {
   // Durable recovery records are stored by cordy_storeBridgeVaultRecord using
-  // wallet-signature-derived AES-GCM. Keep only this tab's working copy here.
+  // AES-GCM. Keep only this tab's working copy here.
   stellarCctpRecoveryMemory[record.burnTransactionHash] = record;
 }
 
@@ -878,6 +878,26 @@ async function finishCctpEvmMint(
       const rawLock = window.localStorage.getItem(lockKey);
       previousLock = rawLock ? JSON.parse(rawLock) as typeof previousLock : undefined;
     } catch { /* Ignore malformed or inaccessible lock data and continue with the nonce check. */ }
+    if (previousLock?.mintTransactionHash) {
+      let previousReceipt: Awaited<ReturnType<typeof destinationWallet.provider.getTransactionReceipt>> = null;
+      try {
+        previousReceipt = await destinationWallet.provider.getTransactionReceipt(previousLock.mintTransactionHash);
+      } catch { /* An unavailable receipt cannot prove that the transaction is safe to retry. */ }
+      if (previousReceipt?.status === 0) {
+        try { window.localStorage.removeItem(lockKey); } catch { /* The failed receipt is authoritative. */ }
+        previousLock = undefined;
+        const recovery = readStellarCctpRecoveryMap()[burnHash];
+        if (recovery) {
+          const { mintTransactionHash: _ignored, ...withoutMintHash } = recovery;
+          try { saveStellarCctpRecoveryRecord(withoutMintHash); } catch { /* Keep the burn record available for retry. */ }
+        }
+      } else {
+        // A stored transaction hash remains locked after the time-based
+        // pre-submit lock expires. Without a receipt or consumed CCTP nonce,
+        // submitting another mint could race the original transaction.
+        throw new CctpMintPendingError(burnHash, previousLock.mintTransactionHash);
+      }
+    }
     if (previousLock?.expiresAt && previousLock.expiresAt > Date.now()) {
       throw new CctpMintPendingError(burnHash, previousLock.mintTransactionHash);
     }
@@ -915,8 +935,29 @@ async function finishCctpEvmMint(
           try { saveStellarCctpRecoveryRecord(withoutMintHash); } catch { /* Keep the burn record for another resume attempt. */ }
         }
         mintTransactionHash = undefined;
+        throw error;
       }
-      throw error;
+      let receiptAfterError: Awaited<ReturnType<typeof destinationWallet.provider.getTransactionReceipt>> = null;
+      try { receiptAfterError = await destinationWallet.provider.getTransactionReceipt(mintTransaction.hash); } catch { /* Keep the submitted hash when confirmation is unavailable. */ }
+      if (receiptAfterError?.status === 0) {
+        try { window.localStorage.removeItem(lockKey); } catch { /* The reverted receipt is authoritative. */ }
+        lockWritten = false;
+        const recovery = readStellarCctpRecoveryMap()[burnHash];
+        if (recovery) {
+          const { mintTransactionHash: _ignored, ...withoutMintHash } = recovery;
+          try { saveStellarCctpRecoveryRecord(withoutMintHash); } catch { /* Keep the burn record available for retry. */ }
+        }
+        mintTransactionHash = undefined;
+        throw error;
+      }
+      let nonceUsed = false;
+      try { nonceUsed = Boolean(nonce && await transmitter.usedNonces(nonce)); } catch { /* Keep the hash pending when nonce status cannot be checked. */ }
+      if (nonceUsed) {
+        try { window.localStorage.removeItem(lockKey); } catch { /* The on-chain nonce is authoritative. */ }
+        lockWritten = false;
+        return { hash: mintTransaction.hash, alreadyReceived: true as const };
+      }
+      throw new CctpMintPendingError(burnHash, mintTransaction.hash);
     }
     if (receipt?.hash) {
       mintTransactionHash = receipt.hash;
