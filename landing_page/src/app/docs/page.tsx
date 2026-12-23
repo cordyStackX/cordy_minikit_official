@@ -518,9 +518,11 @@ import { createCordyServer } from "@cordystackx/cordy_minikit/server";
 export const cordyServer = createCordyServer({
   signingSecret: process.env.SIGNING_SECRET,
   jwtKey: process.env.JWT_SECRET,
-  // allowedDomains: ["app.example.com"],
+  allowedDomains: ["app.example.com"],
+  // trustedProxyHeaders: true, // only behind a proxy that overwrites forwarded headers
+  // challengeNonceStore: yourAtomicNonceStore, // required for replay protection across instances
 });`}</CodeBlock>
-            <p><code>SIGNING_SECRET</code> is used to build Stellar SEP-10 challenges. <code>JWT_SECRET</code> must be a random value of at least 32 bytes. The default route prefix is <code>/services/cons</code>; mount the handler at <code>app/services/cons/[action]/route.ts</code>:</p>
+            <p><code>SIGNING_SECRET</code> is used to build Stellar SEP-10 challenges. <code>JWT_SECRET</code> must be a random value of at least 32 bytes. Challenges are single-use and auth JSON bodies are capped at 64 KiB. For serverless or multi-instance deployments, pass a shared atomic <code>CordyChallengeNonceStore</code>; the default store only covers one server process. Apply rate limits at the hosting platform or route middleware. Trust forwarded host/protocol headers only when your ingress overwrites them, and set <code>allowedDomains</code> to your production hosts. The default route prefix is <code>/services/cons</code>; mount the handler at <code>app/services/cons/[action]/route.ts</code>:</p>
             <CodeBlock language="ts">{`import { cordyServer } from "@/lib/cordy-server";
 
 export const { GET, POST } = cordyServer.handler();`}</CodeBlock>

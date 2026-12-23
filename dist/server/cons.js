@@ -9,6 +9,7 @@ const CHALLENGE_COOKIE = "cordy_auth_challenge";
 const CHALLENGE_TTL_SECONDS = 5 * 60;
 const STELLAR_CHALLENGE_TTL_SECONDS = 15 * 60;
 const SESSION_TTL_SECONDS = 24 * 60 * 60;
+const MAX_AUTH_REQUEST_BYTES = 64 * 1024;
 const fail = (message, cookies = []) => ({
     success: false,
     message,
@@ -28,16 +29,16 @@ function normalizeHost(value) {
         return undefined;
     }
 }
-function requestHost(request) {
-    const forwarded = request.headers.get("x-forwarded-host");
-    const raw = (forwarded || request.headers.get("host") || "").split(",")[0];
+function requestHost(request, trustForwardedHeaders) {
+    const forwarded = trustForwardedHeaders ? request.headers.get("x-forwarded-host") : undefined;
+    const raw = (forwarded || request.headers.get("host") || new URL(request.url).host).split(",")[0];
     return normalizeHost(raw);
 }
 function isLocalhost(host) {
     return host === "localhost" || host.startsWith("localhost:") || host === "127.0.0.1" || host.startsWith("127.0.0.1:") || host === "[::1]" || host.startsWith("[::1]:");
 }
-function isSecureRequest(request) {
-    const forwardedProtocol = request.headers.get("x-forwarded-proto")?.split(",")[0].trim().toLowerCase();
+function isSecureRequest(request, trustForwardedHeaders) {
+    const forwardedProtocol = trustForwardedHeaders ? request.headers.get("x-forwarded-proto")?.split(",")[0].trim().toLowerCase() : undefined;
     if (forwardedProtocol)
         return forwardedProtocol === "https";
     try {
@@ -72,7 +73,32 @@ function clearCookie(name, secure) {
 }
 async function readJson(request) {
     try {
-        const value = await request.json();
+        const declaredLength = Number(request.headers.get("content-length"));
+        if (Number.isFinite(declaredLength) && declaredLength > MAX_AUTH_REQUEST_BYTES)
+            return undefined;
+        if (!request.body)
+            return undefined;
+        const reader = request.body.getReader();
+        const chunks = [];
+        let totalLength = 0;
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done)
+                break;
+            totalLength += value.byteLength;
+            if (totalLength > MAX_AUTH_REQUEST_BYTES) {
+                await reader.cancel();
+                return undefined;
+            }
+            chunks.push(value);
+        }
+        const bytes = new Uint8Array(totalLength);
+        let offset = 0;
+        for (const chunk of chunks) {
+            bytes.set(chunk, offset);
+            offset += chunk.byteLength;
+        }
+        const value = JSON.parse(new TextDecoder().decode(bytes));
         return typeof value === "object" && value !== null ? value : undefined;
     }
     catch {
@@ -83,6 +109,8 @@ export function createCordyServer(options) {
     const configuredSigningSecret = typeof options.signingSecret === "string" ? options.signingSecret.trim() : "";
     const configuredJwtKey = options.jwtKey;
     const configuredDomains = options.allowedDomains ? [...options.allowedDomains] : undefined;
+    const trustForwardedHeaders = options.trustedProxyHeaders === true;
+    const challengeNonceStore = options.challengeNonceStore;
     const bridgeVaultStore = options.bridgeVaultStore;
     let jwtKeyChecked = false;
     let jwtKey;
@@ -94,7 +122,8 @@ export function createCordyServer(options) {
     let normalizedDomains;
     let domainsError;
     let warnedAboutRequestHost = false;
-    const consumedSolanaChallenges = new Map();
+    let warnedAboutChallengeStore = false;
+    const consumedChallenges = new Map();
     function getJwtKey() {
         if (!jwtKeyChecked) {
             jwtKeyChecked = true;
@@ -135,7 +164,7 @@ export function createCordyServer(options) {
         return signingKeypair ? { success: true, keypair: signingKeypair } : { success: false, message: signingKeypairError ?? "[cordy] signingSecret is missing" };
     }
     function resolveDomain(request) {
-        const host = requestHost(request);
+        const host = requestHost(request, trustForwardedHeaders);
         if (!host)
             return { success: false, message: "A valid request host is required." };
         if (!domainsChecked) {
@@ -197,6 +226,27 @@ export function createCordyServer(options) {
             return { success: true };
         }
     }
+    async function consumeChallenge(payload) {
+        const chain = payload.chain;
+        const nonce = chain === "stellar" ? payload.challengeHash : payload.nonce;
+        const expiresAt = typeof payload.exp === "number" ? payload.exp * 1000 : 0;
+        if ((chain !== "evm" && chain !== "stellar" && chain !== "solana") || typeof nonce !== "string" || !nonce || expiresAt <= Date.now())
+            return false;
+        const challengeId = `${String(payload.domain)}:${chain}:${nonce}`;
+        if (challengeNonceStore)
+            return challengeNonceStore.consume(challengeId, expiresAt);
+        if (!warnedAboutChallengeStore) {
+            warnedAboutChallengeStore = true;
+            console.warn("[cordy] Challenge replay protection is process-local; configure challengeNonceStore for serverless or multi-instance deployments.");
+        }
+        for (const [key, expiry] of consumedChallenges)
+            if (expiry <= Date.now())
+                consumedChallenges.delete(key);
+        if (consumedChallenges.has(challengeId))
+            return false;
+        consumedChallenges.set(challengeId, expiresAt);
+        return true;
+    }
     async function challenge(request) {
         try {
             const resolved = resolveDomain(request);
@@ -210,7 +260,7 @@ export function createCordyServer(options) {
             const jwt = getJwtKey();
             if (!jwt.success)
                 return jwt;
-            const secure = isSecureRequest(request);
+            const secure = isSecureRequest(request, trustForwardedHeaders);
             if (body.chain === "solana") {
                 if (typeof body.account !== "string" || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(body.account))
                     return fail("A valid Solana account is required.");
@@ -276,7 +326,7 @@ export function createCordyServer(options) {
         }
     }
     async function verify(request) {
-        const clearChallenge = [clearCookie(CHALLENGE_COOKIE, isSecureRequest(request))];
+        const clearChallenge = [clearCookie(CHALLENGE_COOKIE, isSecureRequest(request, trustForwardedHeaders))];
         try {
             const resolved = resolveDomain(request);
             if (!resolved.success)
@@ -301,13 +351,6 @@ export function createCordyServer(options) {
                 const expiresAt = Date.parse(String(signInInput.expirationTime));
                 if (!Number.isFinite(expiresAt) || expiresAt <= Date.now() || Date.parse(String(signInInput.issuedAt)) > Date.now())
                     return fail("The Solana sign-in challenge is expired or not yet valid.", clearChallenge);
-                const nonceKey = String(challenge.nonce);
-                for (const [key, expiry] of consumedSolanaChallenges)
-                    if (expiry <= Date.now())
-                        consumedSolanaChallenges.delete(key);
-                if (consumedSolanaChallenges.has(nonceKey))
-                    return fail("The Solana sign-in challenge has already been used.", clearChallenge);
-                consumedSolanaChallenges.set(nonceKey, expiresAt);
                 const signedMessage = Uint8Array.from(Buffer.from(body.signedMessage, "base64"));
                 const signature = signatureBytes(Uint8Array.from(Buffer.from(body.signature, "base64")));
                 const expectedMessage = createSignInMessageText(signInInput);
@@ -381,11 +424,13 @@ export function createCordyServer(options) {
             const session = await signedToken({ chain, address }, SESSION_TTL_SECONDS, "cordy-session");
             if (!session.success)
                 return fail(session.message, clearChallenge);
+            if (!await consumeChallenge(challenge))
+                return fail("The authentication challenge has already been used or expired.", clearChallenge);
             return {
                 success: true,
                 address,
                 chain,
-                _setCookies: [serializeCookie(SESSION_COOKIE, session.token, SESSION_TTL_SECONDS, isSecureRequest(request)), ...clearChallenge],
+                _setCookies: [serializeCookie(SESSION_COOKIE, session.token, SESSION_TTL_SECONDS, isSecureRequest(request, trustForwardedHeaders)), ...clearChallenge],
             };
         }
         catch {
@@ -393,7 +438,7 @@ export function createCordyServer(options) {
         }
     }
     async function disconnect(request) {
-        const secure = isSecureRequest(request);
+        const secure = isSecureRequest(request, trustForwardedHeaders);
         return { success: true, _setCookies: [clearCookie(SESSION_COOKIE, secure), clearCookie(CHALLENGE_COOKIE, secure)] };
     }
     async function session(request) {
@@ -415,7 +460,7 @@ export function createCordyServer(options) {
         return { address: payload.sub, chain: payload.chain };
     }
     function isSameOriginRequest(request) {
-        const host = requestHost(request);
+        const host = requestHost(request, trustForwardedHeaders);
         const origin = request.headers.get("origin");
         if (!host || !origin)
             return false;

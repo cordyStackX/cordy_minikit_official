@@ -4,8 +4,16 @@ export type CreateCordyServerOptions = {
     signingSecret?: string;
     jwtKey?: string | Uint8Array;
     allowedDomains?: string[];
+    /** Set true only when a trusted ingress overwrites x-forwarded-host/proto. */
+    trustedProxyHeaders?: boolean;
+    /** Atomic, shared one-time challenge store for serverless or multi-instance deployments. */
+    challengeNonceStore?: CordyChallengeNonceStore;
     /** Durable storage for signed-in users' pending Stellar/Solana CCTP transfers. */
     bridgeVaultStore?: CordyBridgeVaultStore;
+};
+export type CordyChallengeNonceStore = {
+    /** Atomically reserve a challenge ID until expiresAt (Unix milliseconds); false means it was already used. */
+    consume(challengeId: string, expiresAt: number): Promise<boolean>;
 };
 export type ConsResult = {
     success: true;

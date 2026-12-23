@@ -63,12 +63,19 @@ import { createCordyServer } from "@cordystackx/cordy_minikit/server";
 export const cordyServer = createCordyServer({
   signingSecret: process.env.SIGNING_SECRET,
   jwtKey: process.env.JWT_SECRET,
-  // Optional host allowlist:
-  // allowedDomains: ["app.example.com"],
+  allowedDomains: ["app.example.com"],
+  // Enable only if your trusted ingress overwrites these headers.
+  trustedProxyHeaders: true,
+  // Add an atomic shared store for serverless/multi-instance deployments:
+  // challengeNonceStore: yourAtomicNonceStore,
 });
 ```
 
 `SIGNING_SECRET` is the Stellar server signing key used to build SEP-10 challenges. It is not required for EVM-only or Solana-only sign-in. `JWT_SECRET` is a random secret of at least 32 bytes used to sign short-lived challenge tokens and session cookies. Both are server-only; do not use `NEXT_PUBLIC_` names or pass them to `ProvidersClientWrapper`.
+
+Challenges are verified before their nonce is consumed, and each accepted challenge can be used once. The default nonce store is process-local; provide an implementation of the exported `CordyChallengeNonceStore` interface backed by an atomic shared store when deploying multiple instances or serverless functions. Its `consume(challengeId, expiresAt)` operation must insert the ID only if it does not already exist and retain it until expiry. The auth handler also caps JSON request bodies at 64 KiB. Configure rate limits at your hosting platform or route middleware for the public challenge and verify endpoints.
+
+By default the SDK reads the request `Host` and URL scheme and ignores forwarded host/protocol headers. Set `trustedProxyHeaders: true` only behind an ingress that strips client-supplied `x-forwarded-host` and `x-forwarded-proto` and writes trusted values itself. Set `allowedDomains` to the exact production hostnames.
 
 ### 2. Mount one dynamic route
 

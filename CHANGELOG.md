@@ -10,6 +10,12 @@
 
 These changes are in the upcoming 3.5.4 release and have not been published yet.
 
+### Security
+
+- Hardened server-side wallet authentication: auth request bodies are limited to 64 KiB, forwarded host headers are ignored unless trusted proxy headers are explicitly enabled, and verified sign-in challenges can only be consumed once. Multi-instance deployments should configure an atomic shared challenge store; the default store is process-local.
+- Updated vulnerable transitive dependencies where patched releases are available. `bigint-buffer` and `elliptic` still have upstream advisories with no patched release available.
+- Added GitHub Actions dependency security checks. Production dependency audits fail on critical advisories, and pull requests are blocked when they introduce high or critical dependency vulnerabilities.
+
 🚧🚧🚧
 
 ## [3.5.3] - 2026-12-23
