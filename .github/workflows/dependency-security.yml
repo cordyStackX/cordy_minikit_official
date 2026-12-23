@@ -30,9 +30,9 @@ jobs:
           node-version: 22
 
       - name: Report production dependency advisories
-        # Existing upstream advisories without a patched release remain visible
-        # in the job log. Fail the job for critical advisories.
-        run: pnpm audit --prod --audit-level=critical
+        # This is intentionally a high-severity gate. Known unpatched high
+        # advisories will keep this job red until they are fixed or excepted.
+        run: pnpm audit --prod --audit-level=high
 
   review-new-dependencies:
     name: Block vulnerable dependency changes
