@@ -6,9 +6,9 @@
 - **3.5 — Solana and cross-chain recovery:** Expands wallet support to Solana alongside EVM and Stellar, adds Solana balances, transfers, and swaps, and improves CCTP bridge recovery and wallet themes.
 - **4.0 — Planned community themes:** Make wallet-panel themes available online so developers can browse and reuse designs shared by other developers. Theme selection will let apps customize the wallet panels while keeping the same Cordy wallet connections and SDK behavior. This is a planned direction, not a feature of 3.5.
 
-## [Unreleased] — planned for 3.5.6
+## [Unreleased] — planned for 3.5.7
 
-These changes are in the upcoming 3.5.6 release and have not been published yet.
+These changes are in the upcoming 3.5.7 release and have not been published yet.
 
 
 ## [3.5.6] - 2026-12-24
