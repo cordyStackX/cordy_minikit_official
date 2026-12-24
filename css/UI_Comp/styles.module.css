@@ -11,6 +11,12 @@
   --invert-cordy-image_1_34535: invert(1);
 }
 
+@property --signing-border-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
 @media (prefers-color-scheme: light) {
   :root {
     --foreground_wagmi_34535: #1f2328;
@@ -71,7 +77,7 @@
   animation: modalIn 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 .signing_connector { isolation: isolate; border-color: transparent; }
-.signing_connector::after { position: absolute; z-index: 4; inset: 0; padding: 1px; border-radius: inherit; background: conic-gradient(from 0deg, transparent 0deg 270deg, rgba(167,139,250,.15) 300deg, #a78bfa 330deg, #67e8f9 350deg, transparent 360deg); content: ""; pointer-events: none; mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); mask-composite: exclude; animation: signingBorderSpin 2.2s linear infinite; }
+.signing_connector::after { position: absolute; z-index: 4; inset: 0; padding: 1px; border-radius: inherit; background: conic-gradient(from var(--signing-border-angle), transparent 0deg 270deg, rgba(167,139,250,.15) 300deg, #a78bfa 330deg, #67e8f9 350deg, transparent 360deg); content: ""; pointer-events: none; mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); mask-composite: exclude; animation: signingBorderSpin 2.2s linear infinite; }
 .evm_connector { width: min(96vw, 900px); max-height: min(94dvh, 900px); }
 .non_evm_connector { width: min(96vw, 900px); max-height: min(94dvh, 900px); }
 .evm_wallet_layout,
@@ -543,7 +549,7 @@
 @keyframes pillarFall { 0% { opacity: 0; transform: translateY(-72px) scale(0.92); filter: blur(5px); } 62% { opacity: 1; transform: translateY(5px) scale(1.015); filter: blur(0); } 82% { transform: translateY(-2px) scale(0.995); } 100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); } }
 @keyframes pillarGlow { from { background-position: 0 100%; } to { background-position: 0 0; } }
 @keyframes spin { to { transform: rotate(360deg); } }
-@keyframes signingBorderSpin { to { transform: rotate(360deg); } }
+@keyframes signingBorderSpin { to { --signing-border-angle: 360deg; } }
 
 @media (max-width: 540px) {
   .container { align-items: center; padding: max(0.45rem, env(safe-area-inset-top)) 0.45rem max(0.45rem, env(safe-area-inset-bottom)); }
