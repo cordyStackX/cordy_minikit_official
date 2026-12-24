@@ -10,6 +10,9 @@
 
 These changes are in the upcoming 3.5.7 release and have not been published yet.
 
+
+## [3.5.7] - 2026-12-24
+
 ### Fixed
 
 - Browser wallets that announce through EIP-6963 are rediscovered after the wallet provider mounts, including when Wagmi defers its initial scan for React hydration safety.
