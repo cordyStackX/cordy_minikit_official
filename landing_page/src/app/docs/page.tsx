@@ -11,17 +11,18 @@ const CORDY_MINIKIT_VERSION = packageJson.dependencies["@cordystackx/cordy_minik
 const CHANGELOG_URL = "https://github.com/cordyStackX/cordy_minikit_official/blob/main/CHANGELOG.md";
 const RELEASE_URL = `https://github.com/cordyStackX/cordy_minikit_official/releases/tag/v${CORDY_MINIKIT_VERSION}`;
 
-function readUnreleasedNotes(): string[] {
+function readUnreleasedUpdates(): { upcomingVersion?: string; notes: string[] } {
   const changelog = readFileSync(resolve(process.cwd(), "../CHANGELOG.md"), "utf8");
-  const header = /^## \[Unreleased\][^\n]*\n/m.exec(changelog);
-  if (!header || header.index === undefined) return [];
+  const header = /^## \[Unreleased\](?:\s+[—–-]\s+planned for v?([^\s]+))?[^\n]*\n/m.exec(changelog);
+  if (!header || header.index === undefined) return { notes: [] };
   const remaining = changelog.slice(header.index + header[0].length);
   const nextSection = /^##\s+\[/m.exec(remaining);
   const section = nextSection?.index === undefined ? remaining : remaining.slice(0, nextSection.index);
-  return section
+  const notes = section
     .split("\n")
     .filter((line) => /^-\s+/.test(line))
     .map((line) => line.replace(/^-\s+/, "").replace(/`([^`]+)`/g, "$1").replace(/\*\*/g, ""));
+  return { upcomingVersion: header[1], notes };
 }
 
 const sections = [
@@ -79,7 +80,7 @@ function CodeBlock({ language, children }: { language: "bash" | "tsx" | "json" |
 }
 
 export default function DocsHome() {
-  const unreleasedNotes = readUnreleasedNotes();
+  const unreleasedUpdates = readUnreleasedUpdates();
 
   return (
     <div className="documentation-layout">
@@ -91,15 +92,15 @@ export default function DocsHome() {
         <div className="documentation-header-actions">
           <a href="https://github.com/cordyStackX/cordy_minikit_official" target="_blank" rel="noreferrer" aria-label="Open GitHub repository"><ExternalIcon /></a>
           <span className="docs-theme-mark" aria-label="Dark theme">◐</span>
+          <DocsReleaseNotice
+            version={CORDY_MINIKIT_VERSION}
+            upcomingVersion={unreleasedUpdates.upcomingVersion}
+            releaseUrl={RELEASE_URL}
+            changelogUrl={CHANGELOG_URL}
+            notes={unreleasedUpdates.notes}
+          />
         </div>
       </header>
-
-      <DocsReleaseNotice
-        version={CORDY_MINIKIT_VERSION}
-        releaseUrl={RELEASE_URL}
-        changelogUrl={CHANGELOG_URL}
-        notes={unreleasedNotes}
-      />
 
       <div className="documentation-body">
         <aside className="documentation-sidebar" aria-label="Documentation navigation">

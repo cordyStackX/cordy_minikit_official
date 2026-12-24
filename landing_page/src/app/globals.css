@@ -343,6 +343,11 @@ html.scroll-reveal-ready .scroll-reveal:not(.is-visible) { opacity: 0; transform
 .documentation-header-actions { display: flex; align-items: center; gap: 13px; color: #d8d8dc; }
 .documentation-header-actions > a, .docs-theme-mark { width: 35px; height: 35px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 8px; color: #d8d3e3; font-size: 20px; }
 .documentation-header-actions svg { width: 14px; height: 14px; }
+.docs-notification-center { position: relative; }
+.docs-notification-trigger { position: relative; width: 35px; height: 35px; display: grid; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 8px; color: #d8d3e3; background: transparent; cursor: pointer; }
+.docs-notification-trigger:hover, .docs-notification-trigger[aria-expanded="true"] { border-color: rgba(167,139,255,.48); color: #c5afff; }
+.docs-notification-trigger svg { width: 17px; height: 17px; }
+.docs-notification-indicator { position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: #f0c66e; box-shadow: 0 0 9px rgba(240,198,110,.7); }
 .documentation-body { min-height: calc(100vh - 52px); display: grid; grid-template-columns: 300px minmax(0, 1fr) 230px; align-items: start; }
 .documentation-sidebar { min-height: calc(100vh - 52px); position: sticky; top: 52px; display: flex; flex-direction: column; gap: 4px; padding: 10px 9px 18px; border-right: 1px solid var(--line); background: #0b0a10; }
 .sidebar-project { margin-bottom: 8px; padding: 11px 12px; border-radius: 4px; background: #15121e; color: #e9e4f3; font-size: 14px; line-height: 1.35; }
@@ -358,8 +363,10 @@ html.scroll-reveal-ready .scroll-reveal:not(.is-visible) { opacity: 0; transform
 .sidebar-bottom { display: flex; align-items: center; gap: 8px; margin-top: auto; padding: 14px 12px 0; border-top: 1px solid #333336; color: #a7a7ac; font-size: 11px; }
 .sidebar-bottom > .sidebar-version { margin-left: auto; color: #f0c66e; font-family: var(--font-geist-mono), monospace; }
 .version-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--purple); }
-.docs-release-notice { position: fixed; z-index: 30; top: 64px; right: 18px; display: flex; align-items: flex-start; gap: 11px; width: min(320px, calc(100vw - 32px)); padding: 14px 16px; border: 1px solid rgba(240,198,110,.42); border-radius: 10px; background: linear-gradient(135deg, #1a1720, #111015); box-shadow: 0 14px 40px rgba(0,0,0,.38); color: #e9e5ef; opacity: 1; transform: translateY(0); transition: opacity .25s ease, transform .25s ease; }
-.docs-release-notice-hidden { opacity: 0; pointer-events: none; transform: translateY(-6px); }
+.docs-release-notices { position: absolute; z-index: 30; top: calc(100% + 10px); right: 0; display: grid; gap: 10px; width: min(320px, calc(100vw - 32px)); pointer-events: none; }
+.docs-release-notices-open { pointer-events: auto; }
+.docs-release-notice { display: flex; align-items: flex-start; gap: 11px; width: 100%; padding: 14px 16px; border: 1px solid rgba(240,198,110,.42); border-radius: 10px; background: linear-gradient(135deg, #1a1720, #111015); box-shadow: 0 14px 40px rgba(0,0,0,.38); color: #e9e5ef; opacity: 1; transform: translateY(0) scale(1); transition: opacity .3s ease, transform .3s ease; }
+.docs-release-notice-hidden { opacity: 0; pointer-events: none; transform: translateY(-8px) scale(.98); }
 .docs-release-notice-dot { flex: 0 0 8px; width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; background: #f0c66e; box-shadow: 0 0 12px rgba(240,198,110,.65); }
 .docs-release-notice > div { display: grid; gap: 7px; }
 .docs-release-notice strong { font-size: 12px; font-weight: 650; }
@@ -561,7 +568,8 @@ html.scroll-reveal-ready .scroll-reveal:not(.is-visible) { opacity: 0; transform
   .article-section p { font-size: 13px; }
   .api-list > div { grid-template-columns: 1fr; gap: 5px; }
   .docs-code { font-size: 10px; padding: 12px; }
-  .docs-release-notice { top: 58px; right: 10px; width: min(300px, calc(100vw - 20px)); padding: 12px 14px; }
+  .docs-release-notices { width: min(300px, calc(100vw - 20px)); }
+  .docs-release-notice { padding: 12px 14px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
