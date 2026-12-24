@@ -5,7 +5,7 @@ import { WalletButton, getTokenBalance, StellarWalletButton, SolanaWalletButton,
 import { useWalletModal, useStellarWallet } from "../wagmi__providers";
 import { useAccount, useConnect } from "wagmi";
 import { useSignMessage } from "wagmi";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { signTransaction as freighterSignTransaction } from "@stellar/varial-sdk";
 import { WebAuth } from "@stellar/stellar-sdk";
 import { createSiweMessage } from "viem/siwe";
@@ -45,6 +45,7 @@ export default function UI_Comp() {
     const { connectAsync, connectors } = useConnect();
     const { signMessageAsync } = useSignMessage();
     const router = useRouter();
+    const pathname = usePathname();
     const [loading, setLoading] = useState(false);
     const [errorMsg, setErrorMsg] = useState();
     const [balance, setBalance] = useState("");
@@ -52,6 +53,8 @@ export default function UI_Comp() {
     const [solanaBalance, setSolanaBalance] = useState("");
     const [solanaBalanceError, setSolanaBalanceError] = useState();
     const [stellarLoading, setStellarLoading] = useState(false);
+    const [signInPending, setSignInPending] = useState(false);
+    const [redirecting, setRedirecting] = useState(false);
     const [stellarError, setStellarError] = useState();
     const [selectedRoute, setSelectedRoute] = useState(null);
     const [showGetWallet, setShowGetWallet] = useState(false);
@@ -144,11 +147,22 @@ export default function UI_Comp() {
         void attempt.connector.disconnect().catch(() => undefined);
     }, [clearWalletConnectTimeout]);
     const dismissWalletModal = useCallback(() => {
+        if (signInPending || redirecting)
+            return;
         stopWalletConnect();
         setShowGetWallet(false);
         setShowWalletDirectory(false);
         closeModal();
-    }, [closeModal, stopWalletConnect]);
+    }, [closeModal, redirecting, signInPending, stopWalletConnect]);
+    useEffect(() => {
+        if (!redirecting || !navigate)
+            return;
+        const destination = new URL(navigate, window.location.origin).pathname;
+        if (pathname === destination) {
+            setRedirecting(false);
+            closeModal();
+        }
+    }, [closeModal, navigate, pathname, redirecting]);
     const startWalletConnect = useCallback(() => {
         stopWalletConnect();
         setWalletConnectUri(undefined);
@@ -278,6 +292,7 @@ export default function UI_Comp() {
         signingAttempt.current = attemptKey;
         const attemptGeneration = ++signingAttemptGeneration.current;
         const isAttemptCurrent = () => signingAttemptGeneration.current === attemptGeneration && signingAttempt.current === attemptKey;
+        setSignInPending(true);
         setAuthError(undefined);
         void (async () => {
             try {
@@ -385,9 +400,13 @@ export default function UI_Comp() {
                     return;
                 if (verifyResponse.ok && verifyBody?.success === true) {
                     window.dispatchEvent(new Event("cordy:cons-session-authenticated"));
-                    closeModal();
-                    if (navigate)
+                    if (navigate) {
+                        setRedirecting(true);
                         router.replace(navigate);
+                    }
+                    else {
+                        closeModal();
+                    }
                     return;
                 }
                 throw new Error(typeof verifyBody?.message === "string" ? verifyBody.message : "Signature verification failed.");
@@ -395,6 +414,7 @@ export default function UI_Comp() {
             catch (error) {
                 if (!isAttemptCurrent())
                     return;
+                setSignInPending(false);
                 const message = error instanceof Error ? error.message : "Authentication signing failed.";
                 const stellarAttempt = attemptKey.startsWith("stellar:");
                 const solanaAttempt = attemptKey.startsWith("solana:");
@@ -421,6 +441,10 @@ export default function UI_Comp() {
                     ? "You rejected the signature request. The wallet was disconnected."
                     : `Could not complete wallet signing: ${message}`);
                 signingAttempt.current = null;
+            }
+            finally {
+                if (isAttemptCurrent())
+                    setSignInPending(false);
             }
         })();
     }, [address, chain, closeModal, consPath, consSession, disconnectEVM, disconnectStellar, disconnectSolanaWallet, evmEnabled, isConnected, mobilePairing.address, mobilePairing.signStellarChallenge, mobilePairing.state, navigate, openModal, router, selectedRoute, setAuthError, setSignedResult, signMessageAsync, solanaAddress, solanaConnected, solanaEnabled, solanaSignIn, stellarEnabled, stellarWallet.address, stellarWallet.network]);
@@ -490,7 +514,7 @@ export default function UI_Comp() {
             ? stellarWallet.balance ? `${stellarWallet.balance} XLM` : "Loading balance…"
             : balance ? `${Number(balance).toFixed(4)} ${symbol}` : "Loading balance…";
         return (_jsx("div", { className: UI_Comp__css.container, "data-cordy-wallet-theme": walletTheme, onClick: (event) => { if (event.target === event.currentTarget)
-                dismissWalletModal(); }, children: _jsxs("section", { className: UI_Comp__css.connector, role: "dialog", "aria-modal": "true", "aria-labelledby": "wallet-modal-title", children: [_jsxs("header", { className: UI_Comp__css.modal_header, children: [themeTwo ? _jsxs(_Fragment, { children: [_jsx("div", { className: UI_Comp__css.brand_mark, children: _jsx(CordyLogo, {}) }), _jsxs("div", { children: [_jsx("p", { className: UI_Comp__css.eyebrow, children: "WALLET ACCESS" }), _jsx("h2", { id: "wallet-modal-title", children: "Wallet connected" })] }), _jsxs("span", { className: UI_Comp__css.theme_version, children: ["v", pkg.version] })] }) : _jsx("div", { className: UI_Comp__css.header_identity, children: _jsx("h2", { id: "wallet-modal-title", children: "Wallet connected" }) }), _jsx("button", { className: UI_Comp__css.close_button, type: "button", onClick: dismissWalletModal, "aria-label": "Close wallet dialog", children: "\u00D7" })] }), _jsxs("div", { className: UI_Comp__css.connected_card, children: [_jsxs("div", { className: UI_Comp__css.connected_heading, children: [_jsx("span", { className: UI_Comp__css.connected_dot }), " ", isSolana ? "Solana wallet" : isStellar ? "Stellar wallet" : "EVM wallet", _jsx("span", { className: UI_Comp__css.network_badge, children: connectedNetwork })] }), !consSession && _jsxs(_Fragment, { children: [_jsx("div", { className: UI_Comp__css.balance_value, children: connectedBalance }), _jsx("p", { className: UI_Comp__css.muted, children: isSolana || isStellar ? "Native balance" : "Token balance" })] }), _jsxs("div", { className: UI_Comp__css.address_row, children: [_jsx("span", { children: "Address" }), _jsx("code", { title: connectedAddress || "", children: truncateAddress(connectedAddress, 12, 8) })] }), authError && _jsx("p", { className: UI_Comp__css.error_message, role: "status", children: authError }), isStellar && stellarError && _jsx("p", { className: UI_Comp__css.error_message, role: "alert", children: stellarError }), isSolana && solanaBalanceError && _jsx("p", { className: UI_Comp__css.error_message, role: "alert", children: solanaBalanceError })] }), consSession && !authError && _jsx("p", { className: UI_Comp__css.loading_notice, role: "status", children: "Check your wallet and approve the sign-in request to confirm ownership. This signs a message only; it does not send a transaction." }), _jsx("button", { className: UI_Comp__css.disconnect_button, type: "button", onClick: async () => {
+                dismissWalletModal(); }, children: _jsxs("section", { className: `${UI_Comp__css.connector}${signInPending || redirecting ? ` ${UI_Comp__css.signing_connector}` : ""}`, role: "dialog", "aria-modal": "true", "aria-labelledby": "wallet-modal-title", "aria-busy": signInPending || redirecting, children: [_jsxs("header", { className: UI_Comp__css.modal_header, children: [themeTwo ? _jsxs(_Fragment, { children: [_jsx("div", { className: UI_Comp__css.brand_mark, children: _jsx(CordyLogo, {}) }), _jsxs("div", { children: [_jsx("p", { className: UI_Comp__css.eyebrow, children: "WALLET ACCESS" }), _jsx("h2", { id: "wallet-modal-title", children: "Wallet connected" })] }), _jsxs("span", { className: UI_Comp__css.theme_version, children: ["v", pkg.version] })] }) : _jsx("div", { className: UI_Comp__css.header_identity, children: _jsx("h2", { id: "wallet-modal-title", children: "Wallet connected" }) }), _jsx("button", { className: UI_Comp__css.close_button, type: "button", onClick: dismissWalletModal, disabled: signInPending || redirecting, "aria-label": "Close wallet dialog", children: "\u00D7" })] }), _jsxs("div", { className: UI_Comp__css.connected_card, children: [_jsxs("div", { className: UI_Comp__css.connected_heading, children: [_jsx("span", { className: UI_Comp__css.connected_dot }), " ", isSolana ? "Solana wallet" : isStellar ? "Stellar wallet" : "EVM wallet", _jsx("span", { className: UI_Comp__css.network_badge, children: connectedNetwork })] }), !consSession && _jsxs(_Fragment, { children: [_jsx("div", { className: UI_Comp__css.balance_value, children: connectedBalance }), _jsx("p", { className: UI_Comp__css.muted, children: isSolana || isStellar ? "Native balance" : "Token balance" })] }), _jsxs("div", { className: UI_Comp__css.address_row, children: [_jsx("span", { children: "Address" }), _jsx("code", { title: connectedAddress || "", children: truncateAddress(connectedAddress, 12, 8) })] }), authError && _jsx("p", { className: UI_Comp__css.error_message, role: "status", children: authError }), isStellar && stellarError && _jsx("p", { className: UI_Comp__css.error_message, role: "alert", children: stellarError }), isSolana && solanaBalanceError && _jsx("p", { className: UI_Comp__css.error_message, role: "alert", children: solanaBalanceError })] }), consSession && !authError && _jsx("p", { className: UI_Comp__css.loading_notice, role: "status", children: redirecting ? "Sign-in confirmed. Redirecting…" : signInPending ? "Signature received. Verifying your sign-in…" : "Check your wallet and approve the sign-in request to confirm ownership. This signs a message only; it does not send a transaction." }), _jsx("button", { className: UI_Comp__css.disconnect_button, type: "button", disabled: signInPending || redirecting, onClick: async () => {
                             try {
                                 if (isSolana) {
                                     await disconnectSolanaWallet();
