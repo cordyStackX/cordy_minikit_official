@@ -12,13 +12,15 @@ const ALWAYS_AVAILABLE_CONNECTOR_NAMES = new Set([
     "Coinbase Wallet",
     "Trust Wallet",
 ]);
-export default function WalletButton({ onStatusChange, onBeforeConnect, connectorGroup = "all", searchTerm, disabled = false, }) {
+export default function WalletButton({ onStatusChange, onBeforeConnect, connectorGroup = "all", searchTerm, disabled = false, hideCoinbaseWallet = false, }) {
     const { connectors, connectAsync } = useConnect();
     const [pendingConnector, setPendingConnector] = React.useState(null);
     const [errorMsg, setErrorMsg] = React.useState(undefined);
     const [isConnecting, setIsConnecting] = React.useState(false);
     const normalizedSearchTerm = searchTerm?.trim().toLowerCase() ?? "";
     const visibleConnectors = connectors.filter((connector) => {
+        if (hideCoinbaseWallet && connector.name.toLowerCase().includes("coinbase"))
+            return false;
         const isWalletConnect = connector.name.toLowerCase().includes("walletconnect");
         const matchesGroup = connectorGroup === "walletconnect"
             ? isWalletConnect

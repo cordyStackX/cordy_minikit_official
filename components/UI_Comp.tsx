@@ -21,6 +21,7 @@ import pkg from "../package.json";
 import links from "../config/links.json";
 import Images from "../config/Image.json";
 const ACTIVE_WALLET_SESSION_KEY = "cordy_minikit_active_wallet_session";
+const SIGN_IN_TIMEOUT_MS = 2 * 60 * 1000;
 
 type WalletRoute = "evm" | "non-evm";
 type WalletConnectAttempt = {
@@ -72,6 +73,7 @@ export default function UI_Comp() {
   const phantomWallet = solanaWallets.find((wallet) => wallet.name.toLowerCase().includes("phantom"));
   const { isConnected, address, chain } = useAccount();
   const { connectAsync, connectors } = useConnect();
+  const walletConnectAvailable = connectors.some((connector) => connector.name.toLowerCase().includes("walletconnect"));
   const { signMessageAsync } = useSignMessage();
   const router = useRouter();
   const pathname = usePathname();
@@ -92,6 +94,7 @@ export default function UI_Comp() {
   const { disconnectEVM, disconnectStellar, disconnectAll } = useDisconnectWallets();
   const signingAttempt = useRef<string | null>(null);
   const signingAttemptGeneration = useRef(0);
+  const signInTimeoutRef = useRef<number | null>(null);
   const walletResetInProgress = useRef(false);
   const mobileAutoSignInAddress = useRef<string | null>(null);
   const mobileSep10AttemptAddress = useRef<string | null>(null);
@@ -279,6 +282,7 @@ export default function UI_Comp() {
 
   useEffect(() => () => {
     clearWalletConnectTimeout();
+    if (signInTimeoutRef.current !== null) clearTimeout(signInTimeoutRef.current);
     const attempt = walletConnectAttempt.current;
     if (!attempt) return;
     attempt.cancelled = true;
@@ -315,6 +319,43 @@ export default function UI_Comp() {
     const isAttemptCurrent = () => signingAttemptGeneration.current === attemptGeneration && signingAttempt.current === attemptKey;
     setSignInPending(true);
     setAuthError(undefined);
+
+    if (signInTimeoutRef.current !== null) clearTimeout(signInTimeoutRef.current);
+    signInTimeoutRef.current = window.setTimeout(() => {
+      signInTimeoutRef.current = null;
+      if (!isAttemptCurrent()) return;
+      signingAttemptGeneration.current += 1;
+      mobileSep10AttemptAddress.current = null;
+      setSignInPending(false);
+      setRedirecting(false);
+      void (async () => {
+        let disconnectFailed = false;
+        try {
+          if (stellarQrPreferred) {
+            await disconnectPairedStellarMobileWallet().catch(() => undefined);
+            window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY);
+            setSelectedRoute("non-evm");
+          } else if (useSolana) {
+            await disconnectSolanaWallet();
+            window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY);
+            setSelectedRoute("non-evm");
+          } else if (useStellar) {
+            disconnectFailed = !(await disconnectStellar(false));
+            setSelectedRoute("non-evm");
+          } else {
+            disconnectFailed = !(await disconnectEVM(false));
+            setSelectedRoute("evm");
+          }
+        } catch {
+          disconnectFailed = true;
+        } finally {
+          signingAttempt.current = null;
+          setAuthError(disconnectFailed
+            ? "Wallet sign-in timed out. The wallet is still connected; use Disconnect wallet to reconnect."
+            : "Wallet sign-in timed out. The wallet was disconnected; reconnect and try again.");
+        }
+      })();
+    }, SIGN_IN_TIMEOUT_MS);
 
     void (async () => {
       try {
@@ -415,31 +456,17 @@ export default function UI_Comp() {
         if (!isAttemptCurrent()) return;
         setSignInPending(false);
         const message = error instanceof Error ? error.message : "Authentication signing failed.";
-        const stellarAttempt = attemptKey.startsWith("stellar:");
-        const solanaAttempt = attemptKey.startsWith("solana:");
-        if (stellarAttempt && stellarQrPreferred) {
-          await disconnectPairedStellarMobileWallet().catch(() => undefined);
-          const finalMessage = message.toLowerCase().includes("reject") || message.toLowerCase().includes("denied")
-            ? "You rejected the SEP-10 signature. The Varial wallet was disconnected."
-            : `Could not complete Stellar QR sign-in: ${message}`;
-          window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY);
-          setSelectedRoute(null);
-          openModal({ consSession: false, navigate });
-          setAuthError(finalMessage);
-          signingAttempt.current = null;
-          return;
-        }
-        if (stellarAttempt) await disconnectStellar(); else if (solanaAttempt) await disconnectSolanaWallet(); else await disconnectEVM();
-        openModal({ consSession: true, navigate });
-        setAuthError(message.toLowerCase().includes("reject") || message.toLowerCase().includes("denied")
-          ? "You rejected the signature request. The wallet was disconnected."
-          : `Could not complete wallet signing: ${message}`);
-        signingAttempt.current = null;
+        const rejected = message.toLowerCase().includes("reject") || message.toLowerCase().includes("denied") || message.toLowerCase().includes("user cancelled") || message.toLowerCase().includes("user canceled");
+        setAuthError(rejected ? "You rejected the signature request. Your wallet is still connected; disconnect and reconnect to try again." : `Could not complete wallet signing: ${message}`);
       } finally {
+        if (signInTimeoutRef.current !== null) {
+          window.clearTimeout(signInTimeoutRef.current);
+          signInTimeoutRef.current = null;
+        }
         if (isAttemptCurrent()) setSignInPending(false);
       }
     })();
-  }, [address, chain, closeModal, consPath, consSession, disconnectEVM, disconnectStellar, disconnectSolanaWallet, evmEnabled, isConnected, mobilePairing.address, mobilePairing.signStellarChallenge, mobilePairing.state, navigate, openModal, router, selectedRoute, setAuthError, setSignedResult, signMessageAsync, solanaAddress, solanaConnected, solanaEnabled, solanaSignIn, stellarEnabled, stellarWallet.address, stellarWallet.network]);
+  }, [address, chain, closeModal, consPath, consSession, disconnectEVM, disconnectStellar, disconnectSolanaWallet, evmEnabled, isConnected, mobilePairing.address, mobilePairing.signStellarChallenge, mobilePairing.state, navigate, router, selectedRoute, setAuthError, setSignedResult, signMessageAsync, solanaAddress, solanaConnected, solanaEnabled, solanaSignIn, stellarEnabled, stellarWallet.address, stellarWallet.network]);
 
   useEffect(() => {
     if (!consSession && evmEnabled && isConnected && address) void Get_Balance();
@@ -534,6 +561,14 @@ export default function UI_Comp() {
           {consSession && !authError && <p className={UI_Comp__css.loading_notice} role="status">{redirecting ? "Sign-in confirmed. Redirecting…" : signInPending ? "Signature received. Verifying your sign-in…" : "Check your wallet and approve the sign-in request to confirm ownership. This signs a message only; it does not send a transaction."}</p>}
           <button className={UI_Comp__css.disconnect_button} type="button" disabled={signInPending || redirecting} onClick={async () => {
             try {
+              signingAttemptGeneration.current += 1;
+              signingAttempt.current = null;
+              if (signInTimeoutRef.current !== null) {
+                window.clearTimeout(signInTimeoutRef.current);
+                signInTimeoutRef.current = null;
+              }
+              setSignInPending(false);
+              setAuthError(undefined);
               if (isSolana) {
                 await disconnectSolanaWallet();
                 window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY);
@@ -783,12 +818,13 @@ export default function UI_Comp() {
                     <WalletButton
                       connectorGroup={themeTwo && isCompactViewport ? "all" : "browser"}
                       searchTerm={themeTwo ? walletSearch : undefined}
+                      hideCoinbaseWallet={isCompactViewport && walletConnectAvailable}
                       disabled={loading}
                       onBeforeConnect={prepareFreshWalletConnection}
                       onStatusChange={({ isPending, error }: { isPending: boolean; error?: string }) => { setLoading(isPending); setErrorMsg(error); }}
                     />
                   </div>
-                  {themeTwo && !normalizedWalletSearch && <p className={UI_Comp__css.panel_note}>Choose a browser wallet, or scan the WalletConnect QR code.</p>}
+                  {themeTwo && !normalizedWalletSearch && <p className={UI_Comp__css.panel_note}>{isCompactViewport && walletConnectAvailable ? "Use WalletConnect to pair Coinbase Wallet or another compatible EVM wallet." : "Choose a browser wallet, or scan the WalletConnect QR code."}</p>}
                 </> : <>
                   {showStellarWallet && <section className={UI_Comp__css.wallet_group}>
                     <p className={UI_Comp__css.panel_label}>STELLAR WALLETS</p>
@@ -838,7 +874,7 @@ export default function UI_Comp() {
                 {activeRoute === "evm" && <aside className={UI_Comp__css.walletconnect_panel} aria-label="WalletConnect pairing" aria-live="polite">
                   <div className={UI_Comp__css.mobile_pairing_identity}>
                     <img className={UI_Comp__css.mobile_pairing_mark} src={Images.WalletConnect} alt="WalletConnect" />
-                    <div><strong>WalletConnect</strong><span>{walletConnectStatus === "error" ? "Pairing unavailable" : "Scan to connect from your phone"}</span></div>
+                    <div><strong>WalletConnect</strong><span>{walletConnectStatus === "error" ? "Pairing unavailable" : "Coinbase Wallet and other EVM wallets"}</span></div>
                   </div>
                   <div className={UI_Comp__css.mobile_qr_preview} aria-label="WalletConnect pairing QR code">
                     {walletConnectUri ? <QRCodeSVG value={walletConnectUri} size={320} level="M" marginSize={2} bgColor="#ffffff" fgColor="#010409" className={UI_Comp__css.mobile_pairing_qr} aria-label="WalletConnect pairing QR code" /> : <div className={UI_Comp__css.mobile_pairing_qr_placeholder}>{walletConnectStatus === "error" ? "QR unavailable" : ""}</div>}
@@ -847,7 +883,7 @@ export default function UI_Comp() {
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4.9 9A7.5 7.5 0 0 1 18 6l2 2M4 17v-5h5m10.1 3A7.5 7.5 0 0 1 6 18l-2-2" /></svg>
                     </button>}
                   </div>
-                  <p className={UI_Comp__css.mobile_pairing_note}>{walletConnectStatus === "error" ? walletConnectError : walletConnectStatus === "cancelled" ? "Pairing cancelled." : walletConnectStatus === "waiting" ? "Scan with a compatible wallet, then approve the connection." : "Preparing a WalletConnect pairing QR."}</p>
+                  <p className={UI_Comp__css.mobile_pairing_note}>{walletConnectStatus === "error" ? walletConnectError : walletConnectStatus === "cancelled" ? "Pairing cancelled." : walletConnectStatus === "waiting" ? "Scan with Coinbase Wallet or another compatible EVM wallet, then approve the connection." : "Preparing a WalletConnect pairing QR."}</p>
                 </aside>}
                 {activeRoute === "non-evm" && stellarEnabled && <aside className={UI_Comp__css.mobile_pairing_panel} aria-label="Stellar mobile pairing">
                   <div className={UI_Comp__css.mobile_pairing_identity}>

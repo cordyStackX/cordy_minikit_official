@@ -20,12 +20,14 @@ export default function WalletButton({
   connectorGroup = "all",
   searchTerm,
   disabled = false,
+  hideCoinbaseWallet = false,
 }: {
   onStatusChange?: (status: { isPending: boolean; error?: string }) => void;
   onBeforeConnect?: () => void | Promise<void>;
   connectorGroup?: "all" | "browser" | "walletconnect";
   searchTerm?: string;
   disabled?: boolean;
+  hideCoinbaseWallet?: boolean;
 }) {
   const { connectors, connectAsync } = useConnect();
   const [pendingConnector, setPendingConnector] = React.useState<Connector | null>(null);
@@ -33,6 +35,7 @@ export default function WalletButton({
   const [isConnecting, setIsConnecting] = React.useState(false);
   const normalizedSearchTerm = searchTerm?.trim().toLowerCase() ?? "";
   const visibleConnectors = connectors.filter((connector) => {
+    if (hideCoinbaseWallet && connector.name.toLowerCase().includes("coinbase")) return false;
     const isWalletConnect = connector.name.toLowerCase().includes("walletconnect");
     const matchesGroup = connectorGroup === "walletconnect"
       ? isWalletConnect

@@ -128,10 +128,22 @@ export default function BridgeEvmWalletModal({
   const [error, setError] = useState<string>();
   const [walletConnectUri, setWalletConnectUri] = useState<string>();
   const [walletConnectStatus, setWalletConnectStatus] = useState<"idle" | "starting" | "waiting" | "error">("idle");
+  const [isCompactViewport, setIsCompactViewport] = useState(false);
   const walletConnectAttempt = useRef<{ connector: Connector; cancelled: boolean; onMessage: (message: { type: string; data?: unknown }) => void } | undefined>(undefined);
   const description = note ?? `Connect your EVM wallet. The bridge continues automatically on ${resolvedTargetChain}.`;
   const walletConnectConnector = connectors.find((connector) => connector.name.toLowerCase().includes("walletconnect"));
-  const browserConnectors = connectors.filter((connector) => !connector.name.toLowerCase().includes("walletconnect"));
+  const browserConnectors = connectors.filter((connector) =>
+    !connector.name.toLowerCase().includes("walletconnect")
+    && !(isCompactViewport && walletConnectConnector && connector.name.toLowerCase().includes("coinbase")),
+  );
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(max-width: 790px)");
+    const updateViewport = () => setIsCompactViewport(mediaQuery.matches);
+    updateViewport();
+    mediaQuery.addEventListener("change", updateViewport);
+    return () => mediaQuery.removeEventListener("change", updateViewport);
+  }, []);
 
   const stopWalletConnect = () => {
     const attempt = walletConnectAttempt.current;
@@ -278,13 +290,13 @@ export default function BridgeEvmWalletModal({
         {walletConnectConnector && <aside className={UI_Comp__css.bridge_walletconnect_panel} aria-label="WalletConnect pairing" aria-live="polite">
           <div className={UI_Comp__css.mobile_pairing_identity}>
             <img className={UI_Comp__css.mobile_pairing_mark} src={(Images as Record<string, string>).WalletConnect} alt="WalletConnect" />
-            <div><strong>WalletConnect</strong><span>Scan to connect from your phone</span></div>
+            <div><strong>WalletConnect</strong><span>Coinbase Wallet and other EVM wallets</span></div>
           </div>
           <div className={UI_Comp__css.mobile_qr_preview} aria-label="WalletConnect pairing QR code">
             {walletConnectUri ? <QRCodeSVG value={walletConnectUri} size={320} level="M" marginSize={2} bgColor="#ffffff" fgColor="#010409" className={UI_Comp__css.mobile_pairing_qr} aria-label="WalletConnect pairing QR code" /> : <div className={UI_Comp__css.mobile_pairing_qr_placeholder} />}
             {walletConnectStatus === "starting" && <div className={UI_Comp__css.mobile_pairing_overlay} role="status"><span className={UI_Comp__css.spinner} /><small>Preparing secure pairing…</small></div>}
           </div>
-          <p className={UI_Comp__css.mobile_pairing_note}>{walletConnectStatus === "error" ? "WalletConnect pairing failed. Close and reopen this dialog to try again." : walletConnectStatus === "waiting" ? "Scan with a compatible wallet, then approve the connection." : "Preparing a WalletConnect pairing QR."}</p>
+          <p className={UI_Comp__css.mobile_pairing_note}>{walletConnectStatus === "error" ? "WalletConnect pairing failed. Close and reopen this dialog to try again." : walletConnectStatus === "waiting" ? "Scan with Coinbase Wallet or another compatible EVM wallet, then approve the connection." : "Preparing a WalletConnect pairing QR."}</p>
         </aside>}
         {error && <div className={UI_Comp__css.error_message} role="alert">{error}</div>}
         <p className={UI_Comp__css.panel_note}>
