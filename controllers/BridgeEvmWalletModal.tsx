@@ -229,7 +229,7 @@ export default function BridgeEvmWalletModal({
   };
 
   return (
-    <div className={UI_Comp__css.bridge_modal_container} role="presentation">
+    <div className={UI_Comp__css.bridge_modal_container} role="presentation" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section
         className={UI_Comp__css.bridge_modal}
         role="dialog"

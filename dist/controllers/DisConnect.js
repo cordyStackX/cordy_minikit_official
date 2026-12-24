@@ -15,13 +15,14 @@ export default function useDisconnectWallets() {
             window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY);
         }
     };
-    const disconnectEVM = async () => {
+    const disconnectEVM = async (closeAfter = true) => {
         try {
             if (consSession || consSessionEnabled)
                 await requestConsDisconnect(consPath);
             await disconnectAsync();
             clearSession();
-            closeModal();
+            if (closeAfter)
+                closeModal();
             return true;
         }
         catch (err) {
@@ -29,7 +30,7 @@ export default function useDisconnectWallets() {
             return false;
         }
     };
-    const disconnectStellar = async () => {
+    const disconnectStellar = async (closeAfter = true) => {
         try {
             if (consSession || consSessionEnabled)
                 await requestConsDisconnect(consPath);
@@ -37,7 +38,8 @@ export default function useDisconnectWallets() {
             await disconnectPairedStellarMobileWallet();
             clearStellarWallet();
             clearSession();
-            closeModal();
+            if (closeAfter)
+                closeModal();
             return true;
         }
         catch (err) {

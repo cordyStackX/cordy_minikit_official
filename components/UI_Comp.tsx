@@ -173,6 +173,13 @@ export default function UI_Comp() {
     void attempt.connector.disconnect().catch(() => undefined);
   }, [clearWalletConnectTimeout]);
 
+  const dismissWalletModal = useCallback(() => {
+    stopWalletConnect();
+    setShowGetWallet(false);
+    setShowWalletDirectory(false);
+    closeModal();
+  }, [closeModal, stopWalletConnect]);
+
   const startWalletConnect = useCallback(() => {
     stopWalletConnect();
     setWalletConnectUri(undefined);
@@ -482,7 +489,7 @@ export default function UI_Comp() {
       : balance ? `${Number(balance).toFixed(4)} ${symbol}` : "Loading balance…";
 
     return (
-      <div className={UI_Comp__css.container} data-cordy-wallet-theme={walletTheme}>
+      <div className={UI_Comp__css.container} data-cordy-wallet-theme={walletTheme} onClick={(event) => { if (event.target === event.currentTarget) dismissWalletModal(); }}>
         <section className={UI_Comp__css.connector} role="dialog" aria-modal="true" aria-labelledby="wallet-modal-title">
           <header className={UI_Comp__css.modal_header}>
             {themeTwo ? <>
@@ -490,7 +497,7 @@ export default function UI_Comp() {
               <div><p className={UI_Comp__css.eyebrow}>WALLET ACCESS</p><h2 id="wallet-modal-title">Wallet connected</h2></div>
               <span className={UI_Comp__css.theme_version}>v{pkg.version}</span>
             </> : <div className={UI_Comp__css.header_identity}><h2 id="wallet-modal-title">Wallet connected</h2></div>}
-            <button className={UI_Comp__css.close_button} type="button" onClick={closeModal} aria-label="Close wallet dialog">×</button>
+            <button className={UI_Comp__css.close_button} type="button" onClick={dismissWalletModal} aria-label="Close wallet dialog">×</button>
           </header>
           <div className={UI_Comp__css.connected_card}>
             <div className={UI_Comp__css.connected_heading}><span className={UI_Comp__css.connected_dot} /> {isSolana ? "Solana wallet" : isStellar ? "Stellar wallet" : "EVM wallet"}<span className={UI_Comp__css.network_badge}>{connectedNetwork}</span></div>
@@ -504,7 +511,30 @@ export default function UI_Comp() {
             {isSolana && solanaBalanceError && <p className={UI_Comp__css.error_message} role="alert">{solanaBalanceError}</p>}
           </div>
           {consSession && !authError && <p className={UI_Comp__css.loading_notice} role="status">Check your wallet and approve the sign-in request to confirm ownership. This signs a message only; it does not send a transaction.</p>}
-          <button className={UI_Comp__css.disconnect_button} type="button" onClick={async () => { if (isSolana) { await disconnectSolanaWallet(); window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY); } else if (isMobileStellar) { await disconnectPairedStellarMobileWallet().catch(() => undefined); window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY); setSelectedRoute(null); closeModal(); } else if (isStellar) await disconnectStellar(); else await disconnectEVM(); }}>Disconnect wallet</button>
+          <button className={UI_Comp__css.disconnect_button} type="button" onClick={async () => {
+            try {
+              if (isSolana) {
+                await disconnectSolanaWallet();
+                window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY);
+                setSelectedRoute("non-evm");
+              } else if (isMobileStellar) {
+                await disconnectPairedStellarMobileWallet().catch(() => undefined);
+                window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY);
+                setSelectedRoute("non-evm");
+              } else if (isStellar) {
+                await disconnectStellar(false);
+                setSelectedRoute("non-evm");
+              } else {
+                await disconnectEVM(false);
+                setSelectedRoute("evm");
+              }
+              setWalletSearch("");
+              setErrorMsg(undefined);
+              setStellarError(undefined);
+            } catch (error) {
+              setErrorMsg(error instanceof Error ? error.message : "Wallet disconnect failed.");
+            }
+          }}>Disconnect wallet</button>
           {footer}
         </section>
       </div>
@@ -570,7 +600,7 @@ export default function UI_Comp() {
   ) : null;
 
   return (
-    <div className={UI_Comp__css.container} data-cordy-wallet-theme={walletTheme}>
+    <div className={UI_Comp__css.container} data-cordy-wallet-theme={walletTheme} onClick={(event) => { if (event.target === event.currentTarget) dismissWalletModal(); }}>
       <section className={connectorClassName} role="dialog" aria-modal="true" aria-labelledby="wallet-modal-title" aria-describedby={themeTwo ? "wallet-modal-description" : undefined}>
         <header className={UI_Comp__css.modal_header}>
           {themeTwo
@@ -580,7 +610,7 @@ export default function UI_Comp() {
                 <span className={UI_Comp__css.theme_version}>v{pkg.version}</span>
               </div>
             : <div className={UI_Comp__css.header_identity}><h2 id="wallet-modal-title">{showGetWallet ? "Get a Wallet" : "Connect a Wallet"}</h2></div>}
-          <button className={UI_Comp__css.close_button} type="button" onClick={() => { stopWalletConnect(); setShowGetWallet(false); setShowWalletDirectory(false); closeModal(); }} aria-label="Close wallet dialog">×</button>
+          <button className={UI_Comp__css.close_button} type="button" onClick={dismissWalletModal} aria-label="Close wallet dialog">×</button>
         </header>
         {showGetWallet ? (
           <div className={UI_Comp__css.get_wallet_panel}>

@@ -143,6 +143,12 @@ export default function UI_Comp() {
         setWalletConnectError(undefined);
         void attempt.connector.disconnect().catch(() => undefined);
     }, [clearWalletConnectTimeout]);
+    const dismissWalletModal = useCallback(() => {
+        stopWalletConnect();
+        setShowGetWallet(false);
+        setShowWalletDirectory(false);
+        closeModal();
+    }, [closeModal, stopWalletConnect]);
     const startWalletConnect = useCallback(() => {
         stopWalletConnect();
         setWalletConnectUri(undefined);
@@ -483,20 +489,35 @@ export default function UI_Comp() {
         const connectedBalance = isSolana ? solanaBalance ? `${solanaBalance} SOL` : solanaBalanceError ? "Balance unavailable" : "Loading balance…" : isStellar
             ? stellarWallet.balance ? `${stellarWallet.balance} XLM` : "Loading balance…"
             : balance ? `${Number(balance).toFixed(4)} ${symbol}` : "Loading balance…";
-        return (_jsx("div", { className: UI_Comp__css.container, "data-cordy-wallet-theme": walletTheme, children: _jsxs("section", { className: UI_Comp__css.connector, role: "dialog", "aria-modal": "true", "aria-labelledby": "wallet-modal-title", children: [_jsxs("header", { className: UI_Comp__css.modal_header, children: [themeTwo ? _jsxs(_Fragment, { children: [_jsx("div", { className: UI_Comp__css.brand_mark, children: _jsx(CordyLogo, {}) }), _jsxs("div", { children: [_jsx("p", { className: UI_Comp__css.eyebrow, children: "WALLET ACCESS" }), _jsx("h2", { id: "wallet-modal-title", children: "Wallet connected" })] }), _jsxs("span", { className: UI_Comp__css.theme_version, children: ["v", pkg.version] })] }) : _jsx("div", { className: UI_Comp__css.header_identity, children: _jsx("h2", { id: "wallet-modal-title", children: "Wallet connected" }) }), _jsx("button", { className: UI_Comp__css.close_button, type: "button", onClick: closeModal, "aria-label": "Close wallet dialog", children: "\u00D7" })] }), _jsxs("div", { className: UI_Comp__css.connected_card, children: [_jsxs("div", { className: UI_Comp__css.connected_heading, children: [_jsx("span", { className: UI_Comp__css.connected_dot }), " ", isSolana ? "Solana wallet" : isStellar ? "Stellar wallet" : "EVM wallet", _jsx("span", { className: UI_Comp__css.network_badge, children: connectedNetwork })] }), !consSession && _jsxs(_Fragment, { children: [_jsx("div", { className: UI_Comp__css.balance_value, children: connectedBalance }), _jsx("p", { className: UI_Comp__css.muted, children: isSolana || isStellar ? "Native balance" : "Token balance" })] }), _jsxs("div", { className: UI_Comp__css.address_row, children: [_jsx("span", { children: "Address" }), _jsx("code", { title: connectedAddress || "", children: truncateAddress(connectedAddress, 12, 8) })] }), authError && _jsx("p", { className: UI_Comp__css.error_message, role: "status", children: authError }), isStellar && stellarError && _jsx("p", { className: UI_Comp__css.error_message, role: "alert", children: stellarError }), isSolana && solanaBalanceError && _jsx("p", { className: UI_Comp__css.error_message, role: "alert", children: solanaBalanceError })] }), consSession && !authError && _jsx("p", { className: UI_Comp__css.loading_notice, role: "status", children: "Check your wallet and approve the sign-in request to confirm ownership. This signs a message only; it does not send a transaction." }), _jsx("button", { className: UI_Comp__css.disconnect_button, type: "button", onClick: async () => { if (isSolana) {
-                            await disconnectSolanaWallet();
-                            window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY);
-                        }
-                        else if (isMobileStellar) {
-                            await disconnectPairedStellarMobileWallet().catch(() => undefined);
-                            window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY);
-                            setSelectedRoute(null);
-                            closeModal();
-                        }
-                        else if (isStellar)
-                            await disconnectStellar();
-                        else
-                            await disconnectEVM(); }, children: "Disconnect wallet" }), footer] }) }));
+        return (_jsx("div", { className: UI_Comp__css.container, "data-cordy-wallet-theme": walletTheme, onClick: (event) => { if (event.target === event.currentTarget)
+                dismissWalletModal(); }, children: _jsxs("section", { className: UI_Comp__css.connector, role: "dialog", "aria-modal": "true", "aria-labelledby": "wallet-modal-title", children: [_jsxs("header", { className: UI_Comp__css.modal_header, children: [themeTwo ? _jsxs(_Fragment, { children: [_jsx("div", { className: UI_Comp__css.brand_mark, children: _jsx(CordyLogo, {}) }), _jsxs("div", { children: [_jsx("p", { className: UI_Comp__css.eyebrow, children: "WALLET ACCESS" }), _jsx("h2", { id: "wallet-modal-title", children: "Wallet connected" })] }), _jsxs("span", { className: UI_Comp__css.theme_version, children: ["v", pkg.version] })] }) : _jsx("div", { className: UI_Comp__css.header_identity, children: _jsx("h2", { id: "wallet-modal-title", children: "Wallet connected" }) }), _jsx("button", { className: UI_Comp__css.close_button, type: "button", onClick: dismissWalletModal, "aria-label": "Close wallet dialog", children: "\u00D7" })] }), _jsxs("div", { className: UI_Comp__css.connected_card, children: [_jsxs("div", { className: UI_Comp__css.connected_heading, children: [_jsx("span", { className: UI_Comp__css.connected_dot }), " ", isSolana ? "Solana wallet" : isStellar ? "Stellar wallet" : "EVM wallet", _jsx("span", { className: UI_Comp__css.network_badge, children: connectedNetwork })] }), !consSession && _jsxs(_Fragment, { children: [_jsx("div", { className: UI_Comp__css.balance_value, children: connectedBalance }), _jsx("p", { className: UI_Comp__css.muted, children: isSolana || isStellar ? "Native balance" : "Token balance" })] }), _jsxs("div", { className: UI_Comp__css.address_row, children: [_jsx("span", { children: "Address" }), _jsx("code", { title: connectedAddress || "", children: truncateAddress(connectedAddress, 12, 8) })] }), authError && _jsx("p", { className: UI_Comp__css.error_message, role: "status", children: authError }), isStellar && stellarError && _jsx("p", { className: UI_Comp__css.error_message, role: "alert", children: stellarError }), isSolana && solanaBalanceError && _jsx("p", { className: UI_Comp__css.error_message, role: "alert", children: solanaBalanceError })] }), consSession && !authError && _jsx("p", { className: UI_Comp__css.loading_notice, role: "status", children: "Check your wallet and approve the sign-in request to confirm ownership. This signs a message only; it does not send a transaction." }), _jsx("button", { className: UI_Comp__css.disconnect_button, type: "button", onClick: async () => {
+                            try {
+                                if (isSolana) {
+                                    await disconnectSolanaWallet();
+                                    window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY);
+                                    setSelectedRoute("non-evm");
+                                }
+                                else if (isMobileStellar) {
+                                    await disconnectPairedStellarMobileWallet().catch(() => undefined);
+                                    window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY);
+                                    setSelectedRoute("non-evm");
+                                }
+                                else if (isStellar) {
+                                    await disconnectStellar(false);
+                                    setSelectedRoute("non-evm");
+                                }
+                                else {
+                                    await disconnectEVM(false);
+                                    setSelectedRoute("evm");
+                                }
+                                setWalletSearch("");
+                                setErrorMsg(undefined);
+                                setStellarError(undefined);
+                            }
+                            catch (error) {
+                                setErrorMsg(error instanceof Error ? error.message : "Wallet disconnect failed.");
+                            }
+                        }, children: "Disconnect wallet" }), footer] }) }));
     }
     const normalizedWalletSearch = walletSearch.trim().toLowerCase();
     const matchesWalletSearch = (name) => !normalizedWalletSearch || name.toLowerCase().includes(normalizedWalletSearch);
@@ -542,9 +563,10 @@ export default function UI_Comp() {
                     : stellarEnabled ? "Stellar" : "Solana";
             return _jsx("button", { type: "button", role: "tab", "aria-selected": activeRoute === route.id, "aria-controls": "wallet-family-options", className: UI_Comp__css.wallet_family_tab, onClick: () => changeWalletRoute(route.id), children: label }, route.id);
         }) })) : null;
-    return (_jsx("div", { className: UI_Comp__css.container, "data-cordy-wallet-theme": walletTheme, children: _jsxs("section", { className: connectorClassName, role: "dialog", "aria-modal": "true", "aria-labelledby": "wallet-modal-title", "aria-describedby": themeTwo ? "wallet-modal-description" : undefined, children: [_jsxs("header", { className: UI_Comp__css.modal_header, children: [themeTwo
+    return (_jsx("div", { className: UI_Comp__css.container, "data-cordy-wallet-theme": walletTheme, onClick: (event) => { if (event.target === event.currentTarget)
+            dismissWalletModal(); }, children: _jsxs("section", { className: connectorClassName, role: "dialog", "aria-modal": "true", "aria-labelledby": "wallet-modal-title", "aria-describedby": themeTwo ? "wallet-modal-description" : undefined, children: [_jsxs("header", { className: UI_Comp__css.modal_header, children: [themeTwo
                             ? _jsxs("div", { className: UI_Comp__css.header_identity, children: [_jsx("div", { className: UI_Comp__css.brand_mark, children: _jsx(CordyLogo, {}) }), _jsxs("div", { children: [_jsx("p", { className: UI_Comp__css.eyebrow, children: "WALLET ACCESS" }), _jsx("h2", { id: "wallet-modal-title", children: showGetWallet ? "Get a Wallet" : "Connect Wallet" })] }), _jsxs("span", { className: UI_Comp__css.theme_version, children: ["v", pkg.version] })] })
-                            : _jsx("div", { className: UI_Comp__css.header_identity, children: _jsx("h2", { id: "wallet-modal-title", children: showGetWallet ? "Get a Wallet" : "Connect a Wallet" }) }), _jsx("button", { className: UI_Comp__css.close_button, type: "button", onClick: () => { stopWalletConnect(); setShowGetWallet(false); setShowWalletDirectory(false); closeModal(); }, "aria-label": "Close wallet dialog", children: "\u00D7" })] }), showGetWallet ? (_jsxs("div", { className: UI_Comp__css.get_wallet_panel, children: [_jsxs("button", { type: "button", className: UI_Comp__css.back_button, onClick: () => {
+                            : _jsx("div", { className: UI_Comp__css.header_identity, children: _jsx("h2", { id: "wallet-modal-title", children: showGetWallet ? "Get a Wallet" : "Connect a Wallet" }) }), _jsx("button", { className: UI_Comp__css.close_button, type: "button", onClick: dismissWalletModal, "aria-label": "Close wallet dialog", children: "\u00D7" })] }), showGetWallet ? (_jsxs("div", { className: UI_Comp__css.get_wallet_panel, children: [_jsxs("button", { type: "button", className: UI_Comp__css.back_button, onClick: () => {
                                 if (showWalletDirectory)
                                     setShowWalletDirectory(false);
                                 else

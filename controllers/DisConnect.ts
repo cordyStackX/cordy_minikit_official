@@ -19,12 +19,12 @@ export default function useDisconnectWallets() {
     }                                                                                                              
   };                                                                                                               
                                                                                                                     
-  const disconnectEVM = async (): Promise<boolean> => {                                                            
+  const disconnectEVM = async (closeAfter = true): Promise<boolean> => {                                           
     try {                                                                                                          
       if (consSession || consSessionEnabled) await requestConsDisconnect(consPath);
       await disconnectAsync();                                                                                     
       clearSession();                                                                                              
-      closeModal();                                                                                                
+      if (closeAfter) closeModal();                                                                                
       return true;                                                                                                 
     } catch (err) {                                                                                                
       console.error("Failed to disconnect EVM wallet:", err);                                                      
@@ -32,14 +32,14 @@ export default function useDisconnectWallets() {
     }                                                                                                              
   };                                                                                                               
                                                                                                                     
-  const disconnectStellar = async (): Promise<boolean> => {                                                        
+  const disconnectStellar = async (closeAfter = true): Promise<boolean> => {                                      
     try {                                                                                                          
       if (consSession || consSessionEnabled) await requestConsDisconnect(consPath);
       const { disconnectPairedStellarMobileWallet } = await import("./useMobileWalletPairing");
       await disconnectPairedStellarMobileWallet();
       clearStellarWallet();                                                                                        
       clearSession();                                                                                              
-      closeModal();                                                                                                
+      if (closeAfter) closeModal();                                                                                
       return true;                                                                                                 
     } catch (err) {                                                                                                
       console.error("Failed to disconnect Stellar wallet:", err);                                                  
