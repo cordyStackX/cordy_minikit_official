@@ -299,6 +299,23 @@ transaction hash remains valid; recovery can still be attempted from the hash
 and chain/Circle data, though automatic kit recovery may need route details
 that were in the deleted record.
 
+### List the local recovery vault
+
+`CordyBridgeVaultRecord` is an exported TypeScript type for one saved recovery
+entry; it is not a function. `cordy.fetch_bridge_vault()` returns an array of
+these records for the active connected wallet, which the SDK resolves
+internally. Records contain public recovery metadata such as the burn hash,
+route and direction, amount, recipient, asset, source/destination networks,
+and a `pending` or `ready_to_mint` status. The encrypted local copy is scoped
+by wallet address; the address itself is not an authorization boundary.
+
+When a wallet and CCTP routes are available, the provider runs an internal
+attestation monitor while the app is open. It checks Circle about every 15
+seconds and persists `ready_to_mint` when an attestation is complete. The
+monitor dispatches `cordy:bridge-vault-updated` so the UI can refresh without
+a page reload. `cordy.fetch_bridge_vault()` remains a read-only lookup and
+does not submit a mint; call `cordy.burn_recovery()` explicitly to continue.
+
 This encryption protects recovery data at rest from casual inspection of
 `localStorage`; it does not protect against same-origin JavaScript, XSS, browser
 extensions with site access, or compromise of the browser profile. The v2 key

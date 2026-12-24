@@ -386,7 +386,9 @@ html.scroll-reveal-ready .scroll-reveal:not(.is-visible) { opacity: 0; transform
 .article-section h3 { margin: 24px 0 12px; color: #d8cbff; font-size: 17px; font-weight: 650; }
 .article-section p { margin: 0 0 14px; color: #b9b9bd; font-size: 14px; line-height: 1.8; }
 .article-section p code, .article-section li code, .article-section h3 code, .api-list code { color: #c1adff; font: .92em var(--font-geist-mono), monospace; }
-.article-section ul { margin: 0 0 14px; padding-left: 22px; color: #b9b9bd; font-size: 14px; line-height: 1.8; }
+.article-section ul { margin: 0 0 14px; padding: 0; color: #b9b9bd; font-size: 14px; line-height: 1.8; list-style: none; }
+.article-section li { position: relative; padding-left: 13px; }
+.article-section li::before { position: absolute; top: .82em; left: 1px; width: 4px; height: 4px; border-radius: 50%; background: #a78bfa; content: ""; }
 .article-section li + li { margin-top: 5px; }
 .install-tabs { display: flex; gap: 17px; margin: 18px 0 0; border-bottom: 1px solid var(--line); color: #888394; font-size: 12px; }
 .install-tabs span { padding: 0 5px 9px; }

@@ -599,7 +599,7 @@ console.log(history);`}</CodeBlock>
             <p>Put SDK calls in client components under <code>ProvidersClientWrapper</code>. Call them from a button or form submit handler, then show the result or error. These are app-side actions: your UI gathers values, Cordy performs the wallet operation, and your UI displays the response.</p>
             <h3>Read and display a balance</h3>
             <CodeBlock language="tsx">{`async function refreshBalance() {
-  const result = await cordy.balance({ asset: "USDT" });
+  const result = await cordy.balance({ asset: "USDC" });
   setMessage(result.success
     ? String(result.balance) + " " + String(result.asset) + " on " + String(result.network)
     : result.error ?? "Could not read balance.");
@@ -635,12 +635,19 @@ console.log(history);`}</CodeBlock>
           <section id="balance" className="article-section">
             <h2>Read a balance</h2>
             <p>Read an asset configured for the connected wallet’s network. Omit the asset option to use the configured default asset.</p>
-            <CodeBlock language="ts">{`const result = await cordy.balance({ asset: "USDT" });
+            <CodeBlock language="ts">{`const result = await cordy.balance({ asset: "USDC" });
 
 if (!result.success) {
   console.error(result.error);
 } else {
   console.log(result.balance, result.asset, result.network);
+}`}</CodeBlock>
+            <p>Example result:</p>
+            <CodeBlock language="json">{`{
+  "success": true,
+  "network": "sepolia",
+  "balance": "7622.5",
+  "asset": "USDC"
 }`}</CodeBlock>
           </section>
 
@@ -661,6 +668,13 @@ if (!result.success) {
 const evmResult = await cordy.transfer("1", recipient, 84532, {
   asset: "USDC",
 });`}</CodeBlock>
+            <p>Example result:</p>
+            <CodeBlock language="json">{`{
+  "success": true,
+  "asset": "USDC",
+  "network": "evm",
+  "transactionHash": "0x54bff4265c0c95e71d7f91f6e37c153136c04d23fd1de3aee73738960a55e37b"
+}`}</CodeBlock>
           </section>
 
           <section id="swap" className="article-section">
@@ -684,6 +698,18 @@ const evmResult = await cordy.swap("300", 84532, "USDC", "ETH", 0.5, {
   version: "auto",
   feeTiers: [100, 500, 3000, 10000],
 });`}</CodeBlock>
+            <p>Example result:</p>
+            <CodeBlock language="json">{`{
+  "success": true,
+  "network": "evm",
+  "from": "USDC",
+  "to": "ETH",
+  "amountIn": "1000",
+  "estimatedAmountOut": "0.021436791889611988",
+  "version": "v3",
+  "feeTier": 100,
+  "transactionHash": "0xdfcffb5bed6ee96685fc81798ac9cb36321cff1bd9697f6a7ab2edc48bdf94f7"
+}`}</CodeBlock>
             <p>EVM swaps can use configured V2 and V3 routers. Auto compares available quotes; per-call <code>feeTiers</code> can restrict which V3 pools are quoted while leaving the network defaults intact. Common tiers are 500 (0.05%), 3000 (0.30%), and 10000 (1.00%). Slippage tolerance remains separate: it is fourth in the current-network call and fifth after an EVM network selector. Every chain needs its own router, QuoterV2, fee-tier, and token configuration. Native swaps also need the wrapped native token address. Stellar swaps use Horizon strict-send paths and need a valid path and matching trustlines.</p>
           </section>
 
@@ -704,6 +730,23 @@ if (!result.success) console.error(result.error);`}</CodeBlock>
   "external",
   { routeId: "sepolia-bsc-testnet-usdt" },
 );`}</CodeBlock>
+            <p>Example result (CCTP source burn submitted; destination mint is still pending):</p>
+            <CodeBlock language="json">{`{
+  "success": true,
+  "asset": "USDC",
+  "from": "internal",
+  "to": "external",
+  "fromNetwork": "Ethereum Sepolia",
+  "toNetwork": "Base Sepolia",
+  "routeId": "sepolia-base-sepolia-usdc",
+  "routeName": "Ethereum Sepolia ↔ Base Sepolia · USDC",
+  "amount": "1000",
+  "ownerAddress": "0x03CAB815047EB5952440E389AFc4563A6a20735B",
+  "burnTransactionHash": "0x6a44ed0a03abbb51127bb232626b9b5b4a13fa0787370dcfee64955a7765818e",
+  "approvalTransactionHash": "0x0b96757a63dc4a785b73d1725ab4fcfb40daae1df9567646b76a072a5c7780e6",
+  "transactionHash": "0x6a44ed0a03abbb51127bb232626b9b5b4a13fa0787370dcfee64955a7765818e",
+  "status": "pending"
+}`}</CodeBlock>
             <p>EVM validator routes and Stellar/EVM CCTP routes use different contract fields; configure both sides under one route in <code>bridge.json</code>. EVM routes use <code>networkType: &quot;evm&quot;</code>, chain IDs, token/bridge addresses, and a validator-registered resource ID. Stellar CCTP uses <code>networkType: &quot;stellar&quot;</code> plus Circle domains and Soroban contract addresses; Stellar also needs a Soroban RPC and USDC trustline. See the <a href="https://github.com/cordyStackX/cordy_minikit_official/blob/main/docs/environment.md#bridge-routes" target="_blank" rel="noreferrer">full setup guide</a>.</p>
             <p>For Stellar → EVM and Solana → EVM CCTP, Cordy saves the source burn hash as soon as it is submitted, then disconnects the EVM wallet. After source-chain confirmation, <code>cordy.bridge()</code> returns <code>success: true</code> with <code>status: &quot;pending&quot;</code>; it does not wait for Circle attestation or the mint. If confirmation is still unknown, the result remains pending and includes the saved hash. Call <code>cordy.burn_recovery()</code> explicitly after the burn is indexed. The API returns pending without opening the modal while attestation is not ready; once ready, a mounted <code>BridgeEvmWalletModal</code> opens if the destination EVM wallet is disconnected, then the mint still needs transaction approval. Mounting the modal alone does not inspect or resume saved burns.</p>
             <p>For EVM → Solana and EVM → Stellar, the SDK saves the hash before waiting for the EVM receipt, then disconnects the EVM wallet after <code>depositForBurn</code> is confirmed. For EVM → Solana, once Circle attestation is ready, the connected Solana wallet signs and pays SOL for <code>receiveMessage</code>. For EVM → Stellar, keep the destination Stellar wallet connected; after attestation is ready, Freighter or Varial signs <code>mint_and_forward(message, attestation)</code> on the configured CCTP Forwarder and pays XLM. Cordy checks the CCTP nonce and preserves an unconfirmed Stellar transaction hash so retries check its status instead of blindly submitting a duplicate. This destination step does not use the EVM wallet modal. New local recovery records are AES-GCM encrypted in <code>localStorage</code> with a non-exportable per-wallet key in IndexedDB; they do not need a separate wallet message signature. Clearing this site&apos;s browser data deletes the local recovery copy but does not undo the on-chain burn.</p>
@@ -742,8 +785,25 @@ export function RecoverCctpBurn({ burnTransactionHash }: {
     </>
   );
 }`}</CodeBlock>
+            <p>Example result (destination transaction submitted):</p>
+            <CodeBlock language="json">{`{
+  "success": true,
+  "from": "internal",
+  "to": "external",
+  "routeId": "stellar-testnet-sepolia-usdc",
+  "routeName": "Stellar Testnet ↔ Ethereum Sepolia · USDC",
+  "amount": "1000.0",
+  "asset": "USDC",
+  "fromNetwork": "Stellar Testnet",
+  "toNetwork": "Ethereum Sepolia",
+  "burnTransactionHash": "ee206e3513756103a209e19351b5321117c9cbe6c03f9f48e97ade9305d9e140",
+  "transactionHash": "0xfc6b625f5b854d564ad5a0b22d6b69cf7ed6dd7fef06d2fdcc76f46848a24474",
+  "status": "submitted",
+  "ownerAddress": "GDF6PJYLDT6MC47VF46DCOK6BUXUVI5IT3Z23BNUHH2S7WWTNDN2PBCA"
+}`}</CodeBlock>
             <h3>List the local recovery vault</h3>
-            <p><code>CordyBridgeVaultRecord</code> is an exported TypeScript type for one saved recovery entry; it is not a function. <code>cordy.fetch_bridge_vault()</code> returns an array of these records for the active connected wallet, which the SDK resolves internally. Records contain public recovery metadata such as the burn hash, route and direction, amount, recipient, asset, source/destination networks, and pending status. The encrypted local copy is scoped by wallet address; the address itself is not an authorization boundary.</p>
+            <p><code>CordyBridgeVaultRecord</code> is an exported TypeScript type for one saved recovery entry; it is not a function. <code>cordy.fetch_bridge_vault()</code> returns an array of these records for the active connected wallet, which the SDK resolves internally. Records contain recovery metadata such as the burn hash, route and direction, amount, recipient, asset, source/destination networks, and a <code>pending</code> or <code>ready_to_mint</code> status. The encrypted local copy is scoped by wallet address; the address itself is not an authorization boundary.</p>
+            <p>When a wallet and CCTP routes are available, the provider runs an internal attestation monitor while the app is open. It checks Circle about every 15 seconds and persists <code>ready_to_mint</code> when an attestation is complete. The monitor dispatches <code>cordy:bridge-vault-updated</code> so the UI can refresh without a page reload. <code>cordy.fetch_bridge_vault()</code> remains a read-only lookup and does not submit a mint; call <code>cordy.burn_recovery()</code> explicitly to continue.</p>
             <CodeBlock language="ts">{`import { cordy } from "@cordystackx/cordy_minikit";
 import type { CordyBridgeVaultRecord } from "@cordystackx/cordy_minikit";
 
@@ -765,7 +825,7 @@ for (const record of records) {
   toNetwork: string;
   fromNetworkType: "evm" | "stellar" | "solana";
   toNetworkType: "evm" | "stellar" | "solana";
-  status: "pending";
+  status: "pending" | "ready_to_mint";
   createdAt?: string;
   mintTransactionHash?: string;
 };`}</CodeBlock>
