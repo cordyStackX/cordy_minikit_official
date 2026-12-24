@@ -23,7 +23,8 @@ These changes are in the upcoming 3.5.5 release and have not been published yet.
 
 ### Changed
 
-- Wallet sign-in keeps the connected-wallet modal open during verification and authenticated redirects, with a rotating progress edge and disabled close/disconnect controls until the destination route loads.
+- Wallet sign-in keeps the connected-wallet modal open during verification and authenticated redirects, with a rotating progress edge and disabled close/disconnect controls until the destination route loads. Rejected or failed signatures keep the wallet connected and re-enable Disconnect; a sign-in that hangs for two minutes times out and disconnects the wallet.
+- On compact screens, Coinbase Wallet uses the existing WalletConnect flow when configured, avoiding the Coinbase SDK disconnect reload path. The direct Coinbase connector remains available on desktop for browser extensions.
 - EVM, Stellar, and Solana disconnect actions now return to the wallet picker without closing the wallet modal.
 - Wallet connection and bridge wallet dialogs now close when users click the backdrop outside the panel.
 - Reused the existing `cordy_fetch_bridge_vault()` API to retrieve pending recovery records instead of introducing another Vault retrieval function.
