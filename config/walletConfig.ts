@@ -41,9 +41,9 @@ export default function getConfig(
 
   const nextConfig = createConfig({
     chains: allChains,
-    // WalletProviders is mounted client-side. Defer wagmi's persisted connection
-    // hydration to an effect instead of mutating subscribers during render.
-    ssr: true,
+    // WalletProviders is dynamically loaded with SSR disabled, so Wagmi can
+    // discover EIP-6963 browser wallets during its initial client setup.
+    ssr: false,
     connectors: [
       metaMask(),
       ...(options.walletConnectProjectId ? [walletConnect({ projectId: options.walletConnectProjectId, showQrModal: options.showWalletConnectQrModal ?? true })] : []),
