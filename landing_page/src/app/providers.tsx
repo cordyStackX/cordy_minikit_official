@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import {
   ProvidersClientWrapper,
   type CordyBridgeFileConfig,
@@ -28,7 +28,7 @@ export function useRecoveryEnvironment() {
   return context;
 }
 
-const evmConfig: CordyEvmConfig = {
+const testnetEvmConfig: CordyEvmConfig = {
   networks: [
     {
       chainId: 11155111,
@@ -44,6 +44,15 @@ const evmConfig: CordyEvmConfig = {
       rpcUrl: "https://sepolia.base.org",
       blockExplorerUrl: "https://sepolia.basescan.org/",
     },
+  ],
+  evm: {
+    "11155111": [{ symbol: "USDC", contractAddress: "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238", decimals: 6 }],
+    "84532": [{ symbol: "USDC", contractAddress: "0x036CbD53842c5426634e7929541eC2318f3dCF7e", decimals: 6 }],
+  },
+};
+
+const mainnetEvmConfig: CordyEvmConfig = {
+  networks: [
     {
       chainId: 1,
       name: "Ethereum Mainnet",
@@ -60,8 +69,6 @@ const evmConfig: CordyEvmConfig = {
     },
   ],
   evm: {
-    "11155111": [{ symbol: "USDC", contractAddress: "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238", decimals: 6 }],
-    "84532": [{ symbol: "USDC", contractAddress: "0x036CbD53842c5426634e7929541eC2318f3dCF7e", decimals: 6 }],
     "1": [{ symbol: "USDC", contractAddress: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48", decimals: 6 }],
     "8453": [{ symbol: "USDC", contractAddress: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", decimals: 6 }],
   },
@@ -265,27 +272,13 @@ const bridgeConfig: CordyBridgeFileConfig = {
 export default function Providers({ children }: { children: ReactNode }) {
   const [mounted, setMounted] = useState(false);
   const [environment, setEnvironment] = useState<RecoveryEnvironment>("testnet");
-  const activeEvmConfig = useMemo<CordyEvmConfig>(() => {
-    const preferredChainIds = environment === "mainnet" ? new Set([1, 8453]) : new Set([11155111, 84532]);
-    const networks = evmConfig.networks ?? [];
-    return {
-      ...evmConfig,
-      // The first configured chain is Wagmi's default for a new connection.
-      // Keep the selected recovery environment first so wallets start on the
-      // expected network and the balance panel reads the matching USDC asset.
-      networks: [
-        ...networks.filter((network) => preferredChainIds.has(network.chainId)),
-        ...networks.filter((network) => !preferredChainIds.has(network.chainId)),
-      ],
-    };
-  }, [environment]);
   useEffect(() => setMounted(true), []);
 
   if (!mounted) return <div className="recovery-provider-placeholder" aria-live="polite">Preparing wallet connections…</div>;
 
   return (
     <RecoveryEnvironmentContext.Provider value={{ environment, setEnvironment }}>
-      <ProvidersClientWrapper config={walletConfig} evm={activeEvmConfig} nonEvm={environment === "mainnet" ? mainnetNonEvmConfig : testnetNonEvmConfig} bridge={bridgeConfig}>
+      <ProvidersClientWrapper config={walletConfig} evm={environment === "mainnet" ? mainnetEvmConfig : testnetEvmConfig} nonEvm={environment === "mainnet" ? mainnetNonEvmConfig : testnetNonEvmConfig} bridge={bridgeConfig}>
         {children}
       </ProvidersClientWrapper>
     </RecoveryEnvironmentContext.Provider>
