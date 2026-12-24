@@ -3,6 +3,8 @@ import Link from "next/link";
 import { Fragment } from "react";
 import ScrollRevealObserver from "./ScrollRevealObserver";
 import packageJson from "../../package.json";
+import integrations from "../config/json_conf/integrations.json";
+import { SiteHeader } from "./site-header";
 
 export const instant = false;
 
@@ -72,22 +74,7 @@ export default function Home() {
     <>
       <ScrollRevealObserver />
       <main className="site-shell">
-      <header className="site-header">
-        <Link className="brand" href="/" aria-label="Cordy Minikit home">
-          <Image className="brand-logo" src="/cordy-logo.svg" alt="" width={34} height={34} priority />
-          <span>Cordy<span className="brand-light"> Minikit</span></span>
-          <span className="brand-version">v{CORDY_MINIKIT_VERSION}</span>
-        </Link>
-
-        <nav className="header-nav" aria-label="Main navigation">
-          <Link className="header-recovery-link" href="https://demo-cordystackg.vercel.app/">Demo</Link>
-          <Link className="header-recovery-link" href="/burn-recovery">Burn Recovery</Link>
-          <a className="github-link" href="https://github.com/cordyStackX/cordy_minikit_official" target="_blank" rel="noreferrer" aria-label="Cordy Minikit on GitHub">
-            <GithubIcon />
-          </a>
-          <Link className="header-cta" href="/docs">Get started</Link>
-        </nav>
-      </header>
+      <SiteHeader />
 
       <section className="hero" aria-labelledby="hero-title">
         <div className="hero-glow" aria-hidden="true" />
@@ -139,6 +126,37 @@ export default function Home() {
         <Link className="text-link scroll-reveal" href="/docs">Explore the documentation <ArrowIcon /></Link>
       </section>
 
+      <section className="integrations-section" aria-labelledby="integrations-title">
+        <div className="integrations-heading scroll-reveal">
+          <div>
+            <div className="section-kicker"><span /> ECOSYSTEM CONNECTIONS</div>
+            <h2 id="integrations-title">Built alongside<br /><span>good projects.</span></h2>
+          </div>
+        </div>
+        <div className="integrations-showcase">
+          <div className="integrations-grid">
+          {integrations.slice(0, 3).map((integration, index) => (
+              <article className={`integration-card scroll-reveal${index === 2 ? " integration-card-third" : ""}`} key={`${integration.name}-${index}`} style={{ animationDelay: `${index * 200}ms` }}>
+                <div className="integration-card-topline">
+                  <span className="integration-logo-wrap">
+                    <Image src={integration.logo} alt={`${integration.name} logo`} width={42} height={42} unoptimized />
+                  </span>
+                  <span className="integration-category">{integration.category}</span>
+                </div>
+                <h3>{integration.name}</h3>
+                <a className="integration-version" href={integration.tags} target="_blank" rel="noreferrer">{integration.versionLabel} {integration.version} <ArrowIcon /></a>
+                <p>{integration.description}</p>
+                <div className="integration-links">
+                  <a href={integration.website} target="_blank" rel="noreferrer">Project site <ArrowIcon /></a>
+                  <a href={integration.docs} target="_blank" rel="noreferrer">Documentation <ArrowIcon /></a>
+                </div>
+              </article>
+            ))}
+          </div>
+          <Link className={`integrations-explore-link${integrations.length > 3 ? " integrations-explore-link-visible" : ""}`} href="/integrations">Explore more <ArrowIcon /></Link>
+        </div>
+      </section>
+
       <section className="architecture-section" aria-labelledby="architecture-title">
         <div className="section-kicker scroll-reveal"><span /> CONFIGURATION ARCHITECTURE</div>
         <div className="architecture-heading scroll-reveal">
@@ -181,8 +199,8 @@ export default function Home() {
           <p>Each release expands the networks and tools developers can build with Cordy Minikit.</p>
         </div>
         <ol className="milestone-list">
-          {milestones.map((milestone) => (
-            <li className={`milestone-card scroll-reveal${milestone.current ? " milestone-current" : ""}${milestone.planned ? " milestone-planned" : ""}`} key={milestone.version}>
+          {milestones.map((milestone, index) => (
+            <li className={`milestone-card scroll-reveal${milestone.current ? " milestone-current" : ""}${milestone.planned ? " milestone-planned" : ""}`} key={milestone.version} style={{ transitionDelay: `${index * 200}ms` }}>
               {milestone.current ? <div className="milestone-sweep" aria-hidden="true" /> : null}
               <span className="milestone-version">{milestone.version}</span>
               {milestone.current ? <span className="milestone-state">CURRENT</span> : null}
@@ -204,8 +222,8 @@ export default function Home() {
         </div>
 
         <div className="feature-grid">
-          {features.map((feature) => (
-            <article className="feature-card scroll-reveal" key={feature.number}>
+          {features.map((feature, index) => (
+            <article className="feature-card scroll-reveal" key={feature.number} style={{ animationDelay: `${index * 200}ms` }}>
               <div className="feature-sweep" aria-hidden="true" />
               <div className="feature-topline"><span>{feature.number} / 03</span><span className="feature-icon">{feature.icon}</span></div>
               <h3>{feature.title}</h3>

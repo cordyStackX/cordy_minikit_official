@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import BurnRecoveryForm from "./recovery-form";
+import { SiteHeader } from "../site-header";
 
 // Wallet providers require browser APIs, so this route opts out of instant UI validation.
 export const instant = false;
@@ -8,18 +9,7 @@ export const instant = false;
 export default function BurnRecoveryPage() {
   return (
     <main className="site-shell">
-      <header className="site-header">
-        <Link className="brand" href="/" aria-label="Cordy Minikit home">
-          <Image className="brand-logo" src="/cordy-logo.svg" alt="" width={34} height={34} priority />
-          <span>Cordy<span className="brand-light"> Minikit</span></span>
-          <span className="brand-version">3.5</span>
-        </Link>
-        <nav className="header-nav" aria-label="Main navigation">
-          <Link className="header-recovery-link" href="https://demo-cordystackg.vercel.app/">Demo</Link>
-          <Link className="header-recovery-link active" href="/burn-recovery" aria-current="page">Burn Recovery</Link>
-          <Link className="header-cta" href="/docs">Get started</Link>
-        </nav>
-      </header>
+      <SiteHeader />
 
       <section className="recovery-page" aria-labelledby="recovery-title">
         <div className="section-kicker"><span /> CCTP DELIVERY</div>

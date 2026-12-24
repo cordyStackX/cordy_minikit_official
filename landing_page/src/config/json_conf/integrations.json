@@ -1,0 +1,13 @@
+[
+  {
+    "name": "Tuwa",
+    "category": "Infrastructure integration",
+    "description": "Cordy uses Tuwa’s Pulsar to track EVM and Solana transactions, including transfers, swaps, bridge deposits, and CCTP burns and mints. Transaction history is stored locally per connected wallet and keeps updating after reconnecting.",
+    "website": "https://tuwa.io/",
+    "docs": "https://pulsar.docs.tuwa.io/",
+    "logo": "https://tuwa.io/brand/logo_glow.svg",
+    "version": "v3.5.0",
+    "versionLabel": "Integrated in",
+    "tags": "https://github.com/cordyStackX/cordy_minikit_official/releases/tag/v3.5.0"
+  }
+]
