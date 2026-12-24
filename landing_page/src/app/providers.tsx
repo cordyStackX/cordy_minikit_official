@@ -92,7 +92,7 @@ const mainnetNonEvmConfig: CordyNonEvmConfig = {
   stellar: [
     { symbol: "USDC", type: "credit", code: "USDC", issuer: "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN" },
   ],
-  solanaNetwork: { cluster: "mainnet", rpcUrl: "https://api.mainnet-beta.solana.com" },
+  solanaNetwork: { cluster: "mainnet", rpcUrl: "https://solana-rpc.publicnode.com" },
   solana: [
     { symbol: "SOL", type: "native", decimals: 9, cluster: "mainnet" },
     { symbol: "USDC", type: "spl", mint: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", decimals: 6, cluster: "mainnet" },

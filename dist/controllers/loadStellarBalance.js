@@ -39,10 +39,22 @@ export default async function loadStellarBalance(accountId, options = {}) {
         throw new Error(`The ${asset.symbol} asset is not configured for the connected Stellar network.`);
     }
     const server = new Horizon.Server(horizonUrl);
-    const account = await server.loadAccount(accountId);
+    let account;
+    try {
+        account = await server.loadAccount(accountId);
+    }
+    catch (error) {
+        // Horizon returns 404 for a valid Stellar address that has never been
+        // funded. That account has no balances yet, so represent it as zero XLM.
+        const status = typeof error === "object" && error !== null && "response" in error
+            ? error.response?.status
+            : undefined;
+        if (status !== 404)
+            throw error;
+    }
     const balance = asset.type === "native"
-        ? account.balances.find((item) => item.asset_type === "native")
-        : account.balances.find((item) => (item.asset_type === "credit_alphanum4" || item.asset_type === "credit_alphanum12") &&
+        ? account?.balances.find((item) => item.asset_type === "native")
+        : account?.balances.find((item) => (item.asset_type === "credit_alphanum4" || item.asset_type === "credit_alphanum12") &&
             item.asset_code === asset.code &&
             item.asset_issuer === asset.issuer);
     return {

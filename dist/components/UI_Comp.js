@@ -498,7 +498,10 @@ export default function UI_Comp() {
             if (!active)
                 return;
             if (!result.success) {
-                setSolanaBalanceError(result.error || "Could not load the Solana balance.");
+                const detail = result.error || "Could not load the Solana balance.";
+                setSolanaBalanceError(detail.includes("Solana error #8100002")
+                    ? "The Solana RPC endpoint is unavailable or rate-limited. Try again shortly."
+                    : detail);
                 return;
             }
             setSolanaBalance(result.balance ?? "0");

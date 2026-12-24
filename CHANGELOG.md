@@ -10,6 +10,10 @@
 
 These changes are in the upcoming 3.5.6 release and have not been published yet.
 
+### Fixed
+
+- The Solana balance panel now shows a concise message when its RPC request fails instead of displaying the encoded SDK transport error. The landing page Mainnet demo now uses PublicNode's Solana RPC endpoint rather than Solana's shared public endpoint.
+- Stellar accounts that have never been funded now show a zero XLM balance when Horizon returns 404, instead of showing “Not Found” as a balance error.
 
 
 ## [3.5.5] - 2026-12-24
