@@ -335,7 +335,7 @@ export default function Dashboard() {
         </div>
         <p className="demo-help">Choose from the assets configured for the connected wallet family and network. For EVM, you can select any configured network to read via RPC without switching your wallet.</p>
         {isEvmWallet && (
-          <div className="demo-form-grid">
+          <div className="demo-form-grid" style={{ marginBottom: 14 }}>
             <label>
               EVM network
               <select
