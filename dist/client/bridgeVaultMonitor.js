@@ -3,6 +3,7 @@ import { cordy_fetch_bridge_vault, cordy_storeBridgeVaultRecord } from "./bridge
 import { getCordyRuntimeConfig } from "./runtimeConfig";
 import { cctpIsAttestationReady, cctpIsEvmToEvmAttestationReady, cctpIsStellarToEvmAttestationReady, } from "../controllers/cctpBridge";
 const DEFAULT_MONITOR_INTERVAL_MS = 15000;
+const CORDY_BRIDGE_VAULT_UPDATED_EVENT = "cordy:bridge-vault-updated";
 let activeCheck = null;
 function isSupportedCctpDirection(route, from, to) {
     if (from === to)
@@ -37,7 +38,7 @@ function checkRouteAttestationReady(burnHash, route, from, to) {
  * and persist `status: "ready_to_mint"` through the existing Vault storage
  * implementation when ready.
  */
-export async function checkBridgeVaultAttestations() {
+async function checkBridgeVaultAttestations() {
     if (activeCheck)
         return activeCheck;
     const run = async () => {
@@ -83,8 +84,12 @@ export function startBridgeVaultAttestationMonitor(options) {
             return;
         void checkBridgeVaultAttestations()
             .then((updated) => {
-            if (!stopped && updated.length > 0)
+            if (!stopped && updated.length > 0) {
+                if (typeof window !== "undefined") {
+                    window.dispatchEvent(new CustomEvent(CORDY_BRIDGE_VAULT_UPDATED_EVENT, { detail: updated }));
+                }
                 options?.onUpdated?.(updated);
+            }
         })
             .catch(() => {
             // Ignore transient monitor errors (e.g. no active wallet yet).

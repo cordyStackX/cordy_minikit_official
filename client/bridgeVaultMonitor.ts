@@ -13,6 +13,7 @@ import type { CordyBridgeRouteConfig } from "./runtimeConfig";
 type CordyBridgeSide = "internal" | "external";
 
 const DEFAULT_MONITOR_INTERVAL_MS = 15_000;
+const CORDY_BRIDGE_VAULT_UPDATED_EVENT = "cordy:bridge-vault-updated";
 
 let activeCheck: Promise<CordyBridgeVaultRecord[]> | null = null;
 
@@ -59,7 +60,7 @@ function checkRouteAttestationReady(
  * and persist `status: "ready_to_mint"` through the existing Vault storage
  * implementation when ready.
  */
-export async function checkBridgeVaultAttestations(): Promise<CordyBridgeVaultRecord[]> {
+async function checkBridgeVaultAttestations(): Promise<CordyBridgeVaultRecord[]> {
   if (activeCheck) return activeCheck;
 
   const run = async (): Promise<CordyBridgeVaultRecord[]> => {
@@ -108,7 +109,12 @@ export function startBridgeVaultAttestationMonitor(options?: {
     if (stopped) return;
     void checkBridgeVaultAttestations()
       .then((updated) => {
-        if (!stopped && updated.length > 0) options?.onUpdated?.(updated);
+        if (!stopped && updated.length > 0) {
+          if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent(CORDY_BRIDGE_VAULT_UPDATED_EVENT, { detail: updated }));
+          }
+          options?.onUpdated?.(updated);
+        }
       })
       .catch(() => {
         // Ignore transient monitor errors (e.g. no active wallet yet).

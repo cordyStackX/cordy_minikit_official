@@ -45,5 +45,5 @@ export default function ProvidersClientWrapper({ children, assets, config, evm, 
         });
     }, [resolvedAssets?.networks, resolvedAssets?.walletConnectProjectId, resolvedAssets?.walletTheme, isCompactViewport]);
     useEffect(() => setActiveWagmiConfig(walletConfig), [walletConfig]);
-    return _jsx(WalletProviders, { config: walletConfig, consPath: consPath, solanaChain: `solana:${resolvedAssets?.solanaNetwork?.cluster ?? "mainnet"}`, children: children });
+    return _jsx(WalletProviders, { config: walletConfig, consPath: consPath, solanaChain: `solana:${resolvedAssets?.solanaNetwork?.cluster ?? "mainnet"}`, bridgeRoutes: resolvedAssets?.bridge?.routes, children: children });
 }

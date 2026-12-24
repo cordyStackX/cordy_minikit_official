@@ -73,5 +73,10 @@ export default function ProvidersClientWrapper({
 
   useEffect(() => setActiveWagmiConfig(walletConfig), [walletConfig]);
 
-  return <WalletProviders config={walletConfig} consPath={consPath} solanaChain={`solana:${resolvedAssets?.solanaNetwork?.cluster ?? "mainnet"}`}>{children}</WalletProviders>;
+  return <WalletProviders
+    config={walletConfig}
+    consPath={consPath}
+    solanaChain={`solana:${resolvedAssets?.solanaNetwork?.cluster ?? "mainnet"}`}
+    bridgeRoutes={resolvedAssets?.bridge?.routes}
+  >{children}</WalletProviders>;
 }

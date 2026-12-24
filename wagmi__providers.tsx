@@ -8,6 +8,8 @@ import type { ConsSignedResult } from "./client/authTypes";
 import { getConsUrl } from "./client/consRuntime";
 import { WatchWalletChanges } from "@stellar/varial-sdk";
 import { useSolanaWalletController, type SolanaWalletControllerValue } from "./controllers/useSolanaWalletController";
+import { startBridgeVaultAttestationMonitor } from "./client/bridgeVaultMonitor";
+import type { CordyBridgeRouteConfig } from "./client/runtimeConfig";
 
 type WalletContextType = {
   openModal: (options?: { consSession?: boolean; navigate?: string }) => void;
@@ -63,7 +65,7 @@ function readStellarWallet(): StellarWalletState {
   }
 }
 
-export default function WalletProviders({ children, config: walletConfig = config, consPath = DEFAULT_CONS_PATH, solanaChain = "solana:mainnet" }: { children: ReactNode; config?: Config; consPath?: string; solanaChain?: `solana:${"mainnet" | "devnet" | "testnet"}` }) {
+export default function WalletProviders({ children, config: walletConfig = config, consPath = DEFAULT_CONS_PATH, solanaChain = "solana:mainnet", bridgeRoutes = [] }: { children: ReactNode; config?: Config; consPath?: string; solanaChain?: `solana:${"mainnet" | "devnet" | "testnet"}`; bridgeRoutes?: CordyBridgeRouteConfig[] }) {
   const [open, setOpen] = useState(false);
   const [consSession, setConsSession] = useState(false);
   const [consSessionEnabled, setConsSessionEnabled] = useState(false);
@@ -164,12 +166,33 @@ export default function WalletProviders({ children, config: walletConfig = confi
             {children}
             {open && <UI_Comp />} {/* show modal only when open */}
             <WalletSessionDisconnectWatcher consPath={consPath} enabled={consSessionEnabled} />
+            <BridgeVaultAttestationWatcher bridgeRoutes={bridgeRoutes} />
           </StellarWalletContext.Provider>
         </WalletContext.Provider>
        </QueryClientProvider>
       </WagmiProvider>
     </SolanaWalletContext.Provider>
   );
+}
+
+function BridgeVaultAttestationWatcher({ bridgeRoutes }: { bridgeRoutes: CordyBridgeRouteConfig[] }) {
+  const { isConnected, address: evmAddress } = useAccount();
+  const { stellarWallet } = useStellarWallet();
+  const solana = useSolanaWallet();
+  const cctpRoutes = bridgeRoutes.filter((route) => route.protocol === "cctp");
+  const cctpRouteSignature = JSON.stringify(cctpRoutes);
+  const walletIdentity = [
+    isConnected ? `evm:${evmAddress ?? ""}` : "",
+    stellarWallet.address ? `stellar:${stellarWallet.address}` : "",
+    solana.connected && solana.address ? `solana:${solana.address}` : "",
+  ].filter(Boolean).join("|");
+
+  useEffect(() => {
+    if (!walletIdentity || cctpRoutes.length === 0) return;
+    return startBridgeVaultAttestationMonitor();
+  }, [cctpRouteSignature, cctpRoutes.length, walletIdentity]);
+
+  return null;
 }
 
 function WalletSessionDisconnectWatcher({ consPath, enabled }: { consPath: string; enabled: boolean }) {

@@ -8,6 +8,7 @@ import { UI_Comp } from "./components";
 import { getConsUrl } from "./client/consRuntime";
 import { WatchWalletChanges } from "@stellar/varial-sdk";
 import { useSolanaWalletController } from "./controllers/useSolanaWalletController";
+import { startBridgeVaultAttestationMonitor } from "./client/bridgeVaultMonitor";
 const WalletContext = createContext(null);
 const StellarWalletContext = createContext(null);
 const SolanaWalletContext = createContext(null);
@@ -35,7 +36,7 @@ function readStellarWallet() {
         return { address: null };
     }
 }
-export default function WalletProviders({ children, config: walletConfig = config, consPath = DEFAULT_CONS_PATH, solanaChain = "solana:mainnet" }) {
+export default function WalletProviders({ children, config: walletConfig = config, consPath = DEFAULT_CONS_PATH, solanaChain = "solana:mainnet", bridgeRoutes = [] }) {
     const [open, setOpen] = useState(false);
     const [consSession, setConsSession] = useState(false);
     const [consSessionEnabled, setConsSessionEnabled] = useState(false);
@@ -119,7 +120,25 @@ export default function WalletProviders({ children, config: walletConfig = confi
                             stellarWallet,
                             setStellarWallet,
                             clearStellarWallet,
-                        }, children: [children, open && _jsx(UI_Comp, {}), " ", _jsx(WalletSessionDisconnectWatcher, { consPath: consPath, enabled: consSessionEnabled })] }) }) }) }) }));
+                        }, children: [children, open && _jsx(UI_Comp, {}), " ", _jsx(WalletSessionDisconnectWatcher, { consPath: consPath, enabled: consSessionEnabled }), _jsx(BridgeVaultAttestationWatcher, { bridgeRoutes: bridgeRoutes })] }) }) }) }) }));
+}
+function BridgeVaultAttestationWatcher({ bridgeRoutes }) {
+    const { isConnected, address: evmAddress } = useAccount();
+    const { stellarWallet } = useStellarWallet();
+    const solana = useSolanaWallet();
+    const cctpRoutes = bridgeRoutes.filter((route) => route.protocol === "cctp");
+    const cctpRouteSignature = JSON.stringify(cctpRoutes);
+    const walletIdentity = [
+        isConnected ? `evm:${evmAddress ?? ""}` : "",
+        stellarWallet.address ? `stellar:${stellarWallet.address}` : "",
+        solana.connected && solana.address ? `solana:${solana.address}` : "",
+    ].filter(Boolean).join("|");
+    useEffect(() => {
+        if (!walletIdentity || cctpRoutes.length === 0)
+            return;
+        return startBridgeVaultAttestationMonitor();
+    }, [cctpRouteSignature, cctpRoutes.length, walletIdentity]);
+    return null;
 }
 function WalletSessionDisconnectWatcher({ consPath, enabled }) {
     const { stellarWallet, setStellarWallet, clearStellarWallet } = useStellarWallet();

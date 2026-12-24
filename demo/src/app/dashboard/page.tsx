@@ -148,6 +148,13 @@ export default function Dashboard() {
   }, [authSession.address, authSession.authenticated, authSession.loading]);
 
   useEffect(() => {
+    if (authSession.loading || !authSession.authenticated) return;
+    const handleVaultUpdated = () => { void refreshRecoveryVault(); };
+    window.addEventListener("cordy:bridge-vault-updated", handleVaultUpdated);
+    return () => window.removeEventListener("cordy:bridge-vault-updated", handleVaultUpdated);
+  }, [authSession.authenticated, authSession.loading, refreshRecoveryVault]);
+
+  useEffect(() => {
     if (isSolanaWallet) {
       setSwapFrom("SOL");
       setSwapTo(DEMO_SOLANA_TO_ASSET);
