@@ -75,7 +75,7 @@ export default function BurnRecoveryForm() {
       <div><span className="recovery-step">01 / NETWORK</span><h2>Choose where you will connect</h2></div>
     </div>
     {!environmentChosen ? <div className="recovery-environment-choices" role="group" aria-label="Choose network environment">
-      <button type="button" className={`recovery-environment-choice${environment === "testnet" ? " selected" : ""}`} onClick={() => {
+      <button type="button" aria-pressed={hasChosenEnvironment && environment === "testnet"} className={`recovery-environment-choice${hasChosenEnvironment && environment === "testnet" ? " selected" : ""}`} onClick={() => {
         setEnvironment("testnet");
         setRouteId(testnetRecoveryRoutes[0].id);
         setHasChosenEnvironment(true);
@@ -83,7 +83,7 @@ export default function BurnRecoveryForm() {
       }}>
         <strong>Testnet</strong><span>Ethereum Sepolia, Base Sepolia, Solana Devnet, and Stellar Testnet</span>
       </button>
-      <button type="button" className={`recovery-environment-choice${environment === "mainnet" ? " selected" : ""}`} onClick={() => {
+      <button type="button" aria-pressed={hasChosenEnvironment && environment === "mainnet"} className={`recovery-environment-choice${hasChosenEnvironment && environment === "mainnet" ? " selected" : ""}`} onClick={() => {
         setEnvironment("mainnet");
         setRouteId(mainnetRecoveryRoutes[0].id);
         setHasChosenEnvironment(true);
@@ -94,7 +94,9 @@ export default function BurnRecoveryForm() {
       <button type="button" className="button button-primary recovery-environment-continue" disabled={!hasChosenEnvironment} onClick={() => setEnvironmentChosen(true)}>
         Continue
       </button>
-      <p className="recovery-wallet-note">Choose the environment before connecting. Changing the environment later disconnects the current wallet first.</p>
+      <p className="recovery-wallet-note" role="status">{hasChosenEnvironment
+        ? "You can change this later; Cordy will disconnect the current wallet first."
+        : "Select Testnet or Mainnet above. Continue will enable after you choose."}</p>
     </div> : <>
     <div className="recovery-environment-summary">
       <span><strong>{environment === "mainnet" ? "Mainnet selected" : "Testnet selected"}</strong><small>{environment === "mainnet" ? "Ethereum · Base · Solana · Stellar" : "Ethereum Sepolia · Base Sepolia · Solana Devnet · Stellar Testnet"}</small></span>
