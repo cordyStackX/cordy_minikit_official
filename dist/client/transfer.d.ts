@@ -17,6 +17,8 @@ export type CordyTransferResult = {
 export type CordyBalanceOptions = {
     /** Asset symbol from the configured JSON registry. Defaults to the first configured EVM token or Stellar XLM. */
     asset?: string;
+    /** Optional EVM network selector (chain ID or configured network name). Reads via RPC without switching the wallet. */
+    network?: CordyEvmNetworkSelector;
 };
 export type CordyBalanceResult = {
     success: boolean;
@@ -80,6 +82,7 @@ export declare function cordy_bridge(amount: number | string, from: CordyBridgeS
 export declare function cordy_burn_recovery(options: CordyBurnRecoveryOptions): Promise<CordyBridgeResult>;
 /** Read the full-precision balance for the active wallet and selected asset. */
 export declare function cordy_balance(options?: CordyBalanceOptions): Promise<CordyBalanceResult>;
+export declare function cordy_balance(asset: string, network: CordyEvmNetworkSelector): Promise<CordyBalanceResult>;
 /** Swap configured assets using the active wallet; EVM calls may select a configured network. */
 export declare function cordy_swap(amount: number | string, from: string, to: string, tolerancePercent?: number, options?: CordySwapOptions): Promise<CordySwapResult>;
 export declare function cordy_swap(amount: number | string, network: CordyEvmNetworkSelector, from: string, to: string, tolerancePercent?: number, options?: CordySwapOptions): Promise<CordySwapResult>;

@@ -634,8 +634,11 @@ console.log(history);`}</CodeBlock>
 
           <section id="balance" className="article-section">
             <h2>Read a balance</h2>
-            <p>Read an asset configured for the connected wallet’s network. Omit the asset option to use the configured default asset.</p>
+            <p>Read an asset configured for the connected wallet’s network. Omit the asset option to use the configured default asset. For EVM wallets, you can optionally pass a configured chain ID or network name to read directly from that network’s RPC without forcing the wallet to switch networks.</p>
             <CodeBlock language="ts">{`const result = await cordy.balance({ asset: "USDC" });
+
+// EVM-only: read from a specific configured network without switching
+const sepoliaUsdc = await cordy.balance("USDC", 11155111);
 
 if (!result.success) {
   console.error(result.error);

@@ -180,10 +180,15 @@ export default function Dashboard() {
   async function readBalance(symbol?: string) {
     setBusy(true);
     try {
-      const balance = symbol
-        ? await cordy.balance({ asset: symbol })
-        : await cordy.balance();
-      setResult({ title: symbol ? `${symbol} balance` : "Default balance", data: balance });
+      const balance = isEvmWallet && selectedEvmNetwork
+        ? symbol
+          ? await cordy.balance(symbol, selectedEvmNetwork.chainId)
+          : await cordy.balance({ network: selectedEvmNetwork.chainId })
+        : symbol
+          ? await cordy.balance({ asset: symbol })
+          : await cordy.balance();
+      const networkLabel = isEvmWallet && selectedEvmNetwork ? ` (${selectedEvmNetwork.name})` : "";
+      setResult({ title: `${symbol ? `${symbol} balance` : "Default balance"}${networkLabel}`, data: balance });
     } finally {
       setBusy(false);
     }
@@ -328,15 +333,32 @@ export default function Dashboard() {
           </div>
           <span className="demo-tag">Full precision</span>
         </div>
-        <p className="demo-help">Choose from the assets configured for the connected wallet family and network.</p>
+        <p className="demo-help">Choose from the assets configured for the connected wallet family and network. For EVM, you can select any configured network to read via RPC without switching your wallet.</p>
+        {isEvmWallet && (
+          <div className="demo-form-grid">
+            <label>
+              EVM network
+              <select
+                value={selectedEvmNetwork?.chainId ?? ""}
+                onChange={(event) => selectEvmNetwork(event.target.value)}
+                disabled={busy || DEMO_EVM_NETWORKS.length === 0}
+              >
+                {DEMO_EVM_NETWORKS.map((network) => (
+                  <option key={network.chainId} value={network.chainId}>{network.name}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+        )}
         <div className="demo-button-row">
           <button type="button" onClick={() => void readBalance()} disabled={busy}>Default asset</button>
           {balanceAssets.map((symbol) => (
             <button key={symbol} type="button" onClick={() => void readBalance(symbol)} disabled={busy}>{symbol}</button>
           ))}
         </div>
-        <pre className="demo-code">{`const result = await cordy.balance();
-console.log(result.network, result.balance, result.asset);`}</pre>
+        <pre className="demo-code">{isEvmWallet && selectedEvmNetwork
+          ? `const result = await cordy.balance("${balanceAssets[0] ?? "USDC"}", ${selectedEvmNetwork.chainId});\nconsole.log(result.network, result.balance, result.asset);`
+          : `const result = await cordy.balance();\nconsole.log(result.network, result.balance, result.asset);`}</pre>
       </section>
 
       <section className="demo-api-card">

@@ -46,6 +46,8 @@ export type CordyTransferResult = {
 export type CordyBalanceOptions = {
   /** Asset symbol from the configured JSON registry. Defaults to the first configured EVM token or Stellar XLM. */
   asset?: string;
+  /** Optional EVM network selector (chain ID or configured network name). Reads via RPC without switching the wallet. */
+  network?: CordyEvmNetworkSelector;
 };
 
 export type CordyBalanceResult = {
@@ -1174,27 +1176,67 @@ async function transferEvm(
   return { success: true, asset: balance.symbol, network: "evm", transactionHash: receipt.hash || transaction.hash };
 }
 
-async function readEvmBalance(requestedSymbol?: string): Promise<CordyBalanceResult> {
+async function readEvmBalance(requestedSymbol?: string, networkSelector?: CordyEvmNetworkSelector): Promise<CordyBalanceResult> {
   const walletConfig = getActiveWagmiConfig();
   const current = walletConfig.state.current;
   const connection = current ? walletConfig.state.connections.get(current) : undefined;
   if (!connection) throw new Error("No EVM wallet is currently connected.");
 
-  const rawProvider = await connection.connector.getProvider();
-  const provider = new BrowserProvider(rawProvider as Eip1193Provider);
-  const chain = await provider.getNetwork();
-  const chainId = Number(chain.chainId);
-  requireConfiguredEvmNetwork(configuredAssets, chainId, chain.name);
-  const tokenConfig = resolveEvmAsset(requestedSymbol, chainId, chain.name);
-  const readProvider = await getEvmReadProvider(provider, chainId, chain.name, tokenConfig?.rpcUrl);
   const walletAddress = connection.accounts[0];
   if (!walletAddress) throw new Error("No EVM wallet account is currently connected.");
+
+  const rawProvider = await connection.connector.getProvider();
+  const provider = new BrowserProvider(rawProvider as Eip1193Provider);
+  const connectedChain = await provider.getNetwork();
+  const connectedChainId = Number(connectedChain.chainId);
+
+  let targetChainId = connectedChainId;
+  let targetNetworkName = connectedChain.name;
+  let targetRpcUrl: string | undefined;
+  let nativeDecimals = 18;
+  let forceDirectRpc = false;
+
+  if (networkSelector !== undefined) {
+    const normalizedSelector = typeof networkSelector === "string"
+      ? networkSelector.trim().toLowerCase()
+      : networkSelector;
+    const matched = configuredAssets?.networks?.find((network) =>
+      typeof normalizedSelector === "number"
+        ? network.chainId === normalizedSelector
+        : network.name.trim().toLowerCase() === normalizedSelector,
+    );
+    if (!matched) {
+      throw new Error(`EVM network "${networkSelector}" is not configured. Add it to the asset JSON.`);
+    }
+    targetChainId = matched.chainId;
+    targetNetworkName = matched.name;
+    targetRpcUrl = matched.rpcUrl;
+    nativeDecimals = matched.nativeCurrency.decimals ?? 18;
+    forceDirectRpc = connectedChainId !== targetChainId;
+  } else {
+    requireConfiguredEvmNetwork(configuredAssets, connectedChainId, connectedChain.name);
+    const configured = configuredAssets?.networks?.find((network) => network.chainId === connectedChainId);
+    targetNetworkName = configured?.name || connectedChain.name;
+    targetRpcUrl = configured?.rpcUrl;
+    nativeDecimals = configured?.nativeCurrency.decimals ?? 18;
+  }
+
+  const tokenConfig = resolveEvmAsset(requestedSymbol, targetChainId, targetNetworkName);
+  const effectiveRpcUrl = tokenConfig?.rpcUrl || targetRpcUrl;
+  const readProvider = forceDirectRpc
+    ? (() => {
+        if (!effectiveRpcUrl) {
+          throw new Error(`No RPC URL is configured for ${targetNetworkName} (${targetChainId}).`);
+        }
+        return new JsonRpcProvider(effectiveRpcUrl);
+      })()
+    : await getEvmReadProvider(provider, targetChainId, targetNetworkName, effectiveRpcUrl);
 
   if (tokenConfig?.type === "native") {
     return {
       success: true,
-      network: chain.name,
-      balance: formatUnits(await readProvider.getBalance(walletAddress), 18),
+      network: targetNetworkName,
+      balance: formatUnits(await readProvider.getBalance(walletAddress), nativeDecimals),
       asset: tokenConfig.symbol,
     };
   }
@@ -1206,11 +1248,11 @@ async function readEvmBalance(requestedSymbol?: string): Promise<CordyBalanceRes
   if (!isAddress(contractAddress)) throw new Error("The configured EVM token contract address is invalid.");
   const balance = await readTokenBalance(walletAddress, {
     tokenAddress: contractAddress,
-    rpcUrl: tokenConfig?.rpcUrl || configuredAssets?.networks?.find((network) => network.chainId === chainId)?.rpcUrl,
+    rpcUrl: effectiveRpcUrl,
     provider: readProvider,
-    fallbackProvider: provider,
-    expectedChainId: chainId,
-    networkName: chain.name,
+    fallbackProvider: connectedChainId === targetChainId ? provider : undefined,
+    expectedChainId: targetChainId,
+    networkName: targetNetworkName,
     symbol: tokenConfig?.symbol,
     decimals: tokenConfig?.decimals,
   });
@@ -1220,7 +1262,7 @@ async function readEvmBalance(requestedSymbol?: string): Promise<CordyBalanceRes
 
   return {
     success: true,
-    network: chain.name,
+    network: targetNetworkName,
     balance: balance.balance,
     asset: balance.symbol,
   };
@@ -1598,14 +1640,24 @@ async function transferSolana(amount: string, recipient: string, requestedSymbol
 }
 
 /** Read the full-precision balance for the active wallet and selected asset. */
-export async function cordy_balance(options: CordyBalanceOptions = {}): Promise<CordyBalanceResult> {
+export function cordy_balance(options?: CordyBalanceOptions): Promise<CordyBalanceResult>;
+export function cordy_balance(asset: string, network: CordyEvmNetworkSelector): Promise<CordyBalanceResult>;
+export async function cordy_balance(
+  optionsOrAsset?: CordyBalanceOptions | string,
+  networkArg?: CordyEvmNetworkSelector,
+): Promise<CordyBalanceResult> {
   try {
+    const requestedAsset = typeof optionsOrAsset === "string" ? optionsOrAsset : optionsOrAsset?.asset;
+    const networkSelector = typeof optionsOrAsset === "string" ? networkArg : optionsOrAsset?.network;
     const activeWallet = getActiveWallet();
     requireWalletFamilyEnabled(activeWallet);
-    if (activeWallet === "solana") return await readSolanaBalance(options.asset);
+    if (networkSelector !== undefined && activeWallet !== "evm") {
+      throw new Error("An EVM network can only be selected when an EVM wallet is connected.");
+    }
+    if (activeWallet === "solana") return await readSolanaBalance(requestedAsset);
     return activeWallet === "stellar"
-      ? await readStellarBalance(options.asset)
-      : await readEvmBalance(options.asset);
+      ? await readStellarBalance(requestedAsset)
+      : await readEvmBalance(requestedAsset, networkSelector);
   } catch (error) {
     return {
       success: false,

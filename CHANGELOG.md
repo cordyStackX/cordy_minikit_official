@@ -10,6 +10,11 @@
 
 These changes are in the upcoming 3.5.9 release and have not been published yet.
 
+### Added
+
+- `cordy.balance()` now accepts an optional EVM-only network selector (`cordy.balance("USDC", 11155111)` or `cordy.balance({ asset, network })`) to read balances directly from a configured network's RPC without forcing the wallet to switch networks.
+- Added an EVM network selector dropdown to the `cordy.balance()` card on the demo dashboard.
+
 ## [3.5.8] - 2026-12-24
 
 ### Fixed
