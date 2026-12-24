@@ -5,7 +5,18 @@ import { connection, NextResponse } from "next/server";
 
 export async function GET() {
   await connection();
-  const changelog = readFileSync(resolve(process.cwd(), "../CHANGELOG.md"), "utf8");
+  let changelog: string;
+  try {
+    const response = await fetch(
+      "https://raw.githubusercontent.com/cordyStackX/cordy_minikit_official/main/CHANGELOG.md",
+      { next: { revalidate: 60 }, signal: AbortSignal.timeout(8_000) },
+    );
+    if (!response.ok) throw new Error(`GitHub returned ${response.status}`);
+    changelog = await response.text();
+  } catch {
+    // Keep the notices usable if GitHub is temporarily unavailable.
+    changelog = readFileSync(resolve(process.cwd(), "../CHANGELOG.md"), "utf8");
+  }
   const header = /^## \[Unreleased\](?:\s+[—–-]\s+planned for v?([^\s]+))?[^\n]*\n/m.exec(changelog);
   let upcomingVersion: string | undefined;
   let notes: string[] = [];

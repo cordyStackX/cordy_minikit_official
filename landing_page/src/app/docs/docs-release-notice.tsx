@@ -49,6 +49,7 @@ export function DocsReleaseNotice({ version, upcomingVersion, releaseUrl, change
       }
     };
 
+    void checkChangelog();
     const pollTimer = window.setInterval(checkChangelog, 60_000);
     return () => {
       active = false;
