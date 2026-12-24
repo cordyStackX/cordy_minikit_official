@@ -52,6 +52,12 @@ export default function WalletProviders({ children, config: walletConfig = confi
         }
         setStellarWallet({ address: null, manuallyDisconnected: true });
     }, []);
+    useEffect(() => {
+        // Wagmi defers EIP-6963 connector hydration for React SSR safety. Request
+        // announcements once its MIPD subscription is mounted so existing browser
+        // wallets are discovered as well as the explicitly configured connectors.
+        window.dispatchEvent(new Event("eip6963:requestProvider"));
+    }, [walletConfig]);
     const openWalletModal = useCallback((options) => {
         setConsSession(options?.consSession ?? false);
         if (options?.consSession)
