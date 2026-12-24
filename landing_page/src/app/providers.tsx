@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import {
   ProvidersClientWrapper,
   type CordyBridgeFileConfig,
@@ -265,13 +265,27 @@ const bridgeConfig: CordyBridgeFileConfig = {
 export default function Providers({ children }: { children: ReactNode }) {
   const [mounted, setMounted] = useState(false);
   const [environment, setEnvironment] = useState<RecoveryEnvironment>("testnet");
+  const activeEvmConfig = useMemo<CordyEvmConfig>(() => {
+    const preferredChainIds = environment === "mainnet" ? new Set([1, 8453]) : new Set([11155111, 84532]);
+    const networks = evmConfig.networks ?? [];
+    return {
+      ...evmConfig,
+      // The first configured chain is Wagmi's default for a new connection.
+      // Keep the selected recovery environment first so wallets start on the
+      // expected network and the balance panel reads the matching USDC asset.
+      networks: [
+        ...networks.filter((network) => preferredChainIds.has(network.chainId)),
+        ...networks.filter((network) => !preferredChainIds.has(network.chainId)),
+      ],
+    };
+  }, [environment]);
   useEffect(() => setMounted(true), []);
 
   if (!mounted) return <div className="recovery-provider-placeholder" aria-live="polite">Preparing wallet connections…</div>;
 
   return (
     <RecoveryEnvironmentContext.Provider value={{ environment, setEnvironment }}>
-      <ProvidersClientWrapper config={walletConfig} evm={evmConfig} nonEvm={environment === "mainnet" ? mainnetNonEvmConfig : testnetNonEvmConfig} bridge={bridgeConfig}>
+      <ProvidersClientWrapper config={walletConfig} evm={activeEvmConfig} nonEvm={environment === "mainnet" ? mainnetNonEvmConfig : testnetNonEvmConfig} bridge={bridgeConfig}>
         {children}
       </ProvidersClientWrapper>
     </RecoveryEnvironmentContext.Provider>
