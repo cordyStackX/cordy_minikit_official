@@ -134,8 +134,6 @@ The current public API is:
 - `cordy.fetch_bridge_vault()`
 - `cordy.tx_history()`
 - `cordy.tx_clearHistory()`
-- `cordy.burn_recovery({ burnTransactionHash, routeId })`
-- `cordy.fetch_bridge_vault()`
 
 With `cons_session={true}`, `ConnectWalletBT` requests a wallet signature, verifies SIWE (EVM) or SEP-10 (Stellar) through your server, and navigates only after verification succeeds. Mount the SDK server handler and configure it with `createCordyServer()`; the SDK never reads environment variables. `cordy.cons_verify()` and `useConsSession()` read the resulting server session, while `cordy.cons_disconnect()` clears the session and disconnects wallets. See the [authentication guide](./docs/api.md#server-authentication). Keep signing keys in server-only environment variables and never pass them to client components.
 
