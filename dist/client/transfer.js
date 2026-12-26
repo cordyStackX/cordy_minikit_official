@@ -1103,6 +1103,7 @@ async function readEvmBalance(requestedSymbol, networkSelector) {
             network: targetNetworkName,
             balance: formatUnits(await readProvider.getBalance(walletAddress), nativeDecimals),
             asset: tokenConfig.symbol,
+            postQuantum: false,
         };
     }
     const contractAddress = tokenConfig?.contractAddress || "";

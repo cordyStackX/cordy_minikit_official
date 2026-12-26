@@ -1240,6 +1240,7 @@ async function readEvmBalance(requestedSymbol?: string, networkSelector?: CordyE
       network: targetNetworkName,
       balance: formatUnits(await readProvider.getBalance(walletAddress), nativeDecimals),
       asset: tokenConfig.symbol,
+      postQuantum: false,
     };
   }
 
