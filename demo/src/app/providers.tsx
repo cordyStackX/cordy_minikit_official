@@ -25,6 +25,7 @@ export default function Providers({ children }: { children: ReactNode }) {
         nonEvm={nonEvm as CordyNonEvmConfig}
         bridge={bridge as CordyBridgeFileConfig}
         wallets={{ solana: true, evm: true, stellar: true }}
+        postQuantum={true}
       >
         {children}
       </ProvidersClientWrapper>
