@@ -55,6 +55,8 @@ export type CordyBalanceResult = {
   network?: string;
   balance?: string;
   asset?: string;
+  /** True only when the connected wallet used a supported post-quantum signing path; false means classic signing or no PQ signing path. */
+  postQuantum?: boolean;
   error?: string;
 };
 
@@ -1265,6 +1267,7 @@ async function readEvmBalance(requestedSymbol?: string, networkSelector?: CordyE
     network: targetNetworkName,
     balance: balance.balance,
     asset: balance.symbol,
+    postQuantum: false,
   };
 }
 
@@ -1288,6 +1291,7 @@ async function readStellarBalance(requestedSymbol?: string): Promise<CordyBalanc
     network: balance.network,
     balance: balance.balance,
     asset: balance.asset,
+    postQuantum: false,
   };
 }
 
@@ -1529,6 +1533,7 @@ async function readSolanaBalance(requestedSymbol?: string): Promise<CordyBalance
       network: `Solana ${cluster}`,
       balance: formatUnits(response.value, asset.decimals ?? 9),
       asset: asset.symbol,
+      postQuantum: false,
     };
   }
 
@@ -1544,6 +1549,7 @@ async function readSolanaBalance(requestedSymbol?: string): Promise<CordyBalance
     network: `Solana ${cluster}`,
     balance: formatUnits(rawTotal, asset.decimals),
     asset: asset.symbol,
+    postQuantum: false,
   };
 }
 

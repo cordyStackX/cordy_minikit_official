@@ -21,6 +21,7 @@ export function mergeCordyConfig(input) {
         ...input.config,
         ...(input.wallets !== undefined ? { wallets: input.wallets } : {}),
         ...(input.walletTheme !== undefined ? { walletTheme: input.walletTheme } : {}),
+        ...(input.postQuantum !== undefined ? { postQuantum: input.postQuantum } : {}),
         ...input.evm,
         ...nonEvm,
         ...(bridge !== undefined ? { bridge } : {}),

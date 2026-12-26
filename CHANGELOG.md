@@ -10,6 +10,10 @@
 
 These changes are in the upcoming 3.6.0 release and have not been published yet.
 
+### Added
+
+- Added the optional `postQuantum` provider preference and a `postQuantum` field to balance results. The field reports whether the active wallet is using a supported PQ signing path; current wallet integrations report `false` and continue with classic signing.
+
 
 ## [3.5.9] - 2026-12-24
 

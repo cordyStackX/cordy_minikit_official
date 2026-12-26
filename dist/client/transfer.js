@@ -1129,6 +1129,7 @@ async function readEvmBalance(requestedSymbol, networkSelector) {
         network: targetNetworkName,
         balance: balance.balance,
         asset: balance.symbol,
+        postQuantum: false,
     };
 }
 async function readStellarBalance(requestedSymbol) {
@@ -1150,6 +1151,7 @@ async function readStellarBalance(requestedSymbol) {
         network: balance.network,
         balance: balance.balance,
         asset: balance.asset,
+        postQuantum: false,
     };
 }
 const DEFAULT_SOLANA_RPC_URLS = {
@@ -1360,6 +1362,7 @@ async function readSolanaBalance(requestedSymbol) {
             network: `Solana ${cluster}`,
             balance: formatUnits(response.value, asset.decimals ?? 9),
             asset: asset.symbol,
+            postQuantum: false,
         };
     }
     const response = await rpc
@@ -1371,6 +1374,7 @@ async function readSolanaBalance(requestedSymbol) {
         network: `Solana ${cluster}`,
         balance: formatUnits(rawTotal, asset.decimals),
         asset: asset.symbol,
+        postQuantum: false,
     };
 }
 async function transferSolana(amount, recipient, requestedSymbol) {

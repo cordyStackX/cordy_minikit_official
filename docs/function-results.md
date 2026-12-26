@@ -9,7 +9,8 @@ These are representative successful results from an EVM test setup. Transaction 
   "success": true,
   "network": "sepolia",
   "balance": "7622.5",
-  "asset": "USDC"
+  "asset": "USDC",
+  "postQuantum": false
 }
 ```
 

@@ -94,6 +94,8 @@ export type CordyWalletConfig = {
   /** Separate WalletConnect project for Stellar/Varial sessions. */
   stellarWalletConnectProjectId?: string;
   walletTheme?: "theme-1" | "theme-2";
+  /** Prefer post-quantum wallet signing when a supported wallet exposes it. Defaults to false. */
+  postQuantum?: boolean;
   /** Wallet families Cordy exposes and allows its client APIs to use. All are enabled by default. */
   wallets?: Partial<CordyWalletFamilies>;
 };
@@ -140,6 +142,7 @@ export type CordyConfigInput = {
   bridge?: CordyBridgeFileConfig;
   wallets?: Partial<CordyWalletFamilies>;
   walletTheme?: "theme-1" | "theme-2";
+  postQuantum?: boolean;
 };
 
 function unwrapBridgeConfig(input: CordyBridgeFileConfig | undefined): CordyBridgeConfig | undefined {
@@ -161,6 +164,7 @@ export function mergeCordyConfig(input: CordyConfigInput): CordyAssetsConfig {
     ...input.config,
     ...(input.wallets !== undefined ? { wallets: input.wallets } : {}),
     ...(input.walletTheme !== undefined ? { walletTheme: input.walletTheme } : {}),
+    ...(input.postQuantum !== undefined ? { postQuantum: input.postQuantum } : {}),
     ...input.evm,
     ...nonEvm,
     ...(bridge !== undefined ? { bridge } : {}),

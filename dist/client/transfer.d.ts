@@ -25,6 +25,8 @@ export type CordyBalanceResult = {
     network?: string;
     balance?: string;
     asset?: string;
+    /** True only when the connected wallet used a supported post-quantum signing path; false means classic signing or no PQ signing path. */
+    postQuantum?: boolean;
     error?: string;
 };
 export type CordySwapResult = {

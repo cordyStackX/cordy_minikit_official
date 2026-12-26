@@ -10,9 +10,9 @@ import { setConsPath } from './client/consRuntime';
 const WalletProviders = dynamic(() => import('./wagmi__providers'), {
     ssr: false,
 });
-export default function ProvidersClientWrapper({ children, assets, config, evm, nonEvm, non_evm, wallets, walletTheme, bridge, consPath, }) {
-    const hasConfig = Boolean(assets || config || evm || nonEvm || non_evm || bridge || wallets || walletTheme);
-    const resolvedAssets = useMemo(() => (hasConfig ? mergeCordyConfig({ assets, config, evm, nonEvm, non_evm, bridge, wallets, walletTheme }) : undefined), [hasConfig, assets, config, evm, nonEvm, non_evm, bridge, wallets, walletTheme]);
+export default function ProvidersClientWrapper({ children, assets, config, evm, nonEvm, non_evm, wallets, walletTheme, postQuantum, bridge, consPath, }) {
+    const hasConfig = Boolean(assets || config || evm || nonEvm || non_evm || bridge || wallets || walletTheme || postQuantum !== undefined);
+    const resolvedAssets = useMemo(() => (hasConfig ? mergeCordyConfig({ assets, config, evm, nonEvm, non_evm, bridge, wallets, walletTheme, postQuantum }) : undefined), [hasConfig, assets, config, evm, nonEvm, non_evm, bridge, wallets, walletTheme, postQuantum]);
     const [isCompactViewport, setIsCompactViewport] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 790px)").matches);
     useEffect(() => {
         const mediaQuery = window.matchMedia("(max-width: 790px)");

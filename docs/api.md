@@ -144,7 +144,7 @@ const result = await cordy.balance();
 const usdt = await cordy.balance({ asset: "USDT" });
 ```
 
-The result is `{ success, network?, balance?, asset?, error? }`. EVM native assets use `provider.getBalance`; ERC-20 assets use `balanceOf`; Stellar assets use Horizon and the configured network.
+The result is `{ success, network?, balance?, asset?, postQuantum?, error? }`. `postQuantum` reports whether the active balance wallet has a supported PQ signing path. It is currently `false` for Cordy's supported wallet integrations, even when the provider's `postQuantum` preference is enabled; unsupported wallets use classic signing. EVM native assets use `provider.getBalance`; ERC-20 assets use `balanceOf`; Stellar assets use Horizon and the configured network.
 
 Examples:
 

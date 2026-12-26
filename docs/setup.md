@@ -106,6 +106,20 @@ is a runtime switch; it does not remove integrations from the JavaScript
 bundle. The same setting can go in `assets.json` as a top-level `wallets`
 object, or in `config.json` when using split configuration files.
 
+`postQuantum` is an optional boolean preference on `ProvidersClientWrapper`:
+
+```tsx
+<ProvidersClientWrapper assets={configuredAssets} postQuantum={true}>
+  {children}
+</ProvidersClientWrapper>
+```
+
+It defaults to `false`. Current wallet integrations do not expose a PQ signing
+path that Cordy can verify, so setting it to `true` currently falls back to
+classic signing. Successful `cordy.balance()` results include
+`postQuantum: false` to report the effective mode. This preference does not
+change transaction signing or network behavior.
+
 ```json
 {
   "wallets": {

@@ -24,16 +24,17 @@ export default function ProvidersClientWrapper({
   non_evm,
   wallets,
   walletTheme,
+  postQuantum,
   bridge,
   consPath,
 }: CordyConfigInput & {
   children: ReactNode;
   consPath?: string;
 }) {
-  const hasConfig = Boolean(assets || config || evm || nonEvm || non_evm || bridge || wallets || walletTheme);
+  const hasConfig = Boolean(assets || config || evm || nonEvm || non_evm || bridge || wallets || walletTheme || postQuantum !== undefined);
   const resolvedAssets = useMemo(
-    () => (hasConfig ? mergeCordyConfig({ assets, config, evm, nonEvm, non_evm, bridge, wallets, walletTheme }) : undefined),
-    [hasConfig, assets, config, evm, nonEvm, non_evm, bridge, wallets, walletTheme],
+    () => (hasConfig ? mergeCordyConfig({ assets, config, evm, nonEvm, non_evm, bridge, wallets, walletTheme, postQuantum }) : undefined),
+    [hasConfig, assets, config, evm, nonEvm, non_evm, bridge, wallets, walletTheme, postQuantum],
   );
 
   const [isCompactViewport, setIsCompactViewport] = useState(() =>
