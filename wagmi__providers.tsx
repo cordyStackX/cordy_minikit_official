@@ -148,7 +148,7 @@ export default function WalletProviders({ children, config: walletConfig = confi
 
   return (
     <SolanaWalletContext.Provider value={solanaContext}>
-      <WagmiProvider config={walletConfig}>
+      <WagmiProvider config={walletConfig} reconnectOnMount={false}>
        <QueryClientProvider client={queryClient}>
         <WalletContext.Provider
           value={{

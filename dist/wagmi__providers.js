@@ -111,7 +111,7 @@ export default function WalletProviders({ children, config: walletConfig = confi
         }
         window.localStorage.setItem(STELLAR_WALLET_STORAGE_KEY, JSON.stringify(stellarWallet));
     }, [stellarWallet]);
-    return (_jsx(SolanaWalletContext.Provider, { value: solanaContext, children: _jsx(WagmiProvider, { config: walletConfig, children: _jsx(QueryClientProvider, { client: queryClient, children: _jsx(WalletContext.Provider, { value: {
+    return (_jsx(SolanaWalletContext.Provider, { value: solanaContext, children: _jsx(WagmiProvider, { config: walletConfig, reconnectOnMount: false, children: _jsx(QueryClientProvider, { client: queryClient, children: _jsx(WalletContext.Provider, { value: {
                         openModal: openWalletModal,
                         closeModal: closeWalletModal,
                         consSession,
