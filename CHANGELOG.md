@@ -13,12 +13,13 @@ These changes are in the upcoming 3.6.0 release and have not been published yet.
 ### Added
 
 - Added the optional `postQuantum` provider preference and a `postQuantum` field to balance results. The field reports whether the active wallet is using a supported PQ signing path; current wallet integrations report `false` and continue with classic signing.
-- Added Stellar transaction history to `cordy.tx_history()` for transfers, swaps, bridge deposits, and Soroban CCTP submissions. Stellar entries are scoped to the active Stellar address and use Horizon/Soroban transaction results for their status.
+- Added Stellar transaction history to `cordy.tx_history()` for transfers, swaps, bridge deposits, and Soroban CCTP submissions. Stellar entries use the same base fields and terminal status values as Pulsar's EVM and Solana entries, and are scoped to the active Stellar address.
 - Assigned WalletConnect Core a dedicated EVM storage prefix so its global Core instance stays separate from Stellar WalletConnect/AppKit; separate project IDs alone do not isolate Core instances.
 
 ### Fixed
 
 - The bridge EVM wallet dialog no longer auto-starts WalletConnect pairing on compact screens. Mobile users tap a WalletConnect button to open pairing, avoiding an unsolicited second wallet dialog; desktop QR pairing remains automatic.
+- Stellar mobile pairing now waits for a user tap and opens WalletConnect's wallet picker so users can select Varial on the same phone. Desktop pairing uses a direct SignClient request and Cordy's embedded QR, avoiding the extra AppKit popup.
 - The wallet picker now hides all Solana wallet options when `wallets.solana` is set to `false`, including wallets discovered through Wallet Standard.
 - The single-family Solana wallet picker now uses a centered, narrower dialog without an empty pairing column.
 

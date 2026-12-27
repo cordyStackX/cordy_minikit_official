@@ -294,7 +294,7 @@ async function submitStellarSorobanTransaction(
       networkPassphrase,
       title: `Stellar ${method}`,
       type: method.toUpperCase(),
-      status: "Pending" as const,
+      pending: true,
     };
     recordStellarTransactionInHistory(stellarHistoryEntry);
     await onSubmitted?.(result.hash);

@@ -5,12 +5,13 @@ export declare function signWithPairedStellarMobileWallet(xdr: string, networkPa
 export declare function signMessageWithPairedStellarMobileWallet(message: string, address: string): Promise<string | null>;
 export declare function disconnectPairedStellarMobileWallet(): Promise<void>;
 export type MobilePairingState = "idle" | "starting" | "waiting" | "paired" | "error";
-export declare function useMobileWalletPairing(enabled: boolean): {
+export declare function useMobileWalletPairing(enabled: boolean, autoStart?: boolean): {
     state: MobilePairingState;
     qrImage: string | undefined;
     pairingUri: string | undefined;
     address: string | undefined;
     error: string | undefined;
     signStellarChallenge: (xdr: string, networkPassphrase: string) => Promise<string>;
+    connect: () => void;
 };
 //# sourceMappingURL=useMobileWalletPairing.d.ts.map

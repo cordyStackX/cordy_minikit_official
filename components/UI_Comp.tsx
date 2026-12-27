@@ -125,8 +125,8 @@ export default function UI_Comp() {
   const themeTwo = walletTheme === "theme-2";
   const activeRoute = selectedRoute ?? enabledWalletRoutes.find((route) => route.id === "evm")?.id ?? enabledWalletRoutes[0]?.id ?? null;
   const solanaOnlyLayout = !themeTwo && activeRoute === "non-evm" && solanaEnabled && !stellarEnabled;
-  const mobilePairingEnabled = (themeTwo || !isCompactViewport) && activeRoute === "non-evm" && stellarEnabled && !loading && !stellarLoading;
-  const mobilePairing = useMobileWalletPairing(mobilePairingEnabled);
+  const mobilePairingEnabled = activeRoute === "non-evm" && stellarEnabled && !loading && !stellarLoading;
+  const mobilePairing = useMobileWalletPairing(mobilePairingEnabled, !isCompactViewport);
   const activeWalletKey = typeof window !== "undefined" ? window.localStorage.getItem(ACTIVE_WALLET_SESSION_KEY) : null;
   const mobileStellarConnected = stellarEnabled && mobilePairing.state === "paired" && Boolean(mobilePairing.address);
   const isSolana = solanaConnected && (activeWalletKey === "solana" || (!isConnected && !stellarWallet.address));
@@ -857,8 +857,16 @@ export default function UI_Comp() {
                           if (network) setStellarWallet((current) => ({ ...current, network }));
                         }}
                       />
+                      {isCompactViewport && <button
+                        type="button"
+                        className={UI_Comp__css.stellar_mobile_connect_button}
+                        disabled={mobilePairing.state === "starting" || mobilePairing.state === "waiting" || mobilePairing.state === "paired"}
+                        onClick={mobilePairing.connect}
+                      >
+                        {mobilePairing.state === "paired" ? "Varial Mobile connected" : mobilePairing.state === "starting" ? "Opening Varial…" : mobilePairing.state === "waiting" ? "Choose Varial in WalletConnect" : mobilePairing.state === "error" ? "Try Varial Mobile again" : "Connect with Varial Mobile"}
+                      </button>}
                     </div>
-                    <p className={UI_Comp__css.panel_note}>Connect with the Varial browser extension.</p>
+                    <p className={UI_Comp__css.panel_note}>{isCompactViewport ? "Tap to open WalletConnect, then choose Varial to connect this phone." : "Connect with the Varial browser extension."}</p>
                   </section>}
                   {(showPhantomWallet || filteredSolanaWallets.length > 0) && <section className={UI_Comp__css.wallet_group}>
                     <p className={UI_Comp__css.panel_label}>SOLANA WALLETS</p>
@@ -892,7 +900,7 @@ export default function UI_Comp() {
                   </div>
                   <p className={UI_Comp__css.mobile_pairing_note}>{walletConnectStatus === "error" ? walletConnectError : walletConnectStatus === "cancelled" ? "Pairing cancelled." : walletConnectStatus === "waiting" ? "Scan with Coinbase Wallet or another compatible EVM wallet, then approve the connection." : "Preparing a WalletConnect pairing QR."}</p>
                 </aside>}
-                {activeRoute === "non-evm" && stellarEnabled && <aside className={UI_Comp__css.mobile_pairing_panel} aria-label="Stellar mobile pairing">
+                {activeRoute === "non-evm" && stellarEnabled && !isCompactViewport && <aside className={UI_Comp__css.mobile_pairing_panel} aria-label="Stellar mobile pairing">
                   <div className={UI_Comp__css.mobile_pairing_identity}>
                     <img className={UI_Comp__css.mobile_pairing_mark} src={Images.Varial} alt="" aria-hidden="true" />
                     <div><strong>Varial Mobile</strong><span>{mobilePairing.state === "paired" ? "Wallet paired" : "Scan to connect from your phone"}</span></div>

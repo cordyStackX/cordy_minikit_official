@@ -79,10 +79,11 @@ export function getCordyTxHistory() {
     });
 }
 /** Persist a Stellar submission alongside the EVM and Solana Pulsar history. */
-export function recordStellarTransactionInHistory({ hash, from, networkPassphrase, title, type, description, status = TransactionStatus.Success, }) {
+export function recordStellarTransactionInHistory({ hash, from, networkPassphrase, title, type, description, pending = false, status, }) {
     if (typeof window === "undefined" || !hash || !from)
         return;
     const now = Math.floor(Date.now() / 1000);
+    const terminalStatus = status ?? (pending ? undefined : TransactionStatus.Success);
     try {
         const entry = {
             adapter: "stellar",
@@ -94,10 +95,10 @@ export function recordStellarTransactionInHistory({ hash, from, networkPassphras
             type,
             title,
             ...(description ? { description } : {}),
-            pending: status === "Pending",
-            status,
+            pending,
+            ...(terminalStatus ? { status: terminalStatus } : {}),
             localTimestamp: now,
-            ...(status === "Pending" ? {} : { finishedTimestamp: now }),
+            ...(!pending ? { finishedTimestamp: now, isError: terminalStatus === TransactionStatus.Failed } : {}),
             connectorType: window.localStorage.getItem("cordy_minikit_stellar_wallet_source") === "walletconnect" ? "stellar:walletconnect" : "stellar:extension",
         };
         const saved = JSON.parse(window.localStorage.getItem(STELLAR_HISTORY_KEY) || "[]");

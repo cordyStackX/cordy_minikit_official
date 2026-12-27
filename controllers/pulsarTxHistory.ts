@@ -5,6 +5,7 @@ import {
   selectAllTransactions,
   TransactionTracker,
   TransactionStatus,
+  type BaseTransaction,
   type EvmTransaction,
   type SolanaTransaction,
 } from "@tuwaio/pulsar-core";
@@ -14,21 +15,10 @@ import type { Hex } from "viem";
 import { getActiveWagmiConfig } from "../config/walletConfig";
 import { getActiveConsWallet, getActiveSolanaAddress, getCordyRuntimeConfig } from "../client/runtimeConfig";
 
-export type CordyStellarTransactionHistoryEntry = {
+export type CordyStellarTransactionHistoryEntry = Omit<BaseTransaction, "tracker"> & {
   adapter: "stellar";
   tracker: "stellar-horizon";
-  txKey: string;
   hash: string;
-  chainId: string;
-  from: string;
-  type: string;
-  title: string;
-  description?: string;
-  pending: boolean;
-  status: TransactionStatus | "Pending";
-  localTimestamp: number;
-  finishedTimestamp?: number;
-  connectorType: string;
 };
 
 type PulsarTransactionHistoryEntry = EvmTransaction | SolanaTransaction;
@@ -113,7 +103,8 @@ export function recordStellarTransactionInHistory({
   title,
   type,
   description,
-  status = TransactionStatus.Success,
+  pending = false,
+  status,
 }: {
   hash: string;
   from: string;
@@ -121,10 +112,12 @@ export function recordStellarTransactionInHistory({
   title: string;
   type: string;
   description?: string;
-  status?: TransactionStatus | "Pending";
+  pending?: boolean;
+  status?: TransactionStatus;
 }): void {
   if (typeof window === "undefined" || !hash || !from) return;
   const now = Math.floor(Date.now() / 1000);
+  const terminalStatus = status ?? (pending ? undefined : TransactionStatus.Success);
   try {
     const entry: CordyStellarTransactionHistoryEntry = {
       adapter: "stellar",
@@ -136,10 +129,10 @@ export function recordStellarTransactionInHistory({
       type,
       title,
       ...(description ? { description } : {}),
-      pending: status === "Pending",
-      status,
+      pending,
+      ...(terminalStatus ? { status: terminalStatus } : {}),
       localTimestamp: now,
-      ...(status === "Pending" ? {} : { finishedTimestamp: now }),
+      ...(!pending ? { finishedTimestamp: now, isError: terminalStatus === TransactionStatus.Failed } : {}),
       connectorType: window.localStorage.getItem("cordy_minikit_stellar_wallet_source") === "walletconnect" ? "stellar:walletconnect" : "stellar:extension",
     };
     const saved = JSON.parse(window.localStorage.getItem(STELLAR_HISTORY_KEY) || "[]") as CordyStellarTransactionHistoryEntry[];
