@@ -15,6 +15,8 @@ import type { CordyBridgeVaultRecord } from "../client/bridgeVaultTypes";
 type CordyBridgeSide = "internal" | "external";
 import { getActiveWagmiConfig } from "../config/walletConfig";
 import { trackEvmTransactionWithPulsar } from "./pulsarEvmTracker";
+import { recordStellarTransactionInHistory } from "./pulsarTxHistory";
+import { TransactionStatus } from "@tuwaio/pulsar-core";
 import { preflightSolanaCctpDestination, solanaCctpBurn, solanaCctpBurnFailed, solanaCctpReceive, validateSolanaCctpWallet } from "./solanaCctp";
 
 export async function disconnectCctpEvmWallets(): Promise<void> {
@@ -286,6 +288,15 @@ async function submitStellarSorobanTransaction(
     if (!signedTxXdr) throw new Error("Stellar wallet signing was rejected.");
     const result = await server.sendTransaction(TransactionBuilder.fromXDR(signedTxXdr, networkPassphrase));
     if (result.status === "ERROR") throw new Error(`Stellar transaction submission failed: ${JSON.stringify(result)}`);
+    const stellarHistoryEntry = {
+      hash: result.hash,
+      from: sourceAddress,
+      networkPassphrase,
+      title: `Stellar ${method}`,
+      type: method.toUpperCase(),
+      status: "Pending" as const,
+    };
+    recordStellarTransactionInHistory(stellarHistoryEntry);
     await onSubmitted?.(result.hash);
     let completed: Awaited<ReturnType<typeof server.getTransaction>>;
     try {
@@ -300,9 +311,11 @@ async function submitStellarSorobanTransaction(
     }
     if (completed.status === "NOT_FOUND") throw new StellarTransactionPendingError(result.hash);
     if (completed.status !== "SUCCESS") {
+      recordStellarTransactionInHistory({ ...stellarHistoryEntry, status: TransactionStatus.Failed });
       await onFailed?.(result.hash);
       throw new Error(`Stellar transaction failed: ${JSON.stringify(completed)}`);
     }
+    recordStellarTransactionInHistory({ ...stellarHistoryEntry, status: TransactionStatus.Success });
     return result.hash;
   }
 

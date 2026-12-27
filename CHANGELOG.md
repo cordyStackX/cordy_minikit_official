@@ -13,6 +13,8 @@ These changes are in the upcoming 3.6.0 release and have not been published yet.
 ### Added
 
 - Added the optional `postQuantum` provider preference and a `postQuantum` field to balance results. The field reports whether the active wallet is using a supported PQ signing path; current wallet integrations report `false` and continue with classic signing.
+- Added Stellar transaction history to `cordy.tx_history()` for transfers, swaps, bridge deposits, and Soroban CCTP submissions. Stellar entries are scoped to the active Stellar address and use Horizon/Soroban transaction results for their status.
+- Assigned WalletConnect Core a dedicated EVM storage prefix so its global Core instance stays separate from Stellar WalletConnect/AppKit; separate project IDs alone do not isolate Core instances.
 
 ### Fixed
 

@@ -7,6 +7,8 @@ import { getActiveConsWallet, getActiveSolanaAddress, getConfiguredEvmAssets, ge
 import { cordy_fetchBridgeVaultRecords, cordy_findBridgeVaultRecord, cordy_prepareBridgeVault, cordy_removeBridgeVaultRecord, cordy_storeBridgeVaultRecord } from "../client/bridgeVaultApi";
 import { getActiveWagmiConfig } from "../config/walletConfig";
 import { trackEvmTransactionWithPulsar } from "./pulsarEvmTracker";
+import { recordStellarTransactionInHistory } from "./pulsarTxHistory";
+import { TransactionStatus } from "@tuwaio/pulsar-core";
 import { preflightSolanaCctpDestination, solanaCctpBurn, solanaCctpBurnFailed, solanaCctpReceive, validateSolanaCctpWallet } from "./solanaCctp";
 export async function disconnectCctpEvmWallets() {
     const walletConfig = getActiveWagmiConfig();
@@ -240,6 +242,15 @@ async function submitStellarSorobanTransaction(server, contractId, method, args,
     const result = await server.sendTransaction(TransactionBuilder.fromXDR(signedTxXdr, networkPassphrase));
     if (result.status === "ERROR")
         throw new Error(`Stellar transaction submission failed: ${JSON.stringify(result)}`);
+    const stellarHistoryEntry = {
+        hash: result.hash,
+        from: sourceAddress,
+        networkPassphrase,
+        title: `Stellar ${method}`,
+        type: method.toUpperCase(),
+        status: "Pending",
+    };
+    recordStellarTransactionInHistory(stellarHistoryEntry);
     await onSubmitted?.(result.hash);
     let completed;
     try {
@@ -256,9 +267,11 @@ async function submitStellarSorobanTransaction(server, contractId, method, args,
     if (completed.status === "NOT_FOUND")
         throw new StellarTransactionPendingError(result.hash);
     if (completed.status !== "SUCCESS") {
+        recordStellarTransactionInHistory({ ...stellarHistoryEntry, status: TransactionStatus.Failed });
         await onFailed?.(result.hash);
         throw new Error(`Stellar transaction failed: ${JSON.stringify(completed)}`);
     }
+    recordStellarTransactionInHistory({ ...stellarHistoryEntry, status: TransactionStatus.Success });
     return result.hash;
 }
 async function getCctpAttestation(sourceDomain, transactionHash, isTestnet) {

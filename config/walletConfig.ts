@@ -46,7 +46,13 @@ export default function getConfig(
     ssr: false,
     connectors: [
       metaMask(),
-      ...(options.walletConnectProjectId ? [walletConnect({ projectId: options.walletConnectProjectId, showQrModal: options.showWalletConnectQrModal ?? true })] : []),
+      ...(options.walletConnectProjectId ? [walletConnect({
+        projectId: options.walletConnectProjectId,
+        showQrModal: options.showWalletConnectQrModal ?? true,
+        // WalletConnect Core's global singleton is keyed by customStoragePrefix,
+        // not projectId. Keep EVM's Core separate from Stellar Wallets Kit/AppKit.
+        customStoragePrefix: "cordy-evm-walletconnect",
+      })] : []),
       coinbaseWallet({
         appName: "cordy_minikit",
       }),

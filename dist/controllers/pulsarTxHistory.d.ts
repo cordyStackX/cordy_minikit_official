@@ -1,8 +1,35 @@
-import { type EvmTransaction, type SolanaTransaction } from "@tuwaio/pulsar-core";
-export type CordyTxHistoryEntry = EvmTransaction | SolanaTransaction;
+import { TransactionStatus, type EvmTransaction, type SolanaTransaction } from "@tuwaio/pulsar-core";
+export type CordyStellarTransactionHistoryEntry = {
+    adapter: "stellar";
+    tracker: "stellar-horizon";
+    txKey: string;
+    hash: string;
+    chainId: string;
+    from: string;
+    type: string;
+    title: string;
+    description?: string;
+    pending: boolean;
+    status: TransactionStatus | "Pending";
+    localTimestamp: number;
+    finishedTimestamp?: number;
+    connectorType: string;
+};
+type PulsarTransactionHistoryEntry = EvmTransaction | SolanaTransaction;
+export type CordyTxHistoryEntry = PulsarTransactionHistoryEntry | CordyStellarTransactionHistoryEntry;
 export declare function getCordyPulsarStore(): any;
 /** Read the persisted transaction history for the active connected wallet. */
 export declare function getCordyTxHistory(): CordyTxHistoryEntry[];
+/** Persist a Stellar submission alongside the EVM and Solana Pulsar history. */
+export declare function recordStellarTransactionInHistory({ hash, from, networkPassphrase, title, type, description, status, }: {
+    hash: string;
+    from: string;
+    networkPassphrase: string;
+    title: string;
+    type: string;
+    description?: string;
+    status?: TransactionStatus | "Pending";
+}): void;
 /** Clear persisted transaction history entries for the active connected wallet. */
 export declare function clearCordyTxHistory(): void;
 /** Record an EVM transaction in the Pulsar history store and start background tracking. */
@@ -21,4 +48,5 @@ export declare function recordSolanaTxInPulsarHistory({ signature, cluster, titl
     description?: string;
     type?: string;
 }): SolanaTransaction | undefined;
+export {};
 //# sourceMappingURL=pulsarTxHistory.d.ts.map

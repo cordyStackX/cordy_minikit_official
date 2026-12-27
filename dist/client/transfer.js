@@ -11,6 +11,7 @@ import loadStellarBalance from "../controllers/loadStellarBalance";
 import { cctpBridge, cctpIsEvmBurnFailed, cctpIsEvmToEvmAttestationReady, cctpIsSolanaBurnFailed, cctpIsStellarBurnFailed, cctpIsStellarToEvmAttestationReady, cctpRecoverBurn, cctpResumeEvmToEvm, cctpResumeEvmToSolana, cctpResumeEvmToStellar, cctpResumeStellarToEvm, disconnectCctpEvmWallets, getStellarCctpRecoveryRecords, removeStellarCctpRecoveryRecord } from "../controllers/cctpBridge";
 import { trackEvmTransactionWithPulsar } from "../controllers/pulsarEvmTracker";
 import { trackSolanaTransactionWithPulsar } from "../controllers/pulsarSolanaTracker";
+import { recordStellarTransactionInHistory } from "../controllers/pulsarTxHistory";
 import tokenAbi from "../config/ERC20_ABI.json";
 import { setCordyRuntimeConfig } from "./runtimeConfig";
 import { cordy_findBridgeVaultRecord, cordy_removeBridgeVaultRecord } from "./bridgeVaultApi";
@@ -523,6 +524,7 @@ async function bridgeStellar(amount, from, to, recipient, options = {}) {
     const receipt = await server.submitTransaction(signedTx);
     if (!receipt.successful || !receipt.hash)
         throw new Error("Stellar bridge deposit did not complete successfully.");
+    recordStellarTransactionInHistory({ hash: receipt.hash, from: sourceAddress, networkPassphrase, title: "Stellar bridge deposit", type: "BRIDGE" });
     return {
         success: true,
         asset: sourceConfig.assetSymbol,
@@ -1530,6 +1532,7 @@ async function transferStellar(amount, recipient, requestedSymbol, memo) {
     const receipt = await server.submitTransaction(signedTx);
     if (!receipt.successful || !receipt.hash)
         throw new Error("Stellar transfer did not complete successfully.");
+    recordStellarTransactionInHistory({ hash: receipt.hash, from: sourceAddress, networkPassphrase, title: "Stellar transfer", type: "TRANSFER", description: `${amount} ${symbol} to ${recipient}` });
     return { success: true, asset: symbol, network: "stellar", transactionHash: receipt.hash };
 }
 async function swapEvm(amount, fromSymbol, toSymbol, tolerancePercent, options = {}, networkSelector) {
@@ -1763,6 +1766,7 @@ async function swapStellar(amount, fromSymbol, toSymbol, tolerancePercent) {
     const receipt = await server.submitTransaction(TransactionBuilder.fromXDR(signedTxXdr, passphrase));
     if (!receipt.successful || !receipt.hash)
         throw new Error("The Stellar swap did not complete successfully.");
+    recordStellarTransactionInHistory({ hash: receipt.hash, from: source, networkPassphrase: passphrase, title: "Stellar swap", type: "SWAP", description: `${amount} ${fromAsset.symbol} to ${toAsset.symbol}` });
     return {
         success: true,
         network: "stellar",
