@@ -124,6 +124,7 @@ export default function UI_Comp() {
   });
   const themeTwo = walletTheme === "theme-2";
   const activeRoute = selectedRoute ?? enabledWalletRoutes.find((route) => route.id === "evm")?.id ?? enabledWalletRoutes[0]?.id ?? null;
+  const solanaOnlyLayout = !themeTwo && activeRoute === "non-evm" && solanaEnabled && !stellarEnabled;
   const mobilePairingEnabled = (themeTwo || !isCompactViewport) && activeRoute === "non-evm" && stellarEnabled && !loading && !stellarLoading;
   const mobilePairing = useMobileWalletPairing(mobilePairingEnabled);
   const activeWalletKey = typeof window !== "undefined" ? window.localStorage.getItem(ACTIVE_WALLET_SESSION_KEY) : null;
@@ -604,10 +605,12 @@ export default function UI_Comp() {
   const matchesWalletSearch = (name: string) => !normalizedWalletSearch || name.toLowerCase().includes(normalizedWalletSearch);
   const showStellarWallet = stellarEnabled && matchesWalletSearch("Varial Stellar");
   const showPhantomWallet = solanaEnabled && matchesWalletSearch("Phantom Solana");
-  const filteredSolanaWallets = solanaWallets.filter((wallet) =>
-    !wallet.name.toLowerCase().includes("phantom") &&
-    (matchesWalletSearch(wallet.name) || matchesWalletSearch("Solana")),
-  );
+  const filteredSolanaWallets = solanaEnabled
+    ? solanaWallets.filter((wallet) =>
+        !wallet.name.toLowerCase().includes("phantom") &&
+        (matchesWalletSearch(wallet.name) || matchesWalletSearch("Solana")),
+      )
+    : [];
   const hasNonEvmWalletMatches = showStellarWallet || showPhantomWallet || filteredSolanaWallets.length > 0;
   const themeTwoStellarLayout = themeTwo && activeRoute === "non-evm" && stellarEnabled;
   const themeTwoQrLayout = themeTwo && (activeRoute === "evm" || themeTwoStellarLayout);
@@ -617,6 +620,7 @@ export default function UI_Comp() {
       UI_Comp__css.connector,
       !themeTwo && activeRoute === "evm" ? UI_Comp__css.evm_connector : "",
       !themeTwo && activeRoute === "non-evm" ? UI_Comp__css.non_evm_connector : "",
+      solanaOnlyLayout ? UI_Comp__css.solana_only_connector : "",
       themeTwoQrLayout ? UI_Comp__css.theme_two_qr_connector : "",
     ].filter(Boolean).join(" ");
   const walletLayoutClassName = themeTwoQrLayout
@@ -624,7 +628,7 @@ export default function UI_Comp() {
     : !themeTwo && activeRoute === "evm"
       ? UI_Comp__css.evm_wallet_layout
       : !themeTwo && activeRoute === "non-evm"
-        ? UI_Comp__css.non_evm_wallet_layout
+        ? solanaOnlyLayout ? UI_Comp__css.solana_only_layout : UI_Comp__css.non_evm_wallet_layout
         : "";
   const showConnectionPanel = themeTwoQrLayout || !themeTwo && (activeRoute === "evm" || stellarEnabled || enabledWalletRoutes.length > 1);
   const changeWalletRoute = (route: WalletRoute) => {

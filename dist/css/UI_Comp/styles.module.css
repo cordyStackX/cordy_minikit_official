@@ -80,8 +80,11 @@
 .signing_connector::after { position: absolute; z-index: 4; inset: 0; padding: 1px; border-radius: inherit; background: conic-gradient(from var(--signing-border-angle), transparent 0deg 270deg, rgba(167,139,250,.15) 300deg, #a78bfa 330deg, #67e8f9 350deg, transparent 360deg); content: ""; pointer-events: none; mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); mask-composite: exclude; animation: signingBorderSpin 2.2s linear infinite; }
 .evm_connector { width: min(96vw, 900px); max-height: min(94dvh, 900px); }
 .non_evm_connector { width: min(96vw, 900px); max-height: min(94dvh, 900px); }
+.solana_only_connector { width: min(96vw, 560px); }
 .evm_wallet_layout,
 .non_evm_wallet_layout { display: grid; width: 100%; grid-template-columns: minmax(0, 1.05fr) minmax(360px, 0.95fr); align-items: start; gap: 0.7rem; }
+.solana_only_layout { display: grid; width: 100%; grid-template-columns: minmax(0, 1fr); justify-items: center; }
+.solana_only_layout .wallet_panel { width: min(100%, 520px); }
 .evm_wallet_layout .wallet_panel { min-width: 0; }
 .non_evm_wallet_layout .wallet_panel { min-width: 0; }
 .evm_wallet_layout .connection_panel,
@@ -584,6 +587,7 @@
 @media (max-width: 790px) {
   .evm_connector { width: min(96vw, 560px); }
   .non_evm_connector { width: min(96vw, 560px); }
+  .solana_only_connector { width: min(96vw, 560px); }
   .evm_wallet_layout { grid-template-columns: minmax(0, 1fr); }
   .non_evm_wallet_layout { grid-template-columns: minmax(0, 1fr); }
   .evm_wallet_layout:has(.connection_panel) .connection_panel,

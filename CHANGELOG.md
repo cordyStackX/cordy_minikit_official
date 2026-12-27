@@ -14,6 +14,11 @@ These changes are in the upcoming 3.6.0 release and have not been published yet.
 
 - Added the optional `postQuantum` provider preference and a `postQuantum` field to balance results. The field reports whether the active wallet is using a supported PQ signing path; current wallet integrations report `false` and continue with classic signing.
 
+### Fixed
+
+- The wallet picker now hides all Solana wallet options when `wallets.solana` is set to `false`, including wallets discovered through Wallet Standard.
+- The single-family Solana wallet picker now uses a centered, narrower dialog without an empty pairing column.
+
 
 ## [3.5.9] - 2026-12-24
 
