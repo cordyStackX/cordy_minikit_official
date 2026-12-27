@@ -18,6 +18,7 @@ These changes are in the upcoming 3.6.0 release and have not been published yet.
 
 ### Fixed
 
+- The bridge EVM wallet dialog no longer auto-starts WalletConnect pairing on compact screens. Mobile users tap a WalletConnect button to open pairing, avoiding an unsolicited second wallet dialog; desktop QR pairing remains automatic.
 - The wallet picker now hides all Solana wallet options when `wallets.solana` is set to `false`, including wallets discovered through Wallet Standard.
 - The single-family Solana wallet picker now uses a centered, narrower dialog without an empty pairing column.
 

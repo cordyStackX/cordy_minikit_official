@@ -157,6 +157,7 @@ export default function BridgeEvmWalletModal({
   };
 
   const connectWalletConnect = async (connector: Connector) => {
+    if (walletConnectAttempt.current && !walletConnectAttempt.current.cancelled) return;
     setError(undefined);
     setWalletConnectUri(undefined);
     setWalletConnectStatus("starting");
@@ -204,10 +205,13 @@ export default function BridgeEvmWalletModal({
   }, [open]);
 
   useEffect(() => {
-    if (!open || !walletConnectConnector) return;
+    // On phones, wait for an explicit tap before opening WalletConnect's own
+    // pairing UI. Auto-starting it while the bridge modal mounts opens two
+    // competing dialogs in some mobile wallets.
+    if (!open || !walletConnectConnector || isCompactViewport) return;
     void connectWalletConnect(walletConnectConnector);
     return () => stopWalletConnect();
-  }, [open, walletConnectConnector]);
+  }, [open, walletConnectConnector, isCompactViewport]);
 
   if (!open) return null;
 
@@ -292,11 +296,24 @@ export default function BridgeEvmWalletModal({
             <img className={UI_Comp__css.mobile_pairing_mark} src={(Images as Record<string, string>).WalletConnect} alt="WalletConnect" />
             <div><strong>WalletConnect</strong><span>Coinbase Wallet and other EVM wallets</span></div>
           </div>
-          <div className={UI_Comp__css.mobile_qr_preview} aria-label="WalletConnect pairing QR code">
-            {walletConnectUri ? <QRCodeSVG value={walletConnectUri} size={320} level="M" marginSize={2} bgColor="#ffffff" fgColor="#010409" className={UI_Comp__css.mobile_pairing_qr} aria-label="WalletConnect pairing QR code" /> : <div className={UI_Comp__css.mobile_pairing_qr_placeholder} />}
-            {walletConnectStatus === "starting" && <div className={UI_Comp__css.mobile_pairing_overlay} role="status"><span className={UI_Comp__css.spinner} /><small>Preparing secure pairing…</small></div>}
-          </div>
-          <p className={UI_Comp__css.mobile_pairing_note}>{walletConnectStatus === "error" ? "WalletConnect pairing failed. Close and reopen this dialog to try again." : walletConnectStatus === "waiting" ? "Scan with Coinbase Wallet or another compatible EVM wallet, then approve the connection." : "Preparing a WalletConnect pairing QR."}</p>
+          {isCompactViewport ? (
+            <button
+              className={UI_Comp__css.bridge_walletconnect_button}
+              type="button"
+              disabled={walletConnectStatus === "starting" || walletConnectStatus === "waiting"}
+              onClick={() => void connectWalletConnect(walletConnectConnector)}
+            >
+              {walletConnectStatus === "starting" ? "Opening WalletConnect…" : walletConnectStatus === "waiting" ? "Waiting for wallet approval…" : walletConnectStatus === "error" ? "Try WalletConnect again" : "Connect with WalletConnect"}
+            </button>
+          ) : (
+            <>
+              <div className={UI_Comp__css.mobile_qr_preview} aria-label="WalletConnect pairing QR code">
+                {walletConnectUri ? <QRCodeSVG value={walletConnectUri} size={320} level="M" marginSize={2} bgColor="#ffffff" fgColor="#010409" className={UI_Comp__css.mobile_pairing_qr} aria-label="WalletConnect pairing QR code" /> : <div className={UI_Comp__css.mobile_pairing_qr_placeholder} />}
+                {walletConnectStatus === "starting" && <div className={UI_Comp__css.mobile_pairing_overlay} role="status"><span className={UI_Comp__css.spinner} /><small>Preparing secure pairing…</small></div>}
+              </div>
+              <p className={UI_Comp__css.mobile_pairing_note}>{walletConnectStatus === "error" ? "WalletConnect pairing failed. Close and reopen this dialog to try again." : walletConnectStatus === "waiting" ? "Scan with Coinbase Wallet or another compatible EVM wallet, then approve the connection." : "Preparing a WalletConnect pairing QR."}</p>
+            </>
+          )}
         </aside>}
         {error && <div className={UI_Comp__css.error_message} role="alert">{error}</div>}
         <p className={UI_Comp__css.panel_note}>

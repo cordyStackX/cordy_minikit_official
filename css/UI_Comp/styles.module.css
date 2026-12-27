@@ -183,6 +183,9 @@
 .bridge_wallet_option img { width: 1.45rem; height: 1.45rem; object-fit: contain; }
 .bridge_walletconnect_panel { display: flex; width: 100%; flex-direction: column; align-items: center; gap: 0.55rem; margin-top: 0.7rem; padding: 0.65rem; border: 1px solid var(--panel-border_wagmi_34535); border-radius: 11px; background: var(--panel_wagmi_34535); text-align: center; }
 .bridge_walletconnect_panel .mobile_qr_preview { width: min(100%, 292px); }
+.bridge_walletconnect_button { display: flex; width: 100%; min-height: 2.75rem; align-items: center; justify-content: center; margin-top: 0.15rem; padding: 0.65rem 0.8rem; border: 1px solid var(--accent_wagmi_34535); border-radius: 8px; color: var(--foreground_wagmi_34535); background: color-mix(in srgb, var(--accent_wagmi_34535) 15%, var(--panel_wagmi_34535)); cursor: pointer; font: inherit; font-size: 0.78rem; font-weight: 600; }
+.bridge_walletconnect_button:hover:not(:disabled) { background: color-mix(in srgb, var(--accent_wagmi_34535) 24%, var(--panel_wagmi_34535)); }
+.bridge_walletconnect_button:disabled { cursor: wait; opacity: 0.72; }
 
 .connected_card { width: 100%; margin-top: 1.1rem; padding: 1rem; border: 1px solid var(--panel-border_wagmi_34535); border-radius: 11px; background: #161b22; }
 .connected_heading { align-items: center; gap: 0.5rem; color: var(--foreground_wagmi_34535); font-size: 0.8rem; font-weight: 600; }

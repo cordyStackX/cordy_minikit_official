@@ -1,5 +1,5 @@
 "use client";
-import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+import { Fragment as _Fragment, jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { useEffect, useRef, useSyncExternalStore, useState } from "react";
 import { useConnect } from "wagmi";
 import { QRCodeSVG } from "qrcode.react";
@@ -114,6 +114,8 @@ export default function BridgeEvmWalletModal({ open: controlledOpen, onClose: co
         void attempt.connector.disconnect().catch(() => undefined);
     };
     const connectWalletConnect = async (connector) => {
+        if (walletConnectAttempt.current && !walletConnectAttempt.current.cancelled)
+            return;
         setError(undefined);
         setWalletConnectUri(undefined);
         setWalletConnectStatus("starting");
@@ -165,11 +167,14 @@ export default function BridgeEvmWalletModal({ open: controlledOpen, onClose: co
         }
     }, [open]);
     useEffect(() => {
-        if (!open || !walletConnectConnector)
+        // On phones, wait for an explicit tap before opening WalletConnect's own
+        // pairing UI. Auto-starting it while the bridge modal mounts opens two
+        // competing dialogs in some mobile wallets.
+        if (!open || !walletConnectConnector || isCompactViewport)
             return;
         void connectWalletConnect(walletConnectConnector);
         return () => stopWalletConnect();
-    }, [open, walletConnectConnector]);
+    }, [open, walletConnectConnector, isCompactViewport]);
     if (!open)
         return null;
     const connect = async (connector) => {
@@ -209,7 +214,7 @@ export default function BridgeEvmWalletModal({ open: controlledOpen, onClose: co
                             && !ALWAYS_AVAILABLE_CONNECTOR_NAMES.has(connector.name)
                             && !isTrustWallet;
                         return (_jsx(BridgeWalletOption, { connector: connector, displayName: displayName, imageSource: imageSource, imageUnavailable: imageUnavailable, isPending: pendingConnector === connector.uid, disabled: Boolean(pendingConnector), onClick: () => void connect(connector) }, connector.uid));
-                    }) }), walletConnectConnector && _jsxs("aside", { className: UI_Comp__css.bridge_walletconnect_panel, "aria-label": "WalletConnect pairing", "aria-live": "polite", children: [_jsxs("div", { className: UI_Comp__css.mobile_pairing_identity, children: [_jsx("img", { className: UI_Comp__css.mobile_pairing_mark, src: Images.WalletConnect, alt: "WalletConnect" }), _jsxs("div", { children: [_jsx("strong", { children: "WalletConnect" }), _jsx("span", { children: "Coinbase Wallet and other EVM wallets" })] })] }), _jsxs("div", { className: UI_Comp__css.mobile_qr_preview, "aria-label": "WalletConnect pairing QR code", children: [walletConnectUri ? _jsx(QRCodeSVG, { value: walletConnectUri, size: 320, level: "M", marginSize: 2, bgColor: "#ffffff", fgColor: "#010409", className: UI_Comp__css.mobile_pairing_qr, "aria-label": "WalletConnect pairing QR code" }) : _jsx("div", { className: UI_Comp__css.mobile_pairing_qr_placeholder }), walletConnectStatus === "starting" && _jsxs("div", { className: UI_Comp__css.mobile_pairing_overlay, role: "status", children: [_jsx("span", { className: UI_Comp__css.spinner }), _jsx("small", { children: "Preparing secure pairing\u2026" })] })] }), _jsx("p", { className: UI_Comp__css.mobile_pairing_note, children: walletConnectStatus === "error" ? "WalletConnect pairing failed. Close and reopen this dialog to try again." : walletConnectStatus === "waiting" ? "Scan with Coinbase Wallet or another compatible EVM wallet, then approve the connection." : "Preparing a WalletConnect pairing QR." })] }), error && _jsx("div", { className: UI_Comp__css.error_message, role: "alert", children: error }), _jsxs("p", { className: UI_Comp__css.panel_note, children: ["Connect your EVM wallet. The bridge continues automatically on ", resolvedTargetChain, "."] })] }) }));
+                    }) }), walletConnectConnector && _jsxs("aside", { className: UI_Comp__css.bridge_walletconnect_panel, "aria-label": "WalletConnect pairing", "aria-live": "polite", children: [_jsxs("div", { className: UI_Comp__css.mobile_pairing_identity, children: [_jsx("img", { className: UI_Comp__css.mobile_pairing_mark, src: Images.WalletConnect, alt: "WalletConnect" }), _jsxs("div", { children: [_jsx("strong", { children: "WalletConnect" }), _jsx("span", { children: "Coinbase Wallet and other EVM wallets" })] })] }), isCompactViewport ? (_jsx("button", { className: UI_Comp__css.bridge_walletconnect_button, type: "button", disabled: walletConnectStatus === "starting" || walletConnectStatus === "waiting", onClick: () => void connectWalletConnect(walletConnectConnector), children: walletConnectStatus === "starting" ? "Opening WalletConnect…" : walletConnectStatus === "waiting" ? "Waiting for wallet approval…" : walletConnectStatus === "error" ? "Try WalletConnect again" : "Connect with WalletConnect" })) : (_jsxs(_Fragment, { children: [_jsxs("div", { className: UI_Comp__css.mobile_qr_preview, "aria-label": "WalletConnect pairing QR code", children: [walletConnectUri ? _jsx(QRCodeSVG, { value: walletConnectUri, size: 320, level: "M", marginSize: 2, bgColor: "#ffffff", fgColor: "#010409", className: UI_Comp__css.mobile_pairing_qr, "aria-label": "WalletConnect pairing QR code" }) : _jsx("div", { className: UI_Comp__css.mobile_pairing_qr_placeholder }), walletConnectStatus === "starting" && _jsxs("div", { className: UI_Comp__css.mobile_pairing_overlay, role: "status", children: [_jsx("span", { className: UI_Comp__css.spinner }), _jsx("small", { children: "Preparing secure pairing\u2026" })] })] }), _jsx("p", { className: UI_Comp__css.mobile_pairing_note, children: walletConnectStatus === "error" ? "WalletConnect pairing failed. Close and reopen this dialog to try again." : walletConnectStatus === "waiting" ? "Scan with Coinbase Wallet or another compatible EVM wallet, then approve the connection." : "Preparing a WalletConnect pairing QR." })] }))] }), error && _jsx("div", { className: UI_Comp__css.error_message, role: "alert", children: error }), _jsxs("p", { className: UI_Comp__css.panel_note, children: ["Connect your EVM wallet. The bridge continues automatically on ", resolvedTargetChain, "."] })] }) }));
 }
 function BridgeWalletOption({ connector, displayName, imageSource, imageUnavailable, isPending, disabled, onClick, }) {
     const [installed, setInstalled] = useState(!imageUnavailable);
