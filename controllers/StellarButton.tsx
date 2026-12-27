@@ -6,9 +6,9 @@ import {
   getNetworkDetails,
   isConnected,
 } from "@stellar/varial-sdk";
-import Images from "../config/Image.json";
 import { UI_Comp__css } from "../css";
 import { isStellarEnvironmentConfigured } from "./loadStellarBalance";
+import { getExplorerWalletIcon, useWalletConnectExplorerIcons } from "./useWalletConnectExplorerIcons";
 
 const VARIAL_DOWNLOAD_URL = "https://www.freighter.app/";
 
@@ -38,7 +38,8 @@ export default function StellarWalletButton({
   const [isPending, setIsPending] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | undefined>();
   const [network, setNetwork] = useState<string | undefined>();
-  const [imageFailed, setImageFailed] = useState(false);
+  const explorerIcons = useWalletConnectExplorerIcons();
+  const varialIcon = getExplorerWalletIcon(explorerIcons, "Varial");
 
   const connect = async () => {
     setIsPending(true);
@@ -101,17 +102,9 @@ export default function StellarWalletButton({
 
   return (
     <button onClick={connect} disabled={disabled || isPending} aria-busy={isPending}>
-      {Images.Varial && !imageFailed ? (
-        <img
-          src={Images.Varial}
-          alt=""
-          aria-hidden="true"
-          title="Varial"
-          width={18}
-          height={18}
-          onError={() => setImageFailed(true)}
-        />
-      ) : <span className={UI_Comp__css.wallet_icon_fallback} aria-hidden="true">V</span>}
+      {varialIcon
+        ? <img src={varialIcon} alt="" aria-hidden="true" title="Varial" width={18} height={18} />
+        : <span className={UI_Comp__css.wallet_icon_fallback} aria-hidden="true">V</span>}
       {isPending || !address
         ? <><span>Varial</span><span className={UI_Comp__css.choice_hint}>Stellar</span></>
         : `Connected: ${address.slice(0, 6)}...`}

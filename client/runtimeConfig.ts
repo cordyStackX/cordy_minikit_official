@@ -91,7 +91,7 @@ export type SolanaAssetConfig =
 
 export type CordyWalletConfig = {
   walletConnectProjectId?: string;
-  /** Separate WalletConnect project for Stellar/Varial sessions. */
+  /** Optional WalletConnect project override for Stellar/Varial; defaults to walletConnectProjectId. */
   stellarWalletConnectProjectId?: string;
   walletTheme?: "theme-1" | "theme-2";
   /** Prefer post-quantum wallet signing when a supported wallet exposes it. Defaults to false. */

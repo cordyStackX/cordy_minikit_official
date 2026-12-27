@@ -9,6 +9,7 @@ import Images from "../config/Image.json";
 import { UI_Comp__css } from "../css";
 import { isEvmEnvironmentConfigured } from "../config/walletConfig";
 import { getConfiguredEvmAssets, getCordyRuntimeConfig } from "../client/runtimeConfig";
+import { getExplorerWalletIcon, useWalletConnectExplorerIcons } from "./useWalletConnectExplorerIcons";
 import {
   getBridgeWalletSession,
   rejectBridgeWalletSession,
@@ -124,6 +125,7 @@ export default function BridgeEvmWalletModal({
   const resolvedTitle = title
     ?? (source?.networkType === "evm" ? "Connect the source EVM wallet" : "Connect the destination EVM wallet");
   const { connectors, connectAsync } = useConnect();
+  const explorerWalletIcons = useWalletConnectExplorerIcons();
   const [pendingConnector, setPendingConnector] = useState<string>();
   const [error, setError] = useState<string>();
   const [walletConnectUri, setWalletConnectUri] = useState<string>();
@@ -270,8 +272,7 @@ export default function BridgeEvmWalletModal({
         <div className={UI_Comp__css.bridge_wallet_options}>
           {browserConnectors.map((connector) => {
             const isTrustWallet = connector.name.toLowerCase().includes("trust");
-            const imageSource = (Images as Record<string, string>)[connector.name]
-              || (isTrustWallet ? (Images as Record<string, string>)["Trust Wallet"] : undefined);
+            const imageSource = getExplorerWalletIcon(explorerWalletIcons, connector.name);
             const displayName = isTrustWallet ? "Trust Wallet" : connector.name;
             const imageUnavailable = connector.type === "injected"
               && !ALWAYS_AVAILABLE_CONNECTOR_NAMES.has(connector.name)

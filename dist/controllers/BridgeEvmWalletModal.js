@@ -7,6 +7,7 @@ import Images from "../config/Image.json";
 import { UI_Comp__css } from "../css";
 import { isEvmEnvironmentConfigured } from "../config/walletConfig";
 import { getConfiguredEvmAssets, getCordyRuntimeConfig } from "../client/runtimeConfig";
+import { getExplorerWalletIcon, useWalletConnectExplorerIcons } from "./useWalletConnectExplorerIcons";
 import { getBridgeWalletSession, rejectBridgeWalletSession, resolveBridgeWalletSession, subscribeBridgeWalletSession, } from "./bridgeWalletSession";
 const ALWAYS_AVAILABLE_CONNECTOR_NAMES = new Set([
     "WalletConnect",
@@ -85,6 +86,7 @@ export default function BridgeEvmWalletModal({ open: controlledOpen, onClose: co
     const resolvedTitle = title
         ?? (source?.networkType === "evm" ? "Connect the source EVM wallet" : "Connect the destination EVM wallet");
     const { connectors, connectAsync } = useConnect();
+    const explorerWalletIcons = useWalletConnectExplorerIcons();
     const [pendingConnector, setPendingConnector] = useState();
     const [error, setError] = useState();
     const [walletConnectUri, setWalletConnectUri] = useState();
@@ -207,8 +209,7 @@ export default function BridgeEvmWalletModal({ open: controlledOpen, onClose: co
     return (_jsx("div", { className: UI_Comp__css.bridge_modal_container, role: "presentation", onClick: (event) => { if (event.target === event.currentTarget)
             onClose(); }, children: _jsxs("section", { className: UI_Comp__css.bridge_modal, role: "dialog", "aria-modal": "true", "aria-labelledby": "cordy-bridge-wallet-title", children: [_jsxs("div", { className: UI_Comp__css.bridge_modal_header, children: [_jsxs("div", { children: [_jsx("p", { className: UI_Comp__css.eyebrow, children: "CORDY MINIKIT \u00B7 EVM DESTINATION" }), _jsx("h2", { id: "cordy-bridge-wallet-title", children: resolvedTitle })] }), _jsx("button", { className: UI_Comp__css.close_button, type: "button", onClick: onClose, "aria-label": "Close EVM wallet connection dialog", children: "\u00D7" })] }), _jsx("p", { className: UI_Comp__css.modal_description, children: description }), _jsx("div", { className: UI_Comp__css.bridge_wallet_options, children: browserConnectors.map((connector) => {
                         const isTrustWallet = connector.name.toLowerCase().includes("trust");
-                        const imageSource = Images[connector.name]
-                            || (isTrustWallet ? Images["Trust Wallet"] : undefined);
+                        const imageSource = getExplorerWalletIcon(explorerWalletIcons, connector.name);
                         const displayName = isTrustWallet ? "Trust Wallet" : connector.name;
                         const imageUnavailable = connector.type === "injected"
                             && !ALWAYS_AVAILABLE_CONNECTOR_NAMES.has(connector.name)

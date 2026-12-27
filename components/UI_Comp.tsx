@@ -13,13 +13,14 @@ import { useCallback, useState, useEffect, useRef } from "react";
 import { getCordyRuntimeConfig, isCordyWalletEnabled } from "../client/runtimeConfig";
 import { cordy_balance } from "../client/transfer";
 import { useSolanaWallet } from "../wagmi__providers";
-import { disconnectPairedStellarMobileWallet, useMobileWalletPairing } from "../controllers/useMobileWalletPairing";
+import { disconnectPairedStellarMobileWallet, getPairedStellarMobileAddress, MOBILE_STELLAR_PAIRING_EVENT, useMobileWalletPairing } from "../controllers/useMobileWalletPairing";
 import { QRCodeSVG } from "qrcode.react";
 import type { Connector } from "wagmi";
 import { isEvmEnvironmentConfigured } from "../config/walletConfig";
 import pkg from "../package.json";
 import links from "../config/links.json";
 import Images from "../config/Image.json";
+import { getExplorerWalletIcon, useWalletConnectExplorerIcons } from "../controllers/useWalletConnectExplorerIcons";
 const ACTIVE_WALLET_SESSION_KEY = "cordy_minikit_active_wallet_session";
 const SIGN_IN_TIMEOUT_MS = 2 * 60 * 1000;
 
@@ -37,6 +38,7 @@ const walletRoutes: { id: WalletRoute; title: string; subtitle: string; icon: st
 
 const recommendedEvmWallets = [
   { name: "MetaMask", subtitle: "The leading self-custody wallet for Ethereum & L2s", url: "https://metamask.io/download/", iconKey: "MetaMask", badge: "Most Popular" },
+  { name: "Phantom (EVM)", subtitle: "Use Phantom for Ethereum and EVM networks", url: links.Phantom_Download, iconKey: "Phantom", badge: "Multi-chain" },
   { name: "Coinbase Wallet", subtitle: "Beginner-friendly wallet with seamless multi-chain access", url: "https://www.coinbase.com/wallet/downloads", iconKey: "Coinbase Wallet", badge: "Easy Setup" },
   { name: "Trust Wallet", subtitle: "Trusted mobile & browser wallet for 100+ blockchains", url: "https://trustwallet.com/download", iconKey: "Trust Wallet", badge: "Mobile & Web" },
 ];
@@ -71,13 +73,14 @@ export default function UI_Comp() {
   const { stellarWallet, setStellarWallet } = useStellarWallet();
   const { wallets: solanaWallets, connected: solanaConnected, address: solanaAddress, disconnect: disconnectSolanaWallet, signIn: solanaSignIn } = useSolanaWallet();
   const phantomWallet = solanaWallets.find((wallet) => wallet.name.toLowerCase().includes("phantom"));
-  const { isConnected, address, chain } = useAccount();
+  const { isConnected, address, chain, connector } = useAccount();
   const { connectAsync, connectors } = useConnect();
   const walletConnectAvailable = connectors.some((connector) => connector.name.toLowerCase().includes("walletconnect"));
   const { signMessageAsync } = useSignMessage();
   const router = useRouter();
   const pathname = usePathname();
   const [loading, setLoading] = useState(false);
+  const [walletConnectButtonPending, setWalletConnectButtonPending] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | undefined>();
   const [balance, setBalance] = useState("");
   const [symbol, setSymbol] = useState("");
@@ -111,6 +114,8 @@ export default function UI_Comp() {
   const stellarEnabled = isCordyWalletEnabled("stellar");
   const solanaEnabled = isCordyWalletEnabled("solana");
   const walletTheme = getCordyRuntimeConfig()?.walletTheme ?? "theme-1";
+  const explorerWalletIcons = useWalletConnectExplorerIcons();
+  const walletIcon = (name: string) => getExplorerWalletIcon(explorerWalletIcons, name);
   const enabledWalletRoutes = walletRoutes.flatMap((route) => {
     if (route.id === "evm") return evmEnabled ? [route] : [];
     if (!stellarEnabled && !solanaEnabled) return [];
@@ -127,6 +132,8 @@ export default function UI_Comp() {
   const solanaOnlyLayout = !themeTwo && activeRoute === "non-evm" && solanaEnabled && !stellarEnabled;
   const mobilePairingEnabled = activeRoute === "non-evm" && stellarEnabled && !loading && !stellarLoading;
   const mobilePairing = useMobileWalletPairing(mobilePairingEnabled, !isCompactViewport);
+  const walletConnectPending = (activeRoute === "evm" && (walletConnectStatus === "starting" || walletConnectStatus === "waiting"))
+    || (activeRoute === "non-evm" && (mobilePairing.state === "starting" || mobilePairing.state === "waiting"));
   const activeWalletKey = typeof window !== "undefined" ? window.localStorage.getItem(ACTIVE_WALLET_SESSION_KEY) : null;
   const mobileStellarConnected = stellarEnabled && mobilePairing.state === "paired" && Boolean(mobilePairing.address);
   const isSolana = solanaConnected && (activeWalletKey === "solana" || (!isConnected && !stellarWallet.address));
@@ -141,6 +148,26 @@ export default function UI_Comp() {
   }, []);
 
   useEffect(() => {
+    const resetMobileStellarSignIn = () => {
+      if (getPairedStellarMobileAddress()) return;
+      signingAttemptGeneration.current += 1;
+      signingAttempt.current = null;
+      mobileAutoSignInAddress.current = null;
+      mobileSep10AttemptAddress.current = null;
+      if (signInTimeoutRef.current !== null) {
+        window.clearTimeout(signInTimeoutRef.current);
+        signInTimeoutRef.current = null;
+      }
+      setSignInPending(false);
+      setRedirecting(false);
+      setAuthError(undefined);
+      setStellarError(undefined);
+    };
+    window.addEventListener(MOBILE_STELLAR_PAIRING_EVENT, resetMobileStellarSignIn);
+    return () => window.removeEventListener(MOBILE_STELLAR_PAIRING_EVENT, resetMobileStellarSignIn);
+  }, []);
+
+  useEffect(() => {
     if (!mobilePairingEnabled || mobilePairing.state !== "paired" || !mobilePairing.address) {
       mobileAutoSignInAddress.current = null;
       mobileSep10AttemptAddress.current = null;
@@ -149,8 +176,8 @@ export default function UI_Comp() {
     window.localStorage.setItem(ACTIVE_WALLET_SESSION_KEY, "stellar");
     if (mobileAutoSignInAddress.current === mobilePairing.address) return;
     mobileAutoSignInAddress.current = mobilePairing.address;
-    if (!consSession) openModal({ consSession: true, navigate });
-  }, [activeRoute, consSession, mobilePairing.address, mobilePairing.state, mobilePairingEnabled, navigate, openModal]);
+    if (!consSession) closeModal();
+  }, [activeRoute, closeModal, consSession, mobilePairing.address, mobilePairing.state, mobilePairingEnabled]);
 
   useEffect(() => {
     if (themeTwo || activeRoute !== "non-evm" || mobilePairing.state !== "error") return;
@@ -167,17 +194,17 @@ export default function UI_Comp() {
     }
   }, []);
 
-  const stopWalletConnect = useCallback(() => {
+  const stopWalletConnect = useCallback((): Promise<void> => {
     clearWalletConnectTimeout();
     const attempt = walletConnectAttempt.current;
-    if (!attempt) return;
+    if (!attempt) return Promise.resolve();
     attempt.cancelled = true;
     walletConnectAttempt.current = null;
     attempt.connector.emitter.off("message", attempt.onMessage);
     setWalletConnectUri(undefined);
     setWalletConnectStatus("cancelled");
     setWalletConnectError(undefined);
-    void attempt.connector.disconnect().catch(() => undefined);
+    return attempt.connector.disconnect().catch(() => undefined);
   }, [clearWalletConnectTimeout]);
 
   const dismissWalletModal = useCallback(() => {
@@ -236,6 +263,7 @@ export default function UI_Comp() {
       setWalletConnectStatus("error");
       setWalletConnectError("WalletConnect pairing timed out. Tap retry to try again.");
       void connector.disconnect().catch(() => undefined);
+      window.setTimeout(() => window.location.reload(), 0);
     }, 15_000);
     console.log("[evm] WalletConnect connect requested; wagmi initializes its Core here if needed");
     void connectAsync({ connector }).then(() => {
@@ -258,7 +286,7 @@ export default function UI_Comp() {
   }, [clearWalletConnectTimeout, connectAsync, connectors, stopWalletConnect]);
 
   useEffect(() => {
-    if (activeRoute !== "evm" || isConnected || isCompactViewport) {
+    if (activeRoute !== "evm" || isConnected || isCompactViewport || loading) {
       if (isCompactViewport && walletConnectAttempt.current) stopWalletConnect();
       walletConnectAutoStarted.current = false;
       return;
@@ -266,13 +294,13 @@ export default function UI_Comp() {
     if (walletConnectAutoStarted.current) return;
     walletConnectAutoStarted.current = true;
     startWalletConnect();
-  }, [activeRoute, isCompactViewport, isConnected, startWalletConnect, stopWalletConnect]);
+  }, [activeRoute, isCompactViewport, isConnected, loading, startWalletConnect, stopWalletConnect]);
 
   const prepareFreshWalletConnection = async () => {
     if (walletResetInProgress.current) throw new Error("Wallet reset is already in progress.");
     walletResetInProgress.current = true;
-    stopWalletConnect();
     try {
+      await stopWalletConnect();
       if (!(await disconnectAll(false))) {
         throw new Error("Could not disconnect all existing wallets. Please disconnect them in their wallet apps, then try again.");
       }
@@ -310,6 +338,7 @@ export default function UI_Comp() {
     const evmAddress = address;
     const evmChain = chain;
     if ((!useStellar && !useSolana && (!isConnected || !evmAddress || !evmChain)) || (useStellar && !stellarQrPreferred && !stellarWallet.network)) return;
+    if (!useStellar && !useSolana && connector?.name?.toLowerCase().includes("walletconnect") && walletConnectStatus !== "idle") return;
     const account = useStellar ? stellarAddress! : useSolana ? solanaAddress! : evmAddress!;
     const attemptKey = `${useStellar ? "stellar" : useSolana ? "solana" : "evm"}:${account}`;
     if (stellarQrPreferred && mobileSep10AttemptAddress.current === account) return;
@@ -637,6 +666,7 @@ export default function UI_Comp() {
       stopWalletConnect();
       walletConnectAutoStarted.current = false;
     }
+    setLoading(false);
     setErrorMsg(undefined);
     setStellarError(undefined);
     setSelectedRoute(route);
@@ -693,25 +723,25 @@ export default function UI_Comp() {
                 <div className={UI_Comp__css.get_wallet_pillars} aria-hidden="true">
                   <div className={`${UI_Comp__css.get_wallet_pillar} ${UI_Comp__css.pillar_metamask}`}>
                     <span className={UI_Comp__css.pillar_icon}>
-                      <img src={(Images as Record<string, string>).MetaMask} alt="" width={34} height={34} />
+                      {walletIcon("MetaMask") ? <img src={walletIcon("MetaMask")} alt="" width={34} height={34} /> : <span className={UI_Comp__css.wallet_icon_fallback}>M</span>}
                     </span>
                   </div>
                   <div className={`${UI_Comp__css.get_wallet_pillar} ${UI_Comp__css.pillar_phantom}`}>
                     <span className={UI_Comp__css.pillar_icon}>
-                      <img src={(Images as Record<string, string>).Phantom} alt="" width={34} height={34} />
+                      {walletIcon("Phantom") ? <img src={walletIcon("Phantom")} alt="" width={34} height={34} /> : <span className={UI_Comp__css.wallet_icon_fallback}>P</span>}
                     </span>
                   </div>
                   <div className={`${UI_Comp__css.get_wallet_pillar} ${UI_Comp__css.pillar_coinbase}`}>
                     <span className={UI_Comp__css.pillar_icon}>
-                      <img src={(Images as Record<string, string>)["Coinbase Wallet"]} alt="" width={34} height={34} />
+                      {walletIcon("Coinbase Wallet") ? <img src={walletIcon("Coinbase Wallet")} alt="" width={34} height={34} /> : <span className={UI_Comp__css.wallet_icon_fallback}>C</span>}
                     </span>
                   </div>
                   <div className={`${UI_Comp__css.get_wallet_pillar} ${UI_Comp__css.pillar_more}`}>
                     <span className={UI_Comp__css.pillar_icon_grid}>
-                      <img src={(Images as Record<string, string>)["Trust Wallet"]} alt="" width={16} height={16} />
+                      {walletIcon("Trust Wallet") ? <img src={walletIcon("Trust Wallet")} alt="" width={16} height={16} /> : <span className={UI_Comp__css.wallet_icon_fallback}>T</span>}
                       <img src={(Images as Record<string, string>).WalletConnect} alt="" width={16} height={16} />
-                      <img src={(Images as Record<string, string>).Varial} alt="" width={16} height={16} />
-                      <img src={(Images as Record<string, string>).Phantom} alt="" width={16} height={16} />
+                      {walletIcon("Varial") ? <img src={walletIcon("Varial")} alt="" width={16} height={16} /> : <span className={UI_Comp__css.wallet_icon_fallback}>V</span>}
+                      {walletIcon("Phantom") ? <img src={walletIcon("Phantom")} alt="" width={16} height={16} /> : <span className={UI_Comp__css.wallet_icon_fallback}>P</span>}
                     </span>
                   </div>
                 </div>
@@ -731,7 +761,7 @@ export default function UI_Comp() {
                   <p className={UI_Comp__css.panel_label}>POPULAR EVM WALLETS</p>
                   <div className={UI_Comp__css.get_wallet_grid}>
                     {recommendedEvmWallets.map((wallet) => {
-                      const icon = (Images as Record<string, string>)[wallet.iconKey];
+                      const icon = walletIcon(wallet.iconKey);
                       return (
                         <a key={wallet.name} className={UI_Comp__css.get_wallet_card} href={wallet.url} target="_blank" rel="noreferrer">
                           <span className={UI_Comp__css.get_wallet_icon}>
@@ -756,7 +786,7 @@ export default function UI_Comp() {
                     {recommendedNonEvmWallets
                       .filter((wallet) => (wallet.network === "Stellar" ? stellarEnabled : solanaEnabled))
                       .map((wallet) => {
-                        const icon = (Images as Record<string, string>)[wallet.iconKey];
+                        const icon = walletIcon(wallet.iconKey);
                         return (
                           <a key={wallet.name} className={UI_Comp__css.get_wallet_card} href={wallet.url} target="_blank" rel="noreferrer">
                             <span className={UI_Comp__css.get_wallet_icon}>
@@ -803,8 +833,7 @@ export default function UI_Comp() {
           />
         </label>}
 
-        {(loading || stellarLoading) && <div className={UI_Comp__css.loading_notice} role="status"><span className={UI_Comp__css.spinner} /> Waiting for wallet approval…</div>}
-
+        {(loading || stellarLoading || (isCompactViewport && walletConnectPending)) && <div className={UI_Comp__css.loading_notice} role="status"><span className={UI_Comp__css.spinner} />{isCompactViewport && activeRoute === "non-evm" && mobilePairing.state === "starting" ? "Opening WalletConnect…" : isCompactViewport && activeRoute === "non-evm" && mobilePairing.state === "waiting" ? "Waiting for Varial Mobile…" : isCompactViewport && activeRoute === "evm" && walletConnectStatus === "starting" ? "Preparing WalletConnect…" : "Waiting for wallet approval…"}</div>}
         {!activeRoute ? (
           <div className={UI_Comp__css.wallet_choices} role="group" aria-label="Wallet connection options">
             <p className={UI_Comp__css.panel_note}>No wallet families are enabled. Enable EVM, Stellar, or Solana in the Cordy wallet configuration.</p>
@@ -819,6 +848,8 @@ export default function UI_Comp() {
                     {!themeTwo && isCompactViewport && <WalletButton
                       connectorGroup="walletconnect"
                       disabled={loading}
+                      onWalletConnectPendingChange={setWalletConnectButtonPending}
+                      onWalletConnectCancelled={() => window.location.reload()}
                       onBeforeConnect={prepareFreshWalletConnection}
                       onStatusChange={({ isPending, error }: { isPending: boolean; error?: string }) => { setLoading(isPending); setErrorMsg(error); }}
                     />}
@@ -827,6 +858,8 @@ export default function UI_Comp() {
                       searchTerm={themeTwo ? walletSearch : undefined}
                       hideCoinbaseWallet={isCompactViewport && walletConnectAvailable}
                       disabled={loading}
+                      onWalletConnectPendingChange={setWalletConnectButtonPending}
+                      onWalletConnectCancelled={() => window.location.reload()}
                       onBeforeConnect={prepareFreshWalletConnection}
                       onStatusChange={({ isPending, error }: { isPending: boolean; error?: string }) => { setLoading(isPending); setErrorMsg(error); }}
                     />
@@ -836,7 +869,7 @@ export default function UI_Comp() {
                   {showStellarWallet && <section className={UI_Comp__css.wallet_group}>
                     <p className={UI_Comp__css.panel_label}>STELLAR WALLETS</p>
                     <div className={UI_Comp__css.wallet_options}>
-                      <StellarWalletButton
+                      {!isCompactViewport && <StellarWalletButton
                         disabled={loading || stellarLoading}
                         onBeforeConnect={prepareFreshWalletConnection}
                         onConnect={(accountId) => {
@@ -856,14 +889,19 @@ export default function UI_Comp() {
                           }
                           if (network) setStellarWallet((current) => ({ ...current, network }));
                         }}
-                      />
+                      />}
                       {isCompactViewport && <button
                         type="button"
                         className={UI_Comp__css.stellar_mobile_connect_button}
                         disabled={mobilePairing.state === "starting" || mobilePairing.state === "waiting" || mobilePairing.state === "paired"}
+                        aria-busy={mobilePairing.state === "starting" || mobilePairing.state === "waiting"}
                         onClick={mobilePairing.connect}
                       >
-                        {mobilePairing.state === "paired" ? "Varial Mobile connected" : mobilePairing.state === "starting" ? "Opening Varial…" : mobilePairing.state === "waiting" ? "Choose Varial in WalletConnect" : mobilePairing.state === "error" ? "Try Varial Mobile again" : "Connect with Varial Mobile"}
+                        <img src={Images.WalletConnect} alt="" aria-hidden="true" width={18} height={18} />
+                        <span className={UI_Comp__css.wallet_option_identity}>
+                          <span>WalletConnect</span>
+                          <span className={UI_Comp__css.choice_hint}>Stellar</span>
+                        </span>
                       </button>}
                     </div>
                     <p className={UI_Comp__css.panel_note}>{isCompactViewport ? "Tap to open WalletConnect, then choose Varial to connect this phone." : "Connect with the Varial browser extension."}</p>
@@ -871,11 +909,11 @@ export default function UI_Comp() {
                   {(showPhantomWallet || filteredSolanaWallets.length > 0) && <section className={UI_Comp__css.wallet_group}>
                     <p className={UI_Comp__css.panel_label}>SOLANA WALLETS</p>
                     <div className={UI_Comp__css.wallet_options}>
-                      {phantomWallet && showPhantomWallet
+                          {phantomWallet && showPhantomWallet
                         ? <SolanaWalletButton wallet={phantomWallet} disabled={loading || stellarLoading} onBeforeConnect={prepareFreshWalletConnection} onStatusChange={({ isPending, error }) => { setLoading(isPending); setErrorMsg(error); }} />
                         : !phantomWallet && showPhantomWallet ? <a className={UI_Comp__css.wallet_install_link} href={links.Phantom_Download} target="_blank" rel="noreferrer">
-                            <img src={Images.Phantom} alt="" aria-hidden="true" width={18} height={18} />
-                            Phantom <span className={UI_Comp__css.choice_hint}>Solana</span>
+                            {walletIcon("Phantom") ? <img src={walletIcon("Phantom")} alt="" aria-hidden="true" width={18} height={18} /> : <span className={UI_Comp__css.wallet_icon_fallback} aria-hidden="true">P</span>}
+                            <span className={UI_Comp__css.wallet_option_identity}><span>Phantom</span><span className={UI_Comp__css.choice_hint}>Solana</span></span>
                           </a> : null}
                       {filteredSolanaWallets.map((wallet) => <SolanaWalletButton key={wallet.name} wallet={wallet} disabled={loading || stellarLoading} onBeforeConnect={prepareFreshWalletConnection} onStatusChange={({ isPending, error }) => { setLoading(isPending); setErrorMsg(error); }} />)}
                     </div>
@@ -898,11 +936,11 @@ export default function UI_Comp() {
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4.9 9A7.5 7.5 0 0 1 18 6l2 2M4 17v-5h5m10.1 3A7.5 7.5 0 0 1 6 18l-2-2" /></svg>
                     </button>}
                   </div>
-                  <p className={UI_Comp__css.mobile_pairing_note}>{walletConnectStatus === "error" ? walletConnectError : walletConnectStatus === "cancelled" ? "Pairing cancelled." : walletConnectStatus === "waiting" ? "Scan with Coinbase Wallet or another compatible EVM wallet, then approve the connection." : "Preparing a WalletConnect pairing QR."}</p>
+                  <p className={UI_Comp__css.mobile_pairing_note}>{walletConnectStatus === "error" ? walletConnectError : walletConnectStatus === "cancelled" ? "Pairing cancelled." : walletConnectStatus === "waiting" ? "QR ready. Scan with EVM Wallets Mobile." : "Preparing a WalletConnect Mobile pairing QR."}</p>
                 </aside>}
                 {activeRoute === "non-evm" && stellarEnabled && !isCompactViewport && <aside className={UI_Comp__css.mobile_pairing_panel} aria-label="Stellar mobile pairing">
                   <div className={UI_Comp__css.mobile_pairing_identity}>
-                    <img className={UI_Comp__css.mobile_pairing_mark} src={Images.Varial} alt="" aria-hidden="true" />
+                    {walletIcon("Varial") ? <img className={UI_Comp__css.mobile_pairing_mark} src={walletIcon("Varial")} alt="" aria-hidden="true" /> : <span className={`${UI_Comp__css.mobile_pairing_mark} ${UI_Comp__css.wallet_icon_fallback}`} aria-hidden="true">V</span>}
                     <div><strong>Varial Mobile</strong><span>{mobilePairing.state === "paired" ? "Wallet paired" : "Scan to connect from your phone"}</span></div>
                   </div>
                   <div className={UI_Comp__css.mobile_qr_preview} aria-label="Stellar mobile wallet pairing QR code">

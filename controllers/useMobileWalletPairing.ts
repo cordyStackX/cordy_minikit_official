@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getCordyRuntimeConfig } from "../client/runtimeConfig";
 
 type StellarWalletConnectSdk = typeof import("@creit.tech/stellar-wallets-kit/modules/wallet-connect");
@@ -8,6 +8,7 @@ type StellarWalletConnectModule = InstanceType<StellarWalletConnectSdk["WalletCo
 let stellarWalletConnectModule: StellarWalletConnectModule | null = null;
 let stellarWalletConnectProjectId: string | null = null;
 let stellarWalletConnectAppKitOpen: StellarWalletConnectModule["modal"]["open"] | null = null;
+let stellarPairingReloadTimer: ReturnType<typeof setTimeout> | null = null;
 type PairedStellarMobileSession = {
   module: StellarWalletConnectModule;
   topic: string;
@@ -69,13 +70,27 @@ export async function disconnectPairedStellarMobileWallet(): Promise<void> {
 
 export type MobilePairingState = "idle" | "starting" | "waiting" | "paired" | "error";
 
+async function fetchVarialWalletId(projectId: string): Promise<string | undefined> {
+  try {
+    const response = await fetch(`https://explorer-api.walletconnect.com/v3/wallets?projectId=${encodeURIComponent(projectId)}&search=Varial`);
+    if (!response.ok) return undefined;
+    const data = await response.json() as { listings?: Record<string, { id?: string; name?: string }> };
+    const entries = Object.values(data.listings ?? {});
+    const exact = entries.find((entry) => entry.name?.trim().toLowerCase() === "varial");
+    return exact?.id ?? entries[0]?.id;
+  } catch {
+    return undefined;
+  }
+}
+
 export function useMobileWalletPairing(enabled: boolean, autoStart = true) {
-  const [state, setState] = useState<MobilePairingState>("idle");
+  const [state, setState] = useState<MobilePairingState>(() => getPairedStellarMobileAddress() ? "paired" : "idle");
   const [qrImage, setQrImage] = useState<string>();
   const [pairingUri, setPairingUri] = useState<string>();
-  const [address, setAddress] = useState<string>();
+  const [address, setAddress] = useState<string | undefined>(() => getPairedStellarMobileAddress() ?? undefined);
   const [error, setError] = useState<string>();
   const [startRequest, setStartRequest] = useState(0);
+  const pairingGeneration = useRef(0);
   const signStellarChallenge = useCallback(async (xdr: string, networkPassphrase: string) => {
     const paired = pairedStellarMobileSession;
     if (!paired) throw new Error("The Stellar mobile wallet session is not ready to sign.");
@@ -85,7 +100,23 @@ export function useMobileWalletPairing(enabled: boolean, autoStart = true) {
   }, []);
 
   useEffect(() => {
+    const resetAfterDisconnect = () => {
+      if (getPairedStellarMobileAddress()) return;
+      pairingGeneration.current += 1;
+      setState("idle");
+      setQrImage(undefined);
+      setPairingUri(undefined);
+      setAddress(undefined);
+      setError(undefined);
+      if (!autoStart) setStartRequest(0);
+    };
+    window.addEventListener(MOBILE_STELLAR_PAIRING_EVENT, resetAfterDisconnect);
+    return () => window.removeEventListener(MOBILE_STELLAR_PAIRING_EVENT, resetAfterDisconnect);
+  }, [autoStart]);
+
+  useEffect(() => {
     let active = true;
+    const generation = ++pairingGeneration.current;
     let dispose: (() => void) | undefined;
     let imageUrl: string | undefined;
     const setImage = (blob: Blob | Buffer) => {
@@ -95,21 +126,28 @@ export function useMobileWalletPairing(enabled: boolean, autoStart = true) {
       setQrImage(imageUrl);
     };
 
+    const existingPairedAddress = getPairedStellarMobileAddress();
+    if (enabled && existingPairedAddress && startRequest === 0) {
+      setAddress(existingPairedAddress);
+      setState("paired");
+      return () => { active = false; };
+    }
+
     setQrImage(undefined);
     setPairingUri(undefined);
     setAddress(undefined);
     setError(undefined);
     if (!enabled || (!autoStart && startRequest === 0)) {
       setState("idle");
+      if (!enabled && !autoStart && startRequest !== 0) setStartRequest(0);
       return () => { active = false; };
     }
 
     setState("starting");
     const start = async () => {
       const config = getCordyRuntimeConfig();
-      const projectId = config?.stellarWalletConnectProjectId;
-      if (!projectId) throw new Error("Add a separate stellarWalletConnectProjectId to the Cordy config to enable Stellar mobile pairing.");
-      if (projectId === config?.walletConnectProjectId) throw new Error("Use a separate WalletConnect project ID for Stellar and EVM.");
+      const projectId = config?.stellarWalletConnectProjectId ?? config?.walletConnectProjectId;
+      if (!projectId) throw new Error("Add walletConnectProjectId or stellarWalletConnectProjectId to the Cordy config to enable Stellar mobile pairing.");
       const [{ WalletConnectModule, WalletConnectTargetChain }] = await Promise.all([
         import("@creit.tech/stellar-wallets-kit/modules/wallet-connect"),
       ]);
@@ -122,6 +160,7 @@ export function useMobileWalletPairing(enabled: boolean, autoStart = true) {
       }
       if (!stellarWalletConnectModule) {
         console.log("[stellar] creating WalletConnectModule and isolated Core");
+        const varialWalletId = await fetchVarialWalletId(projectId);
         stellarWalletConnectModule = new WalletConnectModule({
           projectId,
           allowedChains: [targetChain],
@@ -132,6 +171,15 @@ export function useMobileWalletPairing(enabled: boolean, autoStart = true) {
             icons: [],
           },
           signClientOptions: { projectId, customStoragePrefix: "cordy-stellar-walletconnect" },
+          ...(varialWalletId
+            ? {
+                appKitOptions: {
+                  includeWalletIds: [varialWalletId],
+                  featuredWalletIds: [varialWalletId],
+                  allWallets: "HIDE",
+                } as unknown as ConstructorParameters<typeof WalletConnectModule>[0]["appKitOptions"],
+              }
+            : {}),
         });
         stellarWalletConnectAppKitOpen = stellarWalletConnectModule.modal.open.bind(stellarWalletConnectModule.modal);
         stellarWalletConnectProjectId = projectId;
@@ -144,8 +192,13 @@ export function useMobileWalletPairing(enabled: boolean, autoStart = true) {
       module.wcParams.allowedChains = [targetChain];
       let connectedTopic: string | undefined;
       let mobilePickerOpened = false;
+      let sessionApproved = false;
       const openMobileWalletPicker: typeof module.modal.open = (...args) => {
         mobilePickerOpened = true;
+        if (stellarPairingReloadTimer !== null) {
+          clearTimeout(stellarPairingReloadTimer);
+          stellarPairingReloadTimer = null;
+        }
         if (active) setState("waiting");
         return appKitOpen(...args);
       };
@@ -156,10 +209,24 @@ export function useMobileWalletPairing(enabled: boolean, autoStart = true) {
       }
       if (!active) { module.modal.close(); return; }
       if (!(await module.isAvailable())) throw new Error("Stellar WalletConnect could not initialize.");
+      const unsubscribeModalState = module.modal.subscribeState(({ open }) => {
+        if (open || !mobilePickerOpened || sessionApproved || !active) return;
+        mobilePickerOpened = false;
+        setPairingUri(undefined);
+        setQrImage(undefined);
+        setError(undefined);
+        setState("idle");
+        if (stellarPairingReloadTimer !== null) {
+          clearTimeout(stellarPairingReloadTimer);
+          stellarPairingReloadTimer = null;
+        }
+        window.location.reload();
+      });
       // Use the same responsive decision as the wallet UI. Desktop stays on
       // Cordy's embedded QR; only phone layout opens the WalletConnect picker.
       module.modal.open = autoStart ? suppressDesktopPicker : openMobileWalletPicker;
       dispose = () => {
+        unsubscribeModalState();
         module.modal.open = appKitOpen;
         module.modal.close();
       };
@@ -194,6 +261,7 @@ export function useMobileWalletPairing(enabled: boolean, autoStart = true) {
           }
         }
         session = await connection.approval();
+        sessionApproved = true;
       }
       const accountEntry = session.namespaces.stellar?.accounts?.find((entry) => entry.startsWith(`${targetChain}:`));
       const accountParts = accountEntry?.split(":");
@@ -201,7 +269,7 @@ export function useMobileWalletPairing(enabled: boolean, autoStart = true) {
       if (!account) throw new Error("The Stellar wallet approved pairing without a Stellar account.");
       connectedTopic = session.topic;
       if (!connectedTopic) throw new Error("The Stellar wallet session was not registered after pairing.");
-      if (!active) {
+      if (!active || generation !== pairingGeneration.current) {
         if (!existingSession) await module.closeSession(connectedTopic, "Cordy wallet dialog closed");
         return;
       }
@@ -210,17 +278,23 @@ export function useMobileWalletPairing(enabled: boolean, autoStart = true) {
       window.dispatchEvent(new Event(MOBILE_STELLAR_PAIRING_EVENT));
       setPairingUri("");
       setAddress(account);
+      if (stellarPairingReloadTimer !== null) {
+        clearTimeout(stellarPairingReloadTimer);
+        stellarPairingReloadTimer = null;
+      }
       setState("paired");
     };
 
     void start().catch((cause: unknown) => {
-      if (!active) return;
+      if (!active || generation !== pairingGeneration.current) return;
       setError(cause instanceof Error ? cause.message : "Mobile wallet pairing failed.");
       setState("error");
+      if (!autoStart) window.location.reload();
     });
 
     return () => {
       active = false;
+      pairingGeneration.current += 1;
       dispose?.();
       if (imageUrl) URL.revokeObjectURL(imageUrl);
     };
@@ -232,6 +306,12 @@ export function useMobileWalletPairing(enabled: boolean, autoStart = true) {
     address,
     error,
     signStellarChallenge,
-    connect: () => setStartRequest((current) => current + 1),
+    connect: () => {
+      if (stellarPairingReloadTimer !== null) {
+        clearTimeout(stellarPairingReloadTimer);
+        stellarPairingReloadTimer = null;
+      }
+      setStartRequest((current) => current + 1);
+    },
   };
 }

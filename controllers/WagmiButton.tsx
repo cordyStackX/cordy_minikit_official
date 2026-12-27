@@ -1,10 +1,11 @@
 "use client";
 import React, { useEffect } from "react";
-import { useConnect } from "wagmi";
+import { useAccount, useConnect } from "wagmi";
 import type { Connector } from "wagmi";
-import Images from "../config/Image.json";
 import { UI_Comp__css } from "../css";
+import Images from "../config/Image.json";
 import { isEvmEnvironmentConfigured } from "../config/walletConfig";
+import { getExplorerWalletIcon, normalizeWalletName, useWalletConnectExplorerIcons } from "./useWalletConnectExplorerIcons";
 
 const ACTIVE_WALLET_SESSION_KEY = "cordy_minikit_active_wallet_session";
 const ALWAYS_AVAILABLE_CONNECTOR_NAMES = new Set([
@@ -21,6 +22,8 @@ export default function WalletButton({
   searchTerm,
   disabled = false,
   hideCoinbaseWallet = false,
+  onWalletConnectPendingChange,
+  onWalletConnectCancelled,
 }: {
   onStatusChange?: (status: { isPending: boolean; error?: string }) => void;
   onBeforeConnect?: () => void | Promise<void>;
@@ -28,13 +31,27 @@ export default function WalletButton({
   searchTerm?: string;
   disabled?: boolean;
   hideCoinbaseWallet?: boolean;
+  onWalletConnectPendingChange?: (pending: boolean) => void;
+  onWalletConnectCancelled?: () => void;
 }) {
   const { connectors, connectAsync } = useConnect();
+  const { isConnected } = useAccount();
+  const explorerIcons = useWalletConnectExplorerIcons();
+  const isConnectedRef = React.useRef(isConnected);
+  const mountedRef = React.useRef(true);
+  const pendingConnectorRef = React.useRef<Connector | null>(null);
   const [pendingConnector, setPendingConnector] = React.useState<Connector | null>(null);
   const [errorMsg, setErrorMsg] = React.useState<string | undefined>(undefined);
   const [isConnecting, setIsConnecting] = React.useState(false);
   const normalizedSearchTerm = searchTerm?.trim().toLowerCase() ?? "";
+  isConnectedRef.current = isConnected;
+  const seenWalletNames = new Set<string>();
   const visibleConnectors = connectors.filter((connector) => {
+    const normalizedName = connector.name.toLowerCase();
+    if (normalizedName.includes("phantom")) {
+      if (seenWalletNames.has("phantom")) return false;
+      seenWalletNames.add("phantom");
+    }
     if (hideCoinbaseWallet && connector.name.toLowerCase().includes("coinbase")) return false;
     const isWalletConnect = connector.name.toLowerCase().includes("walletconnect");
     const matchesGroup = connectorGroup === "walletconnect"
@@ -47,6 +64,14 @@ export default function WalletButton({
     onStatusChange?.({ isPending: isConnecting, error: errorMsg });
   }, [isConnecting, errorMsg, onStatusChange]);
 
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      pendingConnectorRef.current = null;
+    };
+  }, []);
+
   return (
     <>
       {visibleConnectors.length === 0 && normalizedSearchTerm && <p className={UI_Comp__css.wallet_search_empty} role="status">No wallets match “{searchTerm?.trim()}”.</p>}
@@ -54,21 +79,43 @@ export default function WalletButton({
         <WalletOption
           key={connector.uid}
           connector={connector}
+          explorerIcon={getExplorerWalletIcon(explorerIcons, connector.name)}
           disabled={disabled || isConnecting}
           onClick={async () => {
+            const isWalletConnect = connector.name.toLowerCase().includes("walletconnect");
             setIsConnecting(true);
             setErrorMsg(undefined);
             setPendingConnector(connector);
+            pendingConnectorRef.current = connector;
+            if (isWalletConnect) onWalletConnectPendingChange?.(true);
+            let connectionRequested = false;
+            let connectionTimeout: ReturnType<typeof setTimeout> | undefined;
             try {
               await onBeforeConnect?.();
               if (!isEvmEnvironmentConfigured()) {
                 throw new Error("EVM is not configured. Add an EVM network and at least one asset to the JSON passed to ProvidersClientWrapper.");
               }
-              await connectAsync({ connector });
+              connectionRequested = true;
+              const connection = connectAsync({ connector });
+              if (isWalletConnect) {
+                await Promise.race([
+                  connection,
+                  new Promise<never>((_, reject) => {
+                    connectionTimeout = setTimeout(() => reject(new Error("WalletConnect connection timed out.")), 120_000);
+                  }),
+                ]);
+              } else {
+                await connection;
+              }
+              pendingConnectorRef.current = null;
               if (typeof window !== "undefined") window.localStorage.setItem(ACTIVE_WALLET_SESSION_KEY, "evm");
             } catch (err) {
               setErrorMsg((err as Error)?.message || "Connection failed");
+              if (isWalletConnect && connectionRequested && mountedRef.current) onWalletConnectCancelled?.();
             } finally {
+              if (connectionTimeout !== undefined) clearTimeout(connectionTimeout);
+              pendingConnectorRef.current = null;
+              if (isWalletConnect) onWalletConnectPendingChange?.(false);
               setIsConnecting(false);
               setPendingConnector(null);
             }
@@ -82,11 +129,13 @@ export default function WalletButton({
 
 function WalletOption({
   connector,
+  explorerIcon,
   disabled,
   onClick,
   isPending,
 }: {
   connector: Connector;
+  explorerIcon?: string;
   disabled: boolean;
   onClick: () => void;
   isPending: boolean;
@@ -94,11 +143,10 @@ function WalletOption({
   const [installed, setInstalled] = React.useState(true);
   const isTrustWallet = connector.name.toLowerCase().includes("trust");
   const isPhantom = connector.name.toLowerCase().includes("phantom");
-  const imageSource = (isPhantom ? (Images as Record<string, string>).Phantom : undefined)
-    || (Images as Record<string, string>)[connector.name]
-    || (isTrustWallet ? (Images as Record<string, string>)["Trust Wallet"] : undefined);
+  const imageSource = explorerIcon || (connector.name === "WalletConnect" ? Images.WalletConnect : undefined);
   const [imageFailed, setImageFailed] = React.useState(false);
-  const displayName = isTrustWallet ? "Trust Wallet" : connector.name;
+  const displayName = isTrustWallet ? "Trust Wallet" : isPhantom ? "Phantom" : connector.name;
+  const walletName = isTrustWallet ? "Trust Wallet" : connector.name === "WalletConnect" ? "WalletConnect" : isPhantom ? "Phantom" : !installed ? `${connector.name} (Not installed)` : connector.name;
   const fallbackInitial = displayName.trim().charAt(0).toUpperCase() || "?";
 
   useEffect(() => {
@@ -120,7 +168,10 @@ function WalletOption({
       {imageSource && !imageFailed
         ? <img src={imageSource} alt="" aria-hidden="true" title={displayName} width={23} height={23} onError={() => setImageFailed(true)} />
         : <span className={UI_Comp__css.wallet_icon_fallback} aria-hidden="true">{fallbackInitial}</span>}
-      {isTrustWallet ? "Trust Wallet" : connector.name === "WalletConnect" ? "WalletConnect" : !installed ? `${connector.name} (Not installed)` : connector.name}
+      <span className={UI_Comp__css.wallet_option_identity}>
+        <span>{walletName}</span>
+        <span className={UI_Comp__css.choice_hint}>EVM</span>
+      </span>
     </button>
   );
 }

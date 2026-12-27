@@ -22,6 +22,17 @@ These changes are in the upcoming 3.6.0 release and have not been published yet.
 - Stellar mobile pairing now waits for a user tap and opens WalletConnect's wallet picker so users can select Varial on the same phone. Desktop pairing uses a direct SignClient request and Cordy's embedded QR, avoiding the extra AppKit popup.
 - The wallet picker now hides all Solana wallet options when `wallets.solana` is set to `false`, including wallets discovered through Wallet Standard.
 - The single-family Solana wallet picker now uses a centered, narrower dialog without an empty pairing column.
+- Stellar WalletConnect now falls back to the shared `walletConnectProjectId`; `stellarWalletConnectProjectId` remains available as an optional override. EVM and Stellar still keep separate sessions and storage.
+- Added Phantom as an EVM browser wallet and labeled its EVM and Solana choices separately.
+- Styled Phantom's EVM and Solana network labels as the same compact badges used by the other wallet choices.
+- Added EVM badges to EVM wallet choices and moved network badges beneath wallet names in compact layouts.
+- Aligned the mobile Stellar WalletConnect option with the other wallet tiles in the wallet gallery.
+- EVM and Varial wallet tiles load available logos from WalletConnect Explorer; Solana uses wallet-provided icons first. Missing logos use enlarged letter fallbacks, so provider icons no longer need to be bundled with the SDK.
+- Compact Stellar wallet selection now opens Varial through WalletConnect instead of presenting the desktop extension action, and external Stellar disconnects clear stale pairing and sign-in progress state.
+- Stellar WalletConnect Mobile now reloads immediately when the WalletConnect modal is closed or cancelled before approval, matching the EVM behavior. Closing the Cordy Minikit wallet dialog itself no longer triggers a page reload.
+- Stellar WalletConnect Mobile now restricts the Reown AppKit modal to Varial only (looking up Varial's Explorer ID and hiding the other wallets).
+- Added `border-radius` directly to the wallet icon images inside the **Get a Wallet** showcase and directory cards.
+- Restored the top loading status banner for browser extension wallet connections on desktop while keeping WalletConnect QR pairing status hidden on desktop.
 
 
 ## [3.5.9] - 2026-12-24
@@ -168,7 +179,7 @@ These changes are in the upcoming 3.6.0 release and have not been published yet.
 - Added composable provider configuration for unified assets or separate wallet, EVM, Non-EVM, and bridge config objects.
 - Added Theme 2, a bottom-anchored wallet sheet with EVM and Non-EVM navigation that follows the existing light/dark palette.
 - Added Theme 1 Stellar mobile QR pairing through WalletConnect. After Varial pairs, Cordy automatically requests a SEP-10 challenge signature and verifies the signed XDR on the server.
-- Reused one lazily initialized Stellar WalletConnect module while keeping Stellar and EVM WalletConnect sessions isolated with a separate `stellarWalletConnectProjectId` and Stellar storage prefix.
+- Reused one lazily initialized Stellar WalletConnect module while keeping Stellar and EVM WalletConnect sessions isolated with a dedicated Stellar storage prefix.
 - Added a Theme 1 WalletConnect QR panel. Selecting EVM starts pairing and displays a locally rendered QR with pending, retry, and scan-instruction states; Theme 2 keeps the WalletConnect modal.
 - Added `@tuwaio/pulsar-evm` (`evmTracker`) and `@tuwaio/pulsar-solana` (`solanaTrackerForStore`) tracking for EVM and Solana transfers, swaps, custom EVM bridge deposits, and CCTP burns/mints.
 - Added persisted EVM and Solana transaction history via `@tuwaio/pulsar-core` (`createPulsarStore` + `pulsarEvmAdapter` + `pulsarSolanaAdapter`), exposed as `cordy.tx_history()` and `cordy.tx_clearHistory()`.
@@ -206,7 +217,7 @@ These changes are in the upcoming 3.6.0 release and have not been published yet.
 
 - Solana CCTP bridges are configured for Devnet ↔ Sepolia and Mainnet ↔ Ethereum Mainnet. Solana swaps support Mainnet through Jupiter and configured Devnet Orca pools; Solana Testnet has no configured route.
 - Stellar QR sign-in uses the connected WalletConnect session to sign Cordy's existing SEP-10 challenge, then sends the signed XDR to the existing server-side verifier. Varial Mobile signing and the authenticated Stellar dashboard session were confirmed on the deployed demo.
-- Apps that enable both EVM and Stellar WalletConnect must configure different project IDs with `walletConnectProjectId` and `stellarWalletConnectProjectId`.
+- EVM and Stellar may share `walletConnectProjectId`; `stellarWalletConnectProjectId` is an optional override when separate WalletConnect projects are desired.
 - Solana mobile QR pairing is not included because the available MobileConnect flow only returns an address; use a browser wallet or Phantom's in-app browser for SIWS sign-in.
 - Pulsar tracking integration for Stellar remains planned.
 

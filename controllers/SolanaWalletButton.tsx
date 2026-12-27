@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import type { Wallet } from "@wallet-standard/base";
-import Images from "../config/Image.json";
 import { UI_Comp__css } from "../css";
 import { useSolanaWallet } from "../wagmi__providers";
+import { getExplorerWalletIcon, useWalletConnectExplorerIcons } from "./useWalletConnectExplorerIcons";
 
 export default function SolanaWalletButton({ wallet, disabled = false, onStatusChange, onBeforeConnect }: {
   wallet: Wallet;
@@ -14,9 +14,8 @@ export default function SolanaWalletButton({ wallet, disabled = false, onStatusC
 }) {
   const { connect } = useSolanaWallet();
   const [isPending, setIsPending] = useState(false);
-  const walletIcon = wallet.name.toLowerCase().includes("phantom")
-    ? (Images as Record<string, string>).Phantom
-    : wallet.icon;
+  const explorerIcons = useWalletConnectExplorerIcons();
+  const walletIcon = wallet.icon || getExplorerWalletIcon(explorerIcons, wallet.name);
 
   const handleConnect = async () => {
     setIsPending(true);
@@ -35,6 +34,9 @@ export default function SolanaWalletButton({ wallet, disabled = false, onStatusC
 
   return <button type="button" disabled={disabled || isPending} aria-busy={isPending} onClick={() => void handleConnect()}>
     {walletIcon ? <img src={walletIcon} alt="" aria-hidden="true" width={18} height={18} /> : "◎"}
-    {wallet.name} <span className={UI_Comp__css.choice_hint}>Solana</span>
+    <span className={UI_Comp__css.wallet_option_identity}>
+      <span>{wallet.name.toLowerCase().includes("phantom") ? "Phantom" : wallet.name}</span>
+      <span className={UI_Comp__css.choice_hint}>Solana</span>
+    </span>
   </button>;
 }

@@ -108,9 +108,10 @@ For Solana, `solanaNetwork.cluster` selects `"mainnet"`, `"devnet"`, or `"testne
 
 `walletConnectProjectId` is a public client identifier, not a secret. `networks` provides the EVM chain ID, RPC, currency, explorer, and optional swap contracts. `swapRouterAddress` configures a V2-compatible router; `swapV3` configures a V3-compatible router and QuoterV2. Its `feeTiers` list is the default set queried by V3 swaps. A `cordy.swap()` call can override this list with `options.feeTiers` to choose pools for that call; common values are `500` (0.05%), `3000` (0.30%), and `10000` (1.00%). Tiers must match pools deployed by that DEX for the selected token pair. Group each EVM token or native asset under its numeric chain ID in `evm`, for example `"1": [...]` and `"11155111": [...]`.
 
-Use separate WalletConnect dashboard project IDs for `walletConnectProjectId`
-(EVM) and `stellarWalletConnectProjectId` (Stellar/Varial). The Stellar module
-also uses a dedicated storage prefix to keep cached pairing state isolated.
+`walletConnectProjectId` can be shared by EVM and Stellar/Varial. Set the
+optional `stellarWalletConnectProjectId` only when Stellar should use a
+different project. The clients still use separate storage prefixes and wallet
+sessions.
 
 Native EVM currencies come only from `networks[].nativeCurrency`. Do not
 repeat ETH, BOT, or another native currency in `evm`; use `evm` for ERC-20

@@ -274,9 +274,10 @@ Group EVM assets under their numeric chain ID. Add another chain as another key,
 
 Solana uses Jupiter routing on Mainnet. On Devnet, `solanaNetwork.orcaPools` lists Orca Whirlpool addresses only. Cordy reads each pool's mints and matches them against the mint addresses in the `solana[]` asset list, so the mint is configured once. The demo's Devnet example swaps SOL and `devUSDC` through the configured Orca pool. Its separate Circle Devnet `USDC` mint has no matching pool configured. To swap another pair, add its asset mints to `solana[]` and add the corresponding Orca Whirlpool address. Change `solanaNetwork.cluster` to `mainnet` and connect a Mainnet wallet to use Jupiter with Mainnet USDC. Solana Testnet does not have a configured swap route.
 
-Create separate WalletConnect project IDs for EVM and Stellar: use
-`walletConnectProjectId` for EVM and `stellarWalletConnectProjectId` for
-Stellar/Varial.
+Use `walletConnectProjectId` for EVM and Stellar/Varial WalletConnect. Set
+`stellarWalletConnectProjectId` only when you want Stellar to use a separate
+WalletConnect project. The two wallet families keep separate client storage
+and sessions either way.
 
 Native EVM currencies are defined by `networks[].nativeCurrency`; do not
 repeat BOT, ETH, or another native currency in `evm`. Keep only ERC-20

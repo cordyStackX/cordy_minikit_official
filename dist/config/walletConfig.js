@@ -1,6 +1,6 @@
 import { http, createConfig } from 'wagmi';
 import { mainnet, base, sepolia } from 'wagmi/chains';
-import { walletConnect, metaMask, coinbaseWallet } from 'wagmi/connectors';
+import { walletConnect, metaMask, coinbaseWallet, injected } from 'wagmi/connectors';
 import { isEvmConfigReady } from '../client/runtimeConfig';
 const configCache = new Map();
 export default function getConfig(customChains = {}, options = {}) {
@@ -37,6 +37,7 @@ export default function getConfig(customChains = {}, options = {}) {
         ssr: false,
         connectors: [
             metaMask(),
+            injected({ target: 'phantom' }),
             ...(options.walletConnectProjectId ? [walletConnect({
                     projectId: options.walletConnectProjectId,
                     showQrModal: options.showWalletConnectQrModal ?? true,

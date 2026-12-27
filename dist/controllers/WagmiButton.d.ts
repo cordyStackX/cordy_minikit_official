@@ -1,5 +1,5 @@
 import React from "react";
-export default function WalletButton({ onStatusChange, onBeforeConnect, connectorGroup, searchTerm, disabled, hideCoinbaseWallet, }: {
+export default function WalletButton({ onStatusChange, onBeforeConnect, connectorGroup, searchTerm, disabled, hideCoinbaseWallet, onWalletConnectPendingChange, onWalletConnectCancelled, }: {
     onStatusChange?: (status: {
         isPending: boolean;
         error?: string;
@@ -9,5 +9,7 @@ export default function WalletButton({ onStatusChange, onBeforeConnect, connecto
     searchTerm?: string;
     disabled?: boolean;
     hideCoinbaseWallet?: boolean;
+    onWalletConnectPendingChange?: (pending: boolean) => void;
+    onWalletConnectCancelled?: () => void;
 }): React.JSX.Element;
 //# sourceMappingURL=WagmiButton.d.ts.map
