@@ -1,5 +1,5 @@
 "use client";
-
+import { disconnect } from "wagmi/actions";
 import { UI_Comp__css } from "../css";
 import { WalletButton, getTokenBalance, StellarWalletButton, SolanaWalletButton, signInWithSolana, loadStellarBalance, useDisconnectWallets } from "../controllers";
 import { useWalletModal, useStellarWallet } from "../wagmi__providers";
@@ -81,6 +81,7 @@ export default function UI_Comp() {
   const pathname = usePathname();
   const [loading, setLoading] = useState(false);
   const [walletConnectButtonPending, setWalletConnectButtonPending] = useState(false);
+  const wagmiConfig = useConfig();
   const [errorMsg, setErrorMsg] = useState<string | undefined>();
   const [balance, setBalance] = useState("");
   const [symbol, setSymbol] = useState("");
@@ -278,7 +279,25 @@ export default function UI_Comp() {
       window.setTimeout(() => window.location.reload(), 0);
     }, 15_000);
     console.log("[evm] WalletConnect connect requested; wagmi initializes its Core here if needed");
-    void connectAsync({ connector }).then(() => {
+        void (async () => {
+      // End any leftover phone session
+      const provider = (await connector.getProvider()) as any;
+      if (provider?.session) await provider.disconnect().catch(() => undefined);
+
+      // Clear the leftover wagmi connection
+      if (wagmiConfig.state.current === connector.uid || wagmiConfig.state.connections.has(connector.uid)) {
+        await disconnect(wagmiConfig, { connector }).catch(() => undefined);
+        wagmiConfig.setState((state) => {
+          const connections = new Map(state.connections);
+          connections.delete(connector.uid);
+          const current = state.current === connector.uid ? null : state.current;
+          return { ...state, connections, current, status: current ? state.status : "disconnected" };
+        });
+      }
+
+      if (attempt.cancelled) return;
+      await connectAsync({ connector });
+    })().then(() => {
       clearWalletConnectTimeout();
       connector.emitter.off("message", attempt.onMessage);
       if (attempt.cancelled) return;
@@ -470,6 +489,10 @@ export default function UI_Comp() {
             issuedAt: new Date(),
             expirationTime: new Date(Date.now() + 5 * 60 * 1000),
           });
+                    // Desktop + phone pairing: don't try to open the wallet app on this computer
+          if (!isCompactViewport && connector?.name?.toLowerCase().includes("walletconnect")) {
+            window.localStorage.removeItem("WALLETCONNECT_DEEPLINK_CHOICE");
+          }
           const signature = await signMessageAsync({ message });
           if (!isAttemptCurrent()) return;
           signedPayload = { chain: "evm" as const, address: evmAddress!, network, signature, message };
@@ -484,14 +507,18 @@ export default function UI_Comp() {
         const verifyBody = await verifyResponse.json().catch(() => ({}));
         if (!isAttemptCurrent()) return;
         if (verifyResponse.ok && verifyBody?.success === true) {
+          window.dispatchEvent(new Event("cordy:cons-session-authenticated"));
+          const usedQr = signedPayload.chain === "evm" && connector?.name?.toLowerCase().includes("walletconnect");
           if (navigate) {
             setRedirecting(true);
-            window.dispatchEvent(new Event("cordy:cons-session-authenticated"));
-            router.replace(navigate);
+            if (usedQr) window.location.assign(navigate); // full load restores the session
+            else router.replace(navigate);
+          } else if (usedQr) {
+            window.location.reload();
           } else {
-            window.dispatchEvent(new Event("cordy:cons-session-authenticated"));
             closeModal();
           }
+          return;
           return;
         }
         throw new Error(typeof verifyBody?.message === "string" ? verifyBody.message : "Signature verification failed.");

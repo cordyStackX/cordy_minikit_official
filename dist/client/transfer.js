@@ -1452,6 +1452,11 @@ export async function cordy_balance(optionsOrAsset, networkArg) {
     try {
         const requestedAsset = typeof optionsOrAsset === "string" ? optionsOrAsset : optionsOrAsset?.asset;
         const networkSelector = typeof optionsOrAsset === "string" ? networkArg : optionsOrAsset?.network;
+        const config = getActiveWagmiConfig();
+        if (!config.state.current) {
+            const { reconnect } = await import("wagmi/actions");
+            await reconnect(config);
+        }
         const activeWallet = getActiveWallet();
         requireWalletFamilyEnabled(activeWallet);
         if (networkSelector !== undefined && activeWallet !== "evm") {

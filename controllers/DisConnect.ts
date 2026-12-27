@@ -13,9 +13,9 @@ async function revokeAllEvm(): Promise<void> {
   const { getActiveWagmiConfig } = await import("../config/walletConfig");
   const config = getActiveWagmiConfig();
 
+  // 1. Revoke browser extensions
   for (const connector of config.connectors) {
     if (connector.type === "walletConnect") continue;
-    console.log("revoking:", connector.name, connector.type);
     try {
       const provider = (await connector.getProvider()) as any;
       if (!provider?.request) continue;
@@ -27,8 +27,20 @@ async function revokeAllEvm(): Promise<void> {
     }
   }
 
+  // 2. Disconnect what wagmi tracks
   for (const { connector } of Array.from(config.state.connections.values())) {
-    await disconnect(config, { connector });
+    try {
+      await disconnect(config, { connector });
+    } catch (err) {
+      console.warn(`Could not disconnect ${connector.name}:`, err);
+    }
+  }
+
+  // 3. End any leftover WalletConnect session (the phone app)
+  for (const connector of config.connectors) {
+    if (connector.type !== "walletConnect") continue;
+    const provider = (await connector.getProvider()) as any;
+    if (provider?.session) await provider.disconnect();
   }
 }
 
