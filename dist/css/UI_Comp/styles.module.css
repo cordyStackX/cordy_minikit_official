@@ -831,3 +831,25 @@
     border-color: var(--panel-border_wagmi_34535);
   }
 }
+/* Stronger signing glow for light mode */
+@media (prefers-color-scheme: light) {
+  .signing_connector::after {
+    padding: 4px;
+    background: conic-gradient(
+      from var(--signing-border-angle),
+      transparent 0deg 150deg,
+      #c4b5fd 200deg,
+      #7c3aed 270deg,
+      #4f46e5 320deg,
+      #0369a1 355deg,
+      transparent 360deg
+    );
+  }
+
+  .container .connector.signing_connector {
+    box-shadow:
+      0 0 0 3px rgba(124, 58, 237, 0.2),
+      0 0 32px 6px rgba(124, 58, 237, 0.45),
+      0 24px 80px rgba(1, 4, 9, 0.48);
+  }
+}

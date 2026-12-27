@@ -516,20 +516,21 @@ export default function UI_Comp() {
                     return;
                 if (verifyResponse.ok && verifyBody?.success === true) {
                     window.dispatchEvent(new Event("cordy:cons-session-authenticated"));
-                    const usedQr = signedPayload.chain === "evm" && connector?.name?.toLowerCase().includes("walletconnect");
+                    const needsReload = signedPayload.chain === "evm";
                     if (navigate) {
                         setRedirecting(true);
-                        if (usedQr)
-                            window.location.assign(navigate); // full load restores the session
+                        if (needsReload)
+                            window.location.assign(navigate);
                         else
                             router.replace(navigate);
                     }
-                    else if (usedQr) {
+                    else if (needsReload) {
                         window.location.reload();
                     }
                     else {
                         closeModal();
                     }
+                    return;
                     return;
                     return;
                 }
