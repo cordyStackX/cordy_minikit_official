@@ -1,114 +1,97 @@
 "use client";
-import { useDisconnect } from "wagmi";
 import { useWalletModal, useStellarWallet } from "../wagmi__providers";
 import { requestConsDisconnect } from "../client/consRuntime";
-const ACTIVE_WALLET_SESSION_KEY = "***";
+import { setActiveSolanaAddress } from "../client/runtimeConfig";
+const ACTIVE_WALLET_SESSION_KEY = "cordy_minikit_active_wallet_session";
 const STELLAR_WALLET_SOURCE_KEY = "cordy_minikit_stellar_wallet_source";
 const STELLAR_WALLET_STORAGE_KEY = "cordy_minikit_stellar_wallet";
 const SOLANA_WALLET_STORAGE_KEY = "cordy_minikit_solana_wallet";
+async function revokeAllEvm() {
+    const { disconnect } = await import("wagmi/actions");
+    const { getActiveWagmiConfig } = await import("../config/walletConfig");
+    const config = getActiveWagmiConfig();
+    for (const connector of config.connectors) {
+        if (connector.type === "walletConnect")
+            continue;
+        console.log("revoking:", connector.name, connector.type);
+        try {
+            const provider = (await connector.getProvider());
+            if (!provider?.request)
+                continue;
+            const accounts = await provider.request({ method: "eth_accounts" });
+            if (!accounts?.length)
+                continue;
+            await provider.request({ method: "wallet_revokePermissions", params: [{ eth_accounts: {} }] });
+        }
+        catch (err) {
+            console.warn(`Could not revoke ${connector.name}:`, err);
+        }
+    }
+    for (const { connector } of Array.from(config.state.connections.values())) {
+        await disconnect(config, { connector });
+    }
+}
+async function disconnectVarialWallet() {
+    if (window.localStorage.getItem(STELLAR_WALLET_SOURCE_KEY) !== "extension")
+        return;
+    const { disconnect } = await import("@stellar/varial-sdk");
+    const result = await disconnect();
+    if (result.error)
+        throw result.error;
+}
+async function disconnectStellarMobile() {
+    const { disconnectPairedStellarMobileWallet } = await import("./useMobileWalletPairing");
+    await disconnectPairedStellarMobileWallet();
+}
+async function disconnectSolana() {
+    const { disconnectActiveSolanaWallet } = await import("./useSolanaWalletController");
+    await disconnectActiveSolanaWallet();
+}
+export async function disconnectAllWallets() {
+    const results = await Promise.allSettled([
+        revokeAllEvm(),
+        disconnectVarialWallet(),
+        disconnectStellarMobile(),
+        disconnectSolana(),
+    ]);
+    results.forEach((r) => r.status === "rejected" && console.warn("Wallet disconnect failed:", r.reason));
+    [ACTIVE_WALLET_SESSION_KEY, STELLAR_WALLET_SOURCE_KEY, STELLAR_WALLET_STORAGE_KEY, SOLANA_WALLET_STORAGE_KEY]
+        .forEach((key) => window.localStorage.removeItem(key));
+    setActiveSolanaAddress(null);
+    window.dispatchEvent(new Event("cordy:disconnect-stellar-wallet"));
+    window.dispatchEvent(new Event("cordy:disconnect-solana-wallet"));
+    return results.every((r) => r.status === "fulfilled");
+}
 export default function useDisconnectWallets() {
-    const { disconnectAsync } = useDisconnect();
     const { closeModal, consSession, consSessionEnabled, consPath } = useWalletModal();
     const { clearStellarWallet } = useStellarWallet();
-    const clearSession = () => {
-        if (typeof window !== "undefined") {
+    const run = async (wallets, closeAfter) => {
+        try {
+            let ok = true;
+            if (consSession || consSessionEnabled)
+                ok = Boolean(await requestConsDisconnect(consPath));
+            if ((await wallets()) === false)
+                ok = false;
             window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY);
-        }
-    };
-    const disconnectEVM = async (closeAfter = true) => {
-        try {
-            if (consSession || consSessionEnabled)
-                await requestConsDisconnect(consPath);
-            await disconnectAsync();
-            clearSession();
             if (closeAfter)
                 closeModal();
-            return true;
+            return ok;
         }
         catch (err) {
-            console.error("Failed to disconnect EVM wallet:", err);
+            console.error("Failed to disconnect:", err);
             return false;
         }
     };
-    const disconnectStellar = async (closeAfter = true) => {
-        try {
-            if (consSession || consSessionEnabled)
-                await requestConsDisconnect(consPath);
-            const { disconnectPairedStellarMobileWallet } = await import("./useMobileWalletPairing");
-            await disconnectPairedStellarMobileWallet();
-            clearStellarWallet();
-            clearSession();
-            if (closeAfter)
-                closeModal();
-            return true;
-        }
-        catch (err) {
-            console.error("Failed to disconnect Stellar wallet:", err);
-            return false;
-        }
-    };
-    const disconnectAll = async (closeAfter = true) => {
-        let disconnected = true;
-        try {
-            if ((consSession || consSessionEnabled) && !(await requestConsDisconnect(consPath)))
-                disconnected = false;
-            const { disconnect } = await import("wagmi/actions");
-            const { getActiveWagmiConfig } = await import("../config/walletConfig");
-            const config = getActiveWagmiConfig();
-            for (const connection of Array.from(config.state.connections.values())) {
-                try {
-                    await disconnect(config, { connector: connection.connector });
-                }
-                catch {
-                    disconnected = false;
-                }
-            }
-            if (typeof window !== "undefined" && window.localStorage.getItem(STELLAR_WALLET_SOURCE_KEY) === "extension") {
-                try {
-                    const { disconnect: disconnectVarial } = await import("@stellar/varial-sdk");
-                    const result = await disconnectVarial();
-                    if (result.error)
-                        disconnected = false;
-                }
-                catch {
-                    disconnected = false;
-                }
-            }
-            const { disconnectPairedStellarMobileWallet } = await import("./useMobileWalletPairing");
-            try {
-                await disconnectPairedStellarMobileWallet();
-            }
-            catch {
-                disconnected = false;
-            }
-            const { disconnectActiveSolanaWallet } = await import("./useSolanaWalletController");
-            try {
-                await disconnectActiveSolanaWallet();
-            }
-            catch {
-                disconnected = false;
-            }
-            clearStellarWallet();
-            clearSession();
-            if (typeof window !== "undefined") {
-                window.localStorage.removeItem(STELLAR_WALLET_STORAGE_KEY);
-                window.localStorage.removeItem(STELLAR_WALLET_SOURCE_KEY);
-                window.localStorage.removeItem(SOLANA_WALLET_STORAGE_KEY);
-                window.dispatchEvent(new Event("cordy:disconnect-stellar-wallet"));
-                window.dispatchEvent(new Event("cordy:disconnect-solana-wallet"));
-            }
-            if (closeAfter)
-                closeModal();
-            return disconnected;
-        }
-        catch (err) {
-            console.error("Failed to disconnect wallets:", err);
-            return false;
-        }
-    };
-    return {
-        disconnectEVM,
-        disconnectStellar,
-        disconnectAll,
-    };
+    const disconnectEVM = (closeAfter = true) => run(revokeAllEvm, closeAfter);
+    const disconnectStellar = (closeAfter = true) => run(async () => {
+        await disconnectVarialWallet().catch(() => undefined);
+        await disconnectStellarMobile();
+        clearStellarWallet();
+    }, closeAfter);
+    const disconnectAll = (closeAfter = true) => run(async () => {
+        const ok = await disconnectAllWallets();
+        clearStellarWallet();
+        return ok;
+    }, closeAfter);
+    return { disconnectEVM, disconnectStellar, disconnectAll };
 }

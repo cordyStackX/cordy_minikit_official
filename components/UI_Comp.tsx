@@ -104,6 +104,18 @@ export default function UI_Comp() {
   const walletConnectAttempt = useRef<WalletConnectAttempt | null>(null);
   const walletConnectTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const walletConnectAutoStarted = useRef(false);
+  const lastConnectedAddressRef = useRef<string | undefined>(undefined);
+  const lastConnectedNetworkRef = useRef<string | undefined>(undefined);
+  const lockedConnectedRef = useRef(false);
+  const didCleanupOnOpenRef = useRef(false);
+
+  useEffect(() => {
+    if (didCleanupOnOpenRef.current || lockedConnectedRef.current || redirecting || signInPending) return;
+    if ((evmEnabled && isConnected && address) || (stellarEnabled && stellarWallet.address) || mobileStellarConnected || (solanaEnabled && solanaConnected)) return;
+    didCleanupOnOpenRef.current = true;
+    void disconnectAll(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [walletConnectUri, setWalletConnectUri] = useState<string | undefined>();
   const [walletConnectStatus, setWalletConnectStatus] = useState<"idle" | "starting" | "waiting" | "error" | "cancelled">("idle");
   const [walletConnectError, setWalletConnectError] = useState<string | undefined>();
@@ -472,11 +484,12 @@ export default function UI_Comp() {
         const verifyBody = await verifyResponse.json().catch(() => ({}));
         if (!isAttemptCurrent()) return;
         if (verifyResponse.ok && verifyBody?.success === true) {
-          window.dispatchEvent(new Event("cordy:cons-session-authenticated"));
           if (navigate) {
             setRedirecting(true);
+            window.dispatchEvent(new Event("cordy:cons-session-authenticated"));
             router.replace(navigate);
           } else {
+            window.dispatchEvent(new Event("cordy:cons-session-authenticated"));
             closeModal();
           }
           return;
@@ -557,14 +570,23 @@ export default function UI_Comp() {
   };
 
   const footer = <a className={UI_Comp__css.footer_link} href={links.NPM_Pack_links} target="_blank" rel="noreferrer">
-    Cordy Minikit <span aria-hidden="true">·</span> v{pkg.version}
+    Cordy Minikit{!showWalletDirectory && <> <span aria-hidden="true">·</span> v{pkg.version}</>}
   </a>;
 
-  if ((evmEnabled && isConnected && address) || (stellarEnabled && stellarWallet.address) || mobileStellarConnected || (solanaEnabled && solanaConnected)) {
-    const connectedAddress = isSolana ? solanaAddress : isMobileStellar ? mobilePairing.address : isStellar ? stellarWallet.address : address;
+  const isWalletConnectedNow = (evmEnabled && isConnected && Boolean(address))
+    || (stellarEnabled && Boolean(stellarWallet.address))
+    || mobileStellarConnected
+    || (solanaEnabled && solanaConnected);
+  if (isWalletConnectedNow) lockedConnectedRef.current = true;
+  if (isWalletConnectedNow || redirecting || lockedConnectedRef.current) {
+    const rawConnectedAddress = isSolana ? solanaAddress : isMobileStellar ? mobilePairing.address : isStellar ? stellarWallet.address : address;
     const stellarNetworkValue = isMobileStellar ? getCordyRuntimeConfig()?.stellarNetwork?.networkPassphrase : stellarWallet.network;
     const stellarNetworkLabel = !stellarNetworkValue ? "Stellar" : String(stellarNetworkValue).toLowerCase().includes("test") ? "TESTNET" : "PUBLIC";
-    const connectedNetwork = isSolana ? `Solana ${getCordyRuntimeConfig()?.solanaNetwork?.cluster ?? "mainnet"}` : isStellar ? stellarNetworkLabel : chain?.name || "Network unavailable";
+    const rawConnectedNetwork = isSolana ? `Solana ${getCordyRuntimeConfig()?.solanaNetwork?.cluster ?? "mainnet"}` : isStellar ? stellarNetworkLabel : chain?.name;
+    if (rawConnectedAddress) lastConnectedAddressRef.current = rawConnectedAddress;
+    if (rawConnectedNetwork) lastConnectedNetworkRef.current = rawConnectedNetwork;
+    const connectedAddress = rawConnectedAddress ?? lastConnectedAddressRef.current;
+    const connectedNetwork = rawConnectedNetwork ?? lastConnectedNetworkRef.current ?? "Network unavailable";
     const connectedBalance = isSolana ? solanaBalance ? `${solanaBalance} SOL` : solanaBalanceError ? "Balance unavailable" : "Loading balance…" : isStellar
       ? stellarWallet.balance ? `${stellarWallet.balance} XLM` : "Loading balance…"
       : balance ? `${Number(balance).toFixed(4)} ${symbol}` : "Loading balance…";
@@ -602,21 +624,12 @@ export default function UI_Comp() {
               }
               setSignInPending(false);
               setAuthError(undefined);
-              if (isSolana) {
-                await disconnectSolanaWallet();
-                window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY);
-                setSelectedRoute("non-evm");
-              } else if (isMobileStellar) {
-                await disconnectPairedStellarMobileWallet().catch(() => undefined);
-                window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY);
-                setSelectedRoute("non-evm");
-              } else if (isStellar) {
-                await disconnectStellar(false);
-                setSelectedRoute("non-evm");
-              } else {
-                await disconnectEVM(false);
-                setSelectedRoute("evm");
-              }
+              const nextRoute = isSolana || isMobileStellar || isStellar ? "non-evm" : "evm";
+              lockedConnectedRef.current = false;
+              lastConnectedAddressRef.current = undefined;
+              lastConnectedNetworkRef.current = undefined;
+              await disconnectAll(false);
+              setSelectedRoute(nextRoute);
               setWalletSearch("");
               setErrorMsg(undefined);
               setStellarError(undefined);
@@ -932,7 +945,7 @@ export default function UI_Comp() {
                   <div className={UI_Comp__css.mobile_qr_preview} aria-label="WalletConnect pairing QR code">
                     {walletConnectUri ? <QRCodeSVG value={walletConnectUri} size={320} level="M" marginSize={2} bgColor="#ffffff" fgColor="#010409" className={UI_Comp__css.mobile_pairing_qr} aria-label="WalletConnect pairing QR code" /> : <div className={UI_Comp__css.mobile_pairing_qr_placeholder}>{walletConnectStatus === "error" ? "QR unavailable" : ""}</div>}
                     {walletConnectStatus === "starting" && <div className={UI_Comp__css.mobile_pairing_overlay} role="status" aria-label="Preparing WalletConnect pairing"><span className={UI_Comp__css.spinner} /><small>Preparing secure pairing…</small></div>}
-                    {(walletConnectStatus === "error" || walletConnectStatus === "cancelled") && <button type="button" className={UI_Comp__css.walletconnect_retry} onClick={startWalletConnect} aria-label="Retry WalletConnect pairing" title={walletConnectError || "Retry pairing"}>
+                    {(walletConnectStatus === "error" || walletConnectStatus === "cancelled" || (!walletConnectUri && walletConnectStatus === "idle")) && <button type="button" className={UI_Comp__css.walletconnect_retry} onClick={startWalletConnect} aria-label="Retry WalletConnect pairing" title={walletConnectError || "Retry pairing"}>
                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4.9 9A7.5 7.5 0 0 1 18 6l2 2M4 17v-5h5m10.1 3A7.5 7.5 0 0 1 6 18l-2-2" /></svg>
                     </button>}
                   </div>
@@ -944,7 +957,7 @@ export default function UI_Comp() {
                     <div><strong>Varial Mobile</strong><span>{mobilePairing.state === "paired" ? "Wallet paired" : "Scan to connect from your phone"}</span></div>
                   </div>
                   <div className={UI_Comp__css.mobile_qr_preview} aria-label="Stellar mobile wallet pairing QR code">
-                    {mobilePairing.pairingUri ? <QRCodeSVG value={mobilePairing.pairingUri} size={320} level="M" marginSize={2} bgColor="#ffffff" fgColor="#010409" className={UI_Comp__css.mobile_pairing_qr} aria-label="Stellar pairing QR code" /> : mobilePairing.qrImage ? <img src={mobilePairing.qrImage} alt="Stellar pairing QR code" className={UI_Comp__css.mobile_pairing_qr} /> : <div className={`${UI_Comp__css.mobile_pairing_qr_placeholder} ${mobilePairing.state === "paired" ? UI_Comp__css.mobile_pairing_qr_paired : ""}`}>{mobilePairing.state === "error" ? "QR unavailable" : mobilePairing.state === "paired" ? "Address shared" : ""}</div>}
+                    {(stellarLoading || loading) ? <div className={UI_Comp__css.mobile_pairing_qr_placeholder}>Connecting…</div> : mobilePairing.pairingUri ? <QRCodeSVG value={mobilePairing.pairingUri} size={320} level="M" marginSize={2} bgColor="#ffffff" fgColor="#010409" className={UI_Comp__css.mobile_pairing_qr} aria-label="Stellar pairing QR code" /> : mobilePairing.qrImage ? <img src={mobilePairing.qrImage} alt="Stellar pairing QR code" className={UI_Comp__css.mobile_pairing_qr} /> : <div className={`${UI_Comp__css.mobile_pairing_qr_placeholder} ${mobilePairing.state === "paired" ? UI_Comp__css.mobile_pairing_qr_paired : ""}`}>{mobilePairing.state === "error" ? "QR unavailable" : mobilePairing.state === "paired" ? "Address shared" : ""}</div>}
                     {mobilePairing.state === "starting" && <div className={UI_Comp__css.mobile_pairing_overlay} role="status" aria-label="Preparing wallet pairing"><span className={UI_Comp__css.spinner} /><small>Preparing secure pairing…</small></div>}
                     {mobilePairing.state === "paired" && <div className={`${UI_Comp__css.mobile_pairing_overlay} ${UI_Comp__css.mobile_pairing_success}`} role="status"><span aria-hidden="true">✓</span><small>{mobilePairing.address?.slice(0, 6)}…{mobilePairing.address?.slice(-5)}</small></div>}
                   </div>

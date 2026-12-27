@@ -67,7 +67,19 @@ export default function WalletButton({ onStatusChange, onBeforeConnect, connecto
                             throw new Error("EVM is not configured. Add an EVM network and at least one asset to the JSON passed to ProvidersClientWrapper.");
                         }
                         connectionRequested = true;
-                        const connection = connectAsync({ connector });
+                        const connectWithRetry = async () => {
+                            try {
+                                return await connectAsync({ connector });
+                            }
+                            catch (err) {
+                                if (err instanceof Error && err.message.toLowerCase().includes("already connected")) {
+                                    await connector.disconnect().catch(() => undefined);
+                                    return await connectAsync({ connector });
+                                }
+                                throw err;
+                            }
+                        };
+                        const connection = connectWithRetry();
                         if (isWalletConnect) {
                             await Promise.race([
                                 connection,

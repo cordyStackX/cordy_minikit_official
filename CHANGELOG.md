@@ -33,6 +33,9 @@ These changes are in the upcoming 3.6.0 release and have not been published yet.
 - Stellar WalletConnect Mobile now restricts the Reown AppKit modal to Varial only (looking up Varial's Explorer ID and hiding the other wallets).
 - Added `border-radius` directly to the wallet icon images inside the **Get a Wallet** showcase and directory cards.
 - Restored the top loading status banner for browser extension wallet connections on desktop while keeping WalletConnect QR pairing status hidden on desktop.
+- Fixed light-mode colors in the wallet dialog: hover states no longer turn dark, and the connected wallet address, borders, and network badges now follow the active color scheme.
+- Disconnecting now revokes site access for authorized EVM browser wallets that support `wallet_revokePermissions`, including MetaMask and wallets that Wagmi no longer tracks as connected.
+- `cordy.cons_disconnect()` and the wallet dialog now share the same wallet disconnect logic for EVM, Stellar, and Solana, so both paths clear wallets consistently alongside the server session.
 
 
 ## [3.5.9] - 2026-12-24
