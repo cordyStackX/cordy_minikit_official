@@ -137,11 +137,15 @@ export default function DocsHome() {
             <CodeBlock language="bash">{"$ npm install @cordystackx/cordy_minikit @tanstack/react-query"}</CodeBlock>
           </section>
 
+
+
           <section id="getting-started" className="article-section">
             <h2>Getting started</h2>
             <p>Install the package, then add <code>ProvidersClientWrapper</code> to your client provider tree. Pass separated JSON config files via <code>config</code>, <code>evm</code>, <code>nonEvm</code>, and <code>bridge</code>—or pass a single unified object via <code>assets</code>.</p>
             <h3>1. Create the client provider</h3>
             <p>In a Next.js app, create <code>app/providers.tsx</code>:</p>
+
+
             <CodeBlock language="tsx">{`
 "use client";
 
@@ -170,6 +174,7 @@ export default function Providers({ children }: { children: ReactNode }) {
         nonEvm={nonEvm as CordyNonEvmConfig}
         bridge={bridge as CordyBridgeFileConfig}
         wallets={{ solana: true, evm: true, stellar: true }}
+        postQuantum={true} // or false
       >
         {children}
       </ProvidersClientWrapper>
@@ -227,6 +232,12 @@ export function WalletAccess() {
   {children}
 </ProvidersClientWrapper>`}</CodeBlock>
             <p>Use <code>{`{ evm: false }`}</code> to turn off only EVM; unspecified families remain enabled. You can also put a top-level <code>wallets</code> object in <code>assets.json</code> or <code>config.json</code>. Disabled families are hidden and Cordy API calls for them are rejected; this does not remove their code from the bundle.</p>
+            <h3>Post-quantum preference</h3>
+            <p><code>postQuantum</code> is an optional preference on <code>ProvidersClientWrapper</code>. Balance results include a <code>postQuantum</code> field that reports whether the active wallet is using a supported post-quantum signing path.</p>
+            <p><strong>Current wallet integrations report <code>false</code> and continue with classic signing</strong>, even when the preference is <code>true</code>. Enabling it does not make your signatures quantum-safe.</p>
+            <CodeBlock language="tsx">{`<ProvidersClientWrapper assets={configuredAssets} postQuantum={true}>
+              {children}
+            </ProvidersClientWrapper>`}</CodeBlock>
           </section>
 
           <section id="configuration" className="article-section">
@@ -581,7 +592,7 @@ if (wallet.authenticated) {
 
           <section id="tx-history" className="article-section">
             <h2>Transaction history</h2>
-            <p>Cordy tracks <strong>EVM and Solana</strong> transactions with Pulsar (transfers, swaps, custom EVM bridge deposits, and CCTP burns/mints) and persists them locally in the browser, scoped to the active connected wallet. Stellar is not included yet.</p>
+            <p>Cordy keeps local transaction history for <strong>EVM, Stellar, and Solana</strong>, scoped to the active wallet address. It covers transfers, swaps, bridge deposits, and CCTP submissions. EVM and Solana transactions are tracked with Pulsar, and Stellar entries use the same base fields and status values.</p>
             <p>Pulsar monitors submitted transactions and updates their local history as they are mined, reverted, cancelled, or replaced. EVM transfers, swaps, and bridge deposits keep waiting past Pulsar&apos;s default receipt window, so a slow transaction remains pending instead of returning a timeout while it could still be mined. Closing the page does not replay the original SDK operation; after reconnecting the same wallet, Cordy can continue tracking the saved transaction history.</p>
             <h3>Read history for the active wallet</h3>
             <CodeBlock language="ts">{`import { cordy } from "@cordystackx/cordy_minikit";
@@ -648,9 +659,10 @@ if (!result.success) {
             <p>Example result:</p>
             <CodeBlock language="json">{`{
   "success": true,
-  "network": "sepolia",
+  "network": "Ethereum Sepolia",
   "balance": "7622.5",
-  "asset": "USDC"
+  "asset": "USDC",
+  "postQuantum": false
 }`}</CodeBlock>
           </section>
 
