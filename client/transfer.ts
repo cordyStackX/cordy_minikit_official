@@ -653,7 +653,7 @@ async function bridgeStellar(
   const signedTx = TransactionBuilder.fromXDR(signedTxXdr, networkPassphrase);
   const receipt = await server.submitTransaction(signedTx);
   if (!receipt.successful || !receipt.hash) throw new Error("Stellar bridge deposit did not complete successfully.");
-  recordStellarTransactionInHistory({ hash: receipt.hash, from: sourceAddress, networkPassphrase, title: "Stellar bridge deposit", type: "BRIDGE" });
+  await recordStellarTransactionInHistory({ hash: receipt.hash, from: sourceAddress, networkPassphrase, title: "Stellar bridge deposit", type: "BRIDGE" });
 
   return {
     success: true,
@@ -1976,7 +1976,7 @@ async function swapStellar(amount: string, fromSymbol: string, toSymbol: string,
   if (!signedTxXdr) throw new Error("Stellar wallet signing was rejected.");
   const receipt = await server.submitTransaction(TransactionBuilder.fromXDR(signedTxXdr, passphrase));
   if (!receipt.successful || !receipt.hash) throw new Error("The Stellar swap did not complete successfully.");
-  recordStellarTransactionInHistory({ hash: receipt.hash, from: source, networkPassphrase: passphrase, title: "Stellar swap", type: "SWAP", description: `${amount} ${fromAsset.symbol} to ${toAsset.symbol}` });
+  await recordStellarTransactionInHistory({ hash: receipt.hash, from: source, networkPassphrase: passphrase, title: "Stellar swap", type: "SWAP", description: `${amount} ${fromAsset.symbol} to ${toAsset.symbol}` });
   return {
     success: true,
     network: "stellar",
