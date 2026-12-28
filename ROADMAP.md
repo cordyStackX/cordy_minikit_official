@@ -10,6 +10,5 @@ Goal: make my own projects (and other developers') easier to build.
 - [ ] Contract calls for EVM, then Solana
 
 ## Later / ideas
-- [ ] Claim window for transfers
 - [ ] Payment links
 - [ ] Community themes
