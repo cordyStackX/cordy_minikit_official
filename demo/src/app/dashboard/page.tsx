@@ -571,11 +571,11 @@ export default function Dashboard() {
         <div className="demo-section-heading">
           <div>
             <p className="demo-eyebrow">cordy.tx_history()</p>
-            <h2>EVM &amp; Solana transaction history</h2>
+            <h2>EVM, Stellar, &amp; Solana transaction history</h2>
           </div>
-          <span className="demo-tag">Pulsar store</span>
+          <span className="demo-tag">Pulsar + Stellar stores</span>
         </div>
-        <p className="demo-help">Reads persisted EVM and Solana transactions tracked by Pulsar across transfers, swaps, and bridges, or clears the local history store. Available for EVM and Solana only.</p>
+        <p className="demo-help">View or clear locally saved transaction history. EVM and Solana transfers, swaps, and bridges are tracked by Pulsar, while Stellar transactions come from the Stellar store.</p>
         <div className="demo-button-row">
           <button type="button" onClick={() => setResult({ title: "EVM & Solana transaction history", data: cordy.tx_history() })} disabled={busy}>
             Read TX history

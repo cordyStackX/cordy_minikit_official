@@ -2,6 +2,7 @@
 import { createPulsarStore, selectAllTransactions, TransactionTracker, TransactionStatus, } from "@tuwaio/pulsar-core";
 import { pulsarEvmAdapter } from "@tuwaio/pulsar-evm";
 import { pulsarSolanaAdapter } from "@tuwaio/pulsar-solana";
+import { sha256, toBytes } from "viem";
 import { getActiveWagmiConfig } from "../config/walletConfig";
 import { getActiveConsWallet, getActiveSolanaAddress, getCordyRuntimeConfig } from "../client/runtimeConfig";
 const STELLAR_HISTORY_KEY = "cordy_minikit_stellar_tx_history";
@@ -31,7 +32,7 @@ export function getCordyPulsarStore() {
 function getActiveHistoryOwner() {
     if (typeof window === "undefined")
         return undefined;
-    const activeSession = window.localStorage.getItem("cordy_minikit_active_wallet_session");
+    const activeSession = window.localStorage.getItem(ACTIVE_WALLET_SESSION_KEY);
     const activeConsWallet = getActiveConsWallet();
     if (activeSession === "stellar" || (!activeSession && activeConsWallet?.chain === "stellar")) {
         if (activeConsWallet?.chain === "stellar")
@@ -56,26 +57,36 @@ function getActiveHistoryOwner() {
     const solanaAddress = getActiveSolanaAddress();
     return solanaAddress ? { adapter: "solana", address: solanaAddress } : undefined;
 }
-/** Read the persisted transaction history for the active connected wallet. */
 const STELLAR_HISTORY_OWNER_PEPPER = "cordy:stellar:history:v1";
-function toHex(bytes) {
-    return Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("");
+function buildStellarOwnerKey(address) {
+    return sha256(toBytes(`${STELLAR_HISTORY_OWNER_PEPPER}:${address.trim()}`)).slice(2);
 }
-async function buildStellarOwnerKey(address) {
-    const normalized = address.trim();
-    const data = new TextEncoder().encode(`${STELLAR_HISTORY_OWNER_PEPPER}:${normalized}`);
-    const digest = await crypto.subtle.digest("SHA-256", data);
-    return toHex(new Uint8Array(digest));
+/** Read saved Stellar entries, converting old ones that stored a plain `from` address. */
+function readStellarHistory(address) {
+    const saved = JSON.parse(window.localStorage.getItem(STELLAR_HISTORY_KEY) || "[]");
+    if (!Array.isArray(saved))
+        return [];
+    let changed = false;
+    const entries = saved.map((entry) => {
+        if (entry?.ownerKey || entry?.from !== address)
+            return entry;
+        changed = true;
+        const { from: _from, ...rest } = entry;
+        return { ...rest, ownerKey: buildStellarOwnerKey(address) };
+    });
+    if (changed)
+        window.localStorage.setItem(STELLAR_HISTORY_KEY, JSON.stringify(entries));
+    return entries;
 }
-export async function getCordyTxHistory() {
+/** Read the persisted transaction history for the active connected wallet. */
+export function getCordyTxHistory() {
     const owner = getActiveHistoryOwner();
     if (!owner)
         return [];
     if (owner.adapter === "stellar") {
         try {
-            const ownerKey = await buildStellarOwnerKey(owner.address);
-            const saved = JSON.parse(window.localStorage.getItem(STELLAR_HISTORY_KEY) || "[]");
-            return Array.isArray(saved) ? saved.filter((entry) => entry?.adapter === "stellar" && entry.ownerKey === ownerKey) : [];
+            const ownerKey = buildStellarOwnerKey(owner.address);
+            return readStellarHistory(owner.address).filter((entry) => entry?.adapter === "stellar" && entry.ownerKey === ownerKey);
         }
         catch {
             return [];
@@ -90,13 +101,13 @@ export async function getCordyTxHistory() {
     });
 }
 /** Persist a Stellar submission alongside the EVM and Solana Pulsar history. */
-export async function recordStellarTransactionInHistory({ hash, from, networkPassphrase, title, type, description, pending = false, status, }) {
+export function recordStellarTransactionInHistory({ hash, from, networkPassphrase, title, type, description, pending = false, status, }) {
     if (typeof window === "undefined" || !hash || !from)
         return;
     const now = Math.floor(Date.now() / 1000);
     const terminalStatus = status ?? (pending ? undefined : TransactionStatus.Success);
     try {
-        const ownerKey = await buildStellarOwnerKey(from);
+        const ownerKey = buildStellarOwnerKey(from);
         const entry = {
             adapter: "stellar",
             tracker: "stellar-horizon",
@@ -113,8 +124,8 @@ export async function recordStellarTransactionInHistory({ hash, from, networkPas
             ...(!pending ? { finishedTimestamp: now, isError: terminalStatus === TransactionStatus.Failed } : {}),
             connectorType: window.localStorage.getItem("cordy_minikit_stellar_wallet_source") === "walletconnect" ? "stellar:walletconnect" : "stellar:extension",
         };
-        const saved = JSON.parse(window.localStorage.getItem(STELLAR_HISTORY_KEY) || "[]");
-        const entries = Array.isArray(saved) ? saved.filter((item) => item?.txKey !== hash || item.ownerKey !== ownerKey) : [];
+        const saved = readStellarHistory(from);
+        const entries = saved.filter((item) => item?.txKey !== hash || item.ownerKey !== ownerKey);
         entries.push(entry);
         window.localStorage.setItem(STELLAR_HISTORY_KEY, JSON.stringify(entries.slice(-500)));
     }
@@ -123,13 +134,13 @@ export async function recordStellarTransactionInHistory({ hash, from, networkPas
     }
 }
 /** Clear persisted transaction history entries for the active connected wallet. */
-export async function clearCordyTxHistory() {
+export function clearCordyTxHistory() {
     const owner = getActiveHistoryOwner();
     if (owner?.adapter === "stellar") {
         try {
-            const ownerKey = await buildStellarOwnerKey(owner.address);
-            const saved = JSON.parse(window.localStorage.getItem(STELLAR_HISTORY_KEY) || "[]");
-            window.localStorage.setItem(STELLAR_HISTORY_KEY, JSON.stringify(Array.isArray(saved) ? saved.filter((entry) => entry?.ownerKey !== ownerKey) : []));
+            const ownerKey = buildStellarOwnerKey(owner.address);
+            const saved = readStellarHistory(owner.address);
+            window.localStorage.setItem(STELLAR_HISTORY_KEY, JSON.stringify(saved.filter((entry) => entry?.ownerKey !== ownerKey)));
         }
         catch {
             window.localStorage.removeItem(STELLAR_HISTORY_KEY);
@@ -137,7 +148,7 @@ export async function clearCordyTxHistory() {
         return;
     }
     const store = getCordyPulsarStore();
-    const entries = await getCordyTxHistory();
+    const entries = getCordyTxHistory();
     for (const entry of entries) {
         store.getState().removeTxFromPool(entry.txKey);
     }

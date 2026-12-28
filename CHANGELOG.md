@@ -10,6 +10,15 @@
 
 These changes are in the upcoming 3.6.1 release and have not been published yet.
 
+### Security
+
+- Fixed two high-severity CodeQL alerts (#2 and #3), "Clear text storage of sensitive information" ([CWE-312](https://cwe.mitre.org/data/definitions/312.html)), in `controllers/pulsarTxHistory.ts`.
+- Stellar transaction history now identifies the wallet by a SHA-256 hash instead of its plain-text address.
+
+### Changed
+
+- Older Stellar history entries with a plain-text `from` address are converted to the hashed format when that wallet next reads, records or clears history.
+- No changes are needed in your code: `cordy.tx_history()` and `cordy.tx_clearHistory()` remain synchronous.
 
 ## [3.6.0] - 2026-12-27
 
