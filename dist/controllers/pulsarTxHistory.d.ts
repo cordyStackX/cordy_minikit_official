@@ -1,14 +1,15 @@
 import { TransactionStatus, type BaseTransaction, type EvmTransaction, type SolanaTransaction } from "@tuwaio/pulsar-core";
-export type CordyStellarTransactionHistoryEntry = Omit<BaseTransaction, "tracker"> & {
+export type CordyStellarTransactionHistoryEntry = Omit<BaseTransaction, "tracker" | "from"> & {
     adapter: "stellar";
     tracker: "stellar-horizon";
     hash: string;
+    ownerKey: string;
+    from?: string;
 };
 type PulsarTransactionHistoryEntry = EvmTransaction | SolanaTransaction;
 export type CordyTxHistoryEntry = PulsarTransactionHistoryEntry | CordyStellarTransactionHistoryEntry;
 export declare function getCordyPulsarStore(): any;
-/** Read the persisted transaction history for the active connected wallet. */
-export declare function getCordyTxHistory(): CordyTxHistoryEntry[];
+export declare function getCordyTxHistory(): Promise<CordyTxHistoryEntry[]>;
 /** Persist a Stellar submission alongside the EVM and Solana Pulsar history. */
 export declare function recordStellarTransactionInHistory({ hash, from, networkPassphrase, title, type, description, pending, status, }: {
     hash: string;
@@ -19,9 +20,9 @@ export declare function recordStellarTransactionInHistory({ hash, from, networkP
     description?: string;
     pending?: boolean;
     status?: TransactionStatus;
-}): void;
+}): Promise<void>;
 /** Clear persisted transaction history entries for the active connected wallet. */
-export declare function clearCordyTxHistory(): void;
+export declare function clearCordyTxHistory(): Promise<void>;
 /** Record an EVM transaction in the Pulsar history store and start background tracking. */
 export declare function recordEvmTxInPulsarHistory({ hash, chainId, title, description, type, }: {
     hash: string;
