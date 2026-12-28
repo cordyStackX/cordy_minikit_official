@@ -10,6 +10,9 @@
 
 These changes are in the upcoming 3.6.1 release and have not been published yet.
 
+
+## [3.6.1] - 2026-12-28
+
 ### Security
 
 - Fixed two high-severity CodeQL alerts (#2 and #3), "Clear text storage of sensitive information" ([CWE-312](https://cwe.mitre.org/data/definitions/312.html)), in `controllers/pulsarTxHistory.ts`.
