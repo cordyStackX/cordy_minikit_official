@@ -33,34 +33,43 @@ chain ID under `evm`; native currencies such as ETH and BOT come from
     ]
   }
 }
+
+{
+  "stellarNetwork": {
+    "horizonUrl": "https://horizon-testnet.stellar.org/",
+    "sorobanRpcUrl": "https://soroban-testnet.stellar.org",
+    "contractId": "CCXI.....",
+    "networkPassphrase": "Test SDF Network ; September 2015"
+  },
+  "stellar": [
+    {
+      "symbol": "USDC",
+      "type": "credit",
+      "code": "USDC",
+      "issuer": "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+    }
+  ],
+  "solanaNetwork": {
+    "cluster": "devnet",
+    "orcaPools": [
+      "3KBZiL2g8C7tiJ32hTv5v3KM7aK9htpqTw4cTXz1HvPt"
+    ]
+  },
+  "solana": [
+    {
+      "symbol": "SOL",
+      "type": "native",
+      "decimals": 9
+    },
+  ]
+}
+
 ```
 
 Wallets may connect on another EVM network, but Cordy rejects balance,
 transfer, and swap operations until that chain is configured. Bridge wallet
 connection can prepare the configured route network and request its token in
 wallets that support `wallet_addEthereumChain` and `wallet_watchAsset`.
-
-## Configuration map
-
-The demo's [`assets.json`](./demo/src/config/assets.json) keeps wallet, network,
-asset, Stellar, and bridge settings in one configuration:
-
-```mermaid
-flowchart LR
-    config --> project["walletConnectProjectId"]
-    config --> networks["networks[]<br/>EVM networks"]
-    config --> evm["evm[chainId]<br/>EVM assets"]
-    config --> stellarNetwork["stellarNetwork<br/>Stellar connection"]
-    config --> stellar["stellar[]<br/>Stellar assets"]
-    config --> routes["bridge.routes[]<br/>Bridge routes"]
-
-```
-
-Native EVM currencies belong to `networks[].nativeCurrency` and ERC-20 contracts
-belong under `evm["<chainId>"]` (in `evm.json` or `assets.json`); Stellar
-(`stellarNetwork`, `stellar[]`) and Solana (`solanaNetwork`, `solana[]`) belong
-in `non_evm.json` (or `assets.json`); bridge directions and contract details
-belong under `routes[]` in `bridge.json` (or `bridge.routes[]` in `assets.json`).
 
 <p align="center">
   <!-- socket-badge:start -->
