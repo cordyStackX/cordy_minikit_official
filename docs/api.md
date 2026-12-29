@@ -144,7 +144,7 @@ const result = await cordy.balance();
 const usdt = await cordy.balance({ asset: "USDT" });
 ```
 
-The result is `{ success, network?, balance?, asset?, postQuantum?, error? }`. `postQuantum` reports whether the active balance wallet has a supported PQ signing path. It is currently `false` for Cordy's supported wallet integrations, even when the provider's `postQuantum` preference is enabled; unsupported wallets use classic signing. EVM native assets use `provider.getBalance`; ERC-20 assets use `balanceOf`; Stellar assets use Horizon and the configured network.
+The result is `{ success, network?, balance?, asset?, trustline?, postQuantum?, error? }`. For Stellar, `trustline` is `true` when the selected credit asset trustline exists and `false` when it does not; it is `true` for native XLM. `postQuantum` reports whether the active balance wallet has a supported PQ signing path. It is currently `false` for Cordy's supported wallet integrations, even when the provider's `postQuantum` preference is enabled; unsupported wallets use classic signing. EVM native assets use `provider.getBalance`; ERC-20 assets use `balanceOf`; Stellar assets use Horizon and the configured network.
 
 Examples:
 
@@ -182,7 +182,7 @@ const result = await cordy.transfer("3.5", "GRecipient", {
 });
 ```
 
-Transfers return `{ success, asset?, network?, transactionHash?, error? }` and require wallet approval. Native EVM assets such as ETH and BOT are selected by passing their symbol in `{ asset }`; their decimals come from `networks[].nativeCurrency`.
+Transfers return `{ success, asset?, network?, transactionHash?, error? }` and require wallet approval. For a Stellar credit asset, Cordy checks the connected sender's trustline and asks the wallet to approve creating it if missing before continuing. The destination account must already have its own trustline; the sender cannot create that on the recipient's behalf. Native EVM assets such as ETH and BOT are selected by passing their symbol in `{ asset }`; their decimals come from `networks[].nativeCurrency`.
 
 For EVM, optionally pass a configured chain ID or full network name as the third argument. Cordy requests the connected wallet to switch to that network before sending; the wallet still requires user approval. The existing options-object form remains supported and uses the currently selected network:
 
@@ -197,6 +197,34 @@ The recipient must match the active or explicitly selected network:
 - Stellar: a valid `G...` public address.
 
 Amounts must be positive decimal values. Configured ERC-20 or native currency decimals determine EVM precision. Stellar amounts support up to seven decimal places, and Stellar text memos are limited to 28 UTF-8 bytes.
+
+## `cordy.contracts(options)`
+
+Simulates and submits one Soroban contract invocation with the selected Stellar wallet. The wallet signs the prepared transaction; Cordy does not deploy contracts or hold signing keys. Configure `stellarNetwork.sorobanRpcUrl` and `stellarNetwork.networkPassphrase`. Set `stellarNetwork.contractId` as a default, or pass `contractId` per call.
+
+Pass method arguments as typed values. Cordy encodes them internally, so the app does not need to import the Stellar SDK for ordinary calls:
+
+```ts
+import { cordy } from "@cordystackx/cordy_minikit";
+
+const result = await cordy.contracts({
+  // Optional when stellarNetwork.contractId is configured.
+  contractId: "C...",
+  method: "create_escrow",
+  args: [
+    { type: "address", role: "owner", value: "G..." },
+    { type: "i128", role: "amount", value: "25000000" },
+  ],
+});
+
+const escrow = await cordy.contracts({ method: "get_escrow", args: [], readOnly: true });
+
+if (result.success) {
+  console.log(result.status, result.transactionHash, result.returnValue);
+}
+```
+
+Cordy's typed argument helper supports `address`, `bool`, `i128`, `string`, `u32`, and `u64`. Each typed argument may include an optional `role` string to label its purpose for humans; Cordy ignores it when encoding the value. Advanced Soroban values can still be passed as `xdr.ScVal` objects if the app already uses the Stellar SDK. Cordy simulates before asking the wallet to sign, submits the signed transaction, and waits up to 60 seconds for confirmation. Set `readOnly: true` to return the simulated value without requesting a signature or submitting a transaction. The result is `{ success, network?, contractId?, method?, transactionHash?, status?, returnValue?, warning?, error? }`. `status` is `simulated` for read-only calls, `confirmed` with an optional decoded return value for completed writes, or `submitted` when Soroban has not confirmed within that wait. Submitted contract writes appear in `cordy.tx_history()`.
 
 ## `cordy.swap(amount, from, to, tolerancePercent?, options?)`
 
@@ -227,7 +255,7 @@ const result = await cordy.swap("300", network, "USDC", "ETH", 0.5, {
 
 A missing asset returns `{ success: false, error }`. The result includes the input, estimated output, network, and transaction hash.
 
-For EVM, configure a V2-compatible `swapRouterAddress`, a V3-compatible `swapV3` router and QuoterV2, or both. With both configured, the default `auto` mode compares available quotes and uses the best output. To select a version explicitly, pass an options object after the tolerance: fifth argument for the current-network signature, sixth for the network-selected signature. For example, `cordy.swap("10", "USDT", "BOT", 1, { version: "v3" })`. To limit V3 quote search for one call, pass `feeTiers`, such as `{ version: "v3", feeTiers: [500, 3000] }`. Per-call tiers override the network's configured `swapV3.feeTiers`; omit them to use the configured tiers (or defaults `[500, 3000, 10000]`). With `version: "auto"`, V2 is still compared against the selected V3 tiers. These values select which pools to quote; they do not set slippage or create pools. Common values are `500` = 0.05%, `3000` = 0.30%, and `10000` = 1.00% pool fee. A tier must be enabled and have a pool for the token pair on that DEX. The tolerance argument remains the slippage percentage. Add compatible router and quote contracts for each chain; support is configuration-driven and does not discover routers or guarantee liquidity on every network. If either asset is the chain's native currency, configure `wrappedNativeTokenAddress`. Stellar swaps use Horizon strict-send paths and set a 1% minimum-output tolerance. Stellar asset swaps need a valid available order-book path; the example uses `XLM`, not `XML`.
+For EVM, configure a V2-compatible `swapRouterAddress`, a V3-compatible `swapV3` router and QuoterV2, or both. With both configured, the default `auto` mode compares available quotes and uses the best output. To select a version explicitly, pass an options object after the tolerance: fifth argument for the current-network signature, sixth for the network-selected signature. For example, `cordy.swap("10", "USDT", "BOT", 1, { version: "v3" })`. To limit V3 quote search for one call, pass `feeTiers`, such as `{ version: "v3", feeTiers: [500, 3000] }`. Per-call tiers override the network's configured `swapV3.feeTiers`; omit them to use the configured tiers (or defaults `[500, 3000, 10000]`). With `version: "auto"`, V2 is still compared against the selected V3 tiers. These values select which pools to quote; they do not set slippage or create pools. Common values are `500` = 0.05%, `3000` = 0.30%, and `10000` = 1.00% pool fee. A tier must be enabled and have a pool for the token pair on that DEX. The tolerance argument remains the slippage percentage. Add compatible router and quote contracts for each chain; support is configuration-driven and does not discover routers or guarantee liquidity on every network. If either asset is the chain's native currency, configure `wrappedNativeTokenAddress`. Stellar swaps use Horizon strict-send paths and set a 1% minimum-output tolerance. Cordy checks both selected assets' trustlines on the connected account and asks the wallet to create missing ones before continuing. Stellar asset swaps need a valid available order-book path; the example uses `XLM`, not `XML`.
 
 For Solana, the `solanaNetwork.cluster` selects the route: Jupiter on `mainnet` or Orca on `devnet`. `orcaPools` contains Whirlpool addresses; Cordy reads each pool's token mints and matches the selected assets using their `solana[]` configuration. The fourth argument controls slippage for either route. The demo's Devnet pool uses `SOL` and `devUSDC`; its Circle Devnet `USDC` mint is a separate asset without a configured Orca pool. To use another pair, configure both assets and add the corresponding pool address. Solana `options.version` and `options.feeTiers` are EVM-only and ignored by the Solana route. Solana Testnet swaps are not configured.
 
@@ -495,7 +523,7 @@ SOL. USDC is minted to the recipient encoded in the confirmed burn. The initial
 Phantom to claim automatically.
 
 - **Stellar → EVM:** Cordy requires a connected Stellar wallet with the USDC
-  trustline. It signs the Stellar approval and burn, stores the burn hash in
+  trustline, requesting wallet approval to create it first if missing. It signs the Stellar approval and burn, stores the burn hash in
   the local recovery vault as soon as submitted, and returns
   `{ success: true, status: "pending", burnTransactionHash }` after the burn
   confirms. It does not wait for Circle attestation or the EVM mint in this
@@ -537,7 +565,9 @@ Phantom to claim automatically.
   ready to finish delivery. If Solana confirmation is still unknown, the submitted hash
   remains saved and the result reports a pending confirmation.
 - **EVM → Stellar:** Cordy submits the EVM CCTP burn and returns with
-  `status: "pending"`. Its encrypted recovery record is saved as soon as the
+  `status: "pending"`. Before the burn, Cordy checks the connected destination
+  Stellar wallet's USDC trustline and asks it to create the line if missing.
+  Its encrypted recovery record is saved as soon as the
   wallet returns the burn transaction hash, before receipt confirmation. The
   EVM wallet disconnects after the burn is confirmed (or confirmation becomes
   unknown). Call `cordy.burn_recovery()` with the same hash and route after

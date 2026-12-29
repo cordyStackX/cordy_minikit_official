@@ -16,6 +16,8 @@ export type StellarBalanceOptions = {
     assets?: StellarBalanceAsset[];
     horizonUrl?: string;
     networkPassphrase?: string;
+    /** Skip extension network discovery when the caller already selected the network (for example, a WalletConnect session). */
+    checkWalletNetwork?: boolean;
 };
 export type StellarBalanceResult = {
     address: string;
@@ -23,6 +25,8 @@ export type StellarBalanceResult = {
     networkPassphrase: string;
     balance: string;
     asset: string;
+    /** Whether the account has the selected classic asset trustline. Native XLM is always ready. */
+    trustline: boolean;
 };
 /** Shared Stellar account balance reader for wallet status and Cordy APIs. */
 export default function loadStellarBalance(accountId: string, options?: StellarBalanceOptions): Promise<StellarBalanceResult>;

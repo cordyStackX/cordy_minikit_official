@@ -1,3 +1,4 @@
+import { xdr } from "@stellar/stellar-sdk";
 import type { CordyConfigInput } from "./runtimeConfig";
 export type { CordyAssetsConfig, CordyBridgeConfig, CordyBridgeFileConfig, CordyBridgeNetworkConfig, CordyBridgeRouteConfig, CordyConfigInput, CordyEvmConfig, CordyNonEvmConfig, CordyWalletConfig, CordyWalletFamilies, EvmAssetConfig, EvmAssetRegistry, EvmNetworkConfig, SolanaAssetConfig, SolanaNetworkConfig, StellarAssetConfig, StellarNetworkConfig } from "./runtimeConfig";
 export { mergeCordyConfig } from "./runtimeConfig";
@@ -25,6 +26,8 @@ export type CordyBalanceResult = {
     network?: string;
     balance?: string;
     asset?: string;
+    /** Stellar only: whether the selected classic asset trustline exists (native XLM is always true). */
+    trustline?: boolean;
     /** True only when the connected wallet used a supported post-quantum signing path; false means classic signing or no PQ signing path. */
     postQuantum?: boolean;
     error?: string;
@@ -46,6 +49,50 @@ export type CordySwapOptions = {
     version?: "auto" | "v2" | "v3";
     /** Restrict this call's V3 quote search to these fee tiers. Defaults to the network's configured feeTiers. */
     feeTiers?: number[];
+};
+export type CordySorobanArgument = {
+    type: "address";
+    role?: string;
+    value: string;
+} | {
+    type: "bool";
+    role?: string;
+    value: boolean;
+} | {
+    type: "i128" | "u64";
+    role?: string;
+    value: string | bigint;
+} | {
+    type: "string";
+    role?: string;
+    value: string;
+} | {
+    type: "u32";
+    role?: string;
+    value: number;
+};
+export type CordyContractCallOptions = {
+    /** Soroban contract ID. Defaults to stellarNetwork.contractId when configured. */
+    contractId?: string;
+    /** Public contract method to invoke. */
+    method: string;
+    /** Typed Soroban values in the method's declared argument order. */
+    args?: Array<CordySorobanArgument | xdr.ScVal>;
+    /** Simulate and decode the return value without signing or submitting a transaction. */
+    readOnly?: boolean;
+    /** Seconds before the signed transaction expires. Defaults to 120. */
+    timeoutSeconds?: number;
+};
+export type CordyContractCallResult = {
+    success: boolean;
+    network?: "stellar";
+    contractId?: string;
+    method?: string;
+    transactionHash?: string;
+    status?: "simulated" | "submitted" | "confirmed";
+    returnValue?: unknown;
+    warning?: string;
+    error?: string;
 };
 export type CordyBridgeSide = "internal" | "external";
 export type CordyBridgeOptions = {
@@ -85,6 +132,8 @@ export declare function cordy_burn_recovery(options: CordyBurnRecoveryOptions): 
 /** Read the full-precision balance for the active wallet and selected asset. */
 export declare function cordy_balance(options?: CordyBalanceOptions): Promise<CordyBalanceResult>;
 export declare function cordy_balance(asset: string, network: CordyEvmNetworkSelector): Promise<CordyBalanceResult>;
+/** Simulate, sign, and submit a Soroban contract invocation with the active Stellar wallet. */
+export declare function cordy_contracts(options: CordyContractCallOptions): Promise<CordyContractCallResult>;
 /** Swap configured assets using the active wallet; EVM calls may select a configured network. */
 export declare function cordy_swap(amount: number | string, from: string, to: string, tolerancePercent?: number, options?: CordySwapOptions): Promise<CordySwapResult>;
 export declare function cordy_swap(amount: number | string, network: CordyEvmNetworkSelector, from: string, to: string, tolerancePercent?: number, options?: CordySwapOptions): Promise<CordySwapResult>;

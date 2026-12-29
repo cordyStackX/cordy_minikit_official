@@ -1,11 +1,12 @@
 "use client";
 
-import { Asset, BASE_FEE, Horizon, Memo, Operation, StrKey, TransactionBuilder } from "@stellar/stellar-sdk";
+import { Asset, BASE_FEE, Contract as StellarContract, Horizon, Memo, nativeToScVal, Operation, rpc, scValToNative, StrKey, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { getNetworkDetails, requestAccess, signTransaction as freighterSignTransaction } from "@stellar/varial-sdk";
 import { BrowserProvider, Contract, formatUnits, isAddress, JsonRpcProvider, parseUnits, type Eip1193Provider } from "ethers";
 import { address as toSolanaAddress, createSolanaRpc } from "@solana/kit";
 import { getWallets } from "@wallet-standard/app";
 import { Connection, PublicKey, SystemProgram, Transaction, VersionedTransaction } from "@solana/web3.js";
+import { TransactionStatus } from "@tuwaio/pulsar-core";
 import { getActiveWagmiConfig } from "../config/walletConfig";
 import { readTokenBalance } from "../controllers/Get_Balance";
 import loadStellarBalance from "../controllers/loadStellarBalance";
@@ -56,6 +57,8 @@ export type CordyBalanceResult = {
   network?: string;
   balance?: string;
   asset?: string;
+  /** Stellar only: whether the selected classic asset trustline exists (native XLM is always true). */
+  trustline?: boolean;
   /** True only when the connected wallet used a supported post-quantum signing path; false means classic signing or no PQ signing path. */
   postQuantum?: boolean;
   error?: string;
@@ -80,6 +83,58 @@ export type CordySwapOptions = {
   /** Restrict this call's V3 quote search to these fee tiers. Defaults to the network's configured feeTiers. */
   feeTiers?: number[];
 };
+
+export type CordySorobanArgument =
+  | { type: "address"; role?: string; value: string }
+  | { type: "bool"; role?: string; value: boolean }
+  | { type: "i128" | "u64"; role?: string; value: string | bigint }
+  | { type: "string"; role?: string; value: string }
+  | { type: "u32"; role?: string; value: number };
+
+export type CordyContractCallOptions = {
+  /** Soroban contract ID. Defaults to stellarNetwork.contractId when configured. */
+  contractId?: string;
+  /** Public contract method to invoke. */
+  method: string;
+  /** Typed Soroban values in the method's declared argument order. */
+  args?: Array<CordySorobanArgument | xdr.ScVal>;
+  /** Simulate and decode the return value without signing or submitting a transaction. */
+  readOnly?: boolean;
+  /** Seconds before the signed transaction expires. Defaults to 120. */
+  timeoutSeconds?: number;
+};
+
+export type CordyContractCallResult = {
+  success: boolean;
+  network?: "stellar";
+  contractId?: string;
+  method?: string;
+  transactionHash?: string;
+  status?: "simulated" | "submitted" | "confirmed";
+  returnValue?: unknown;
+  warning?: string;
+  error?: string;
+};
+
+function encodeSorobanArgument(argument: CordySorobanArgument | xdr.ScVal): xdr.ScVal {
+  if (typeof argument === "object" && argument !== null && "value" in argument && typeof argument.type === "string") {
+    switch (argument.type) {
+      case "address":
+      case "bool":
+      case "string":
+        return nativeToScVal(argument.value, { type: argument.type });
+      case "i128":
+      case "u64":
+        return nativeToScVal(BigInt(argument.value), { type: argument.type });
+      case "u32":
+        if (!Number.isInteger(argument.value) || argument.value < 0 || argument.value > 0xffffffff) {
+          throw new Error("Soroban u32 arguments must be an integer from 0 through 4294967295.");
+        }
+        return nativeToScVal(argument.value, { type: argument.type });
+    }
+  }
+  return argument as xdr.ScVal;
+}
 
 export type CordyBridgeSide = "internal" | "external";
 
@@ -176,10 +231,13 @@ function requireStellarNetwork() {
 
 async function getMobileStellarWalletSelection() {
   const mobileWallet = await import("../controllers/useMobileWalletPairing");
-  const mobileAddress = mobileWallet.getPairedStellarMobileAddress();
+  let mobileAddress: string | null = mobileWallet.getPairedStellarMobileAddress();
   const mobileSelected = window.localStorage.getItem(MOBILE_STELLAR_SOURCE_KEY) === "walletconnect";
   if (mobileSelected && !mobileAddress) {
-    throw new Error("The paired Varial session is unavailable. Reopen the Non-EVM wallet panel and reconnect Varial Mobile.");
+    mobileAddress = await mobileWallet.restorePairedStellarMobileSession();
+  }
+  if (mobileSelected && !mobileAddress) {
+    throw new Error("The saved Stellar WalletConnect session could not be restored. Reopen the wallet picker and reconnect Varial Mobile.");
   }
   return { mobileWallet, mobileAddress, mobileSelected };
 }
@@ -302,6 +360,38 @@ function resolveConfiguredStellarSwapAsset(symbol: string, networkPassphrase: st
       : `${symbol} is not configured for this Stellar network. Add it to the assets JSON before swapping.`);
   }
   return matches[0];
+}
+
+type MobileStellarWallet = Awaited<ReturnType<typeof getMobileStellarWalletSelection>>["mobileWallet"];
+
+async function ensureStellarTrustline(
+  server: Horizon.Server,
+  sourceAddress: string,
+  asset: StellarAssetConfig,
+  networkPassphrase: string,
+  mobileSelected: boolean,
+  mobileWallet: MobileStellarWallet,
+): Promise<void> {
+  if (asset.type === "native" || sourceAddress === asset.issuer) return;
+  const currentAccount = await server.loadAccount(sourceAddress);
+  const alreadyTrusted = currentAccount.balances.some((balance) =>
+    (balance.asset_type === "credit_alphanum4" || balance.asset_type === "credit_alphanum12") &&
+    balance.asset_code === asset.code &&
+    balance.asset_issuer === asset.issuer,
+  );
+  if (alreadyTrusted) return;
+
+  const transaction = new TransactionBuilder(currentAccount, { fee: BASE_FEE, networkPassphrase })
+    .addOperation(Operation.changeTrust({ asset: stellarAssetFromConfig(asset) }))
+    .setTimeout(180)
+    .build();
+  const signedTxXdr = mobileSelected
+    ? await mobileWallet.signWithPairedStellarMobileWallet(transaction.toXDR(), networkPassphrase, sourceAddress)
+    : (await freighterSignTransaction(transaction.toXDR(), { networkPassphrase, address: sourceAddress })).signedTxXdr;
+  if (!signedTxXdr) throw new Error(`The ${asset.symbol} trustline request was rejected by the Stellar wallet.`);
+
+  const receipt = await server.submitTransaction(TransactionBuilder.fromXDR(signedTxXdr, networkPassphrase));
+  if (!receipt.successful) throw new Error(`Could not establish the ${asset.symbol} trustline.`);
 }
 
 const V2_SWAP_ROUTER_ABI = [
@@ -602,7 +692,6 @@ async function bridgeStellar(
   }
 
   const server = new Horizon.Server(stellarConfig.horizonUrl);
-  const sourceAccount = await server.loadAccount(sourceAddress);
 
   const assetConfig: StellarAssetConfig = (configuredAssets?.stellar ?? []).find(
     (asset) => asset.symbol.toLowerCase() === sourceConfig.assetSymbol.toLowerCase() &&
@@ -610,6 +699,9 @@ async function bridgeStellar(
   ) ?? (sourceConfig.assetSymbol.toLowerCase() === "xlm" ? { symbol: "XLM", type: "native" } : undefined)!;
 
   if (!assetConfig) throw new Error(`No ${sourceConfig.assetSymbol} asset is configured for this Stellar network.`);
+
+  await ensureStellarTrustline(server, sourceAddress, assetConfig, networkPassphrase, mobileSelected, mobileWallet);
+  const sourceAccount = await server.loadAccount(sourceAddress);
 
   const stellarAsset = assetConfig.type === "native"
     ? Asset.native()
@@ -725,10 +817,31 @@ export async function cordy_bridge(
       if (!connectedAddress) throw new Error("Connect the destination Solana wallet before starting the bridge.");
       recipient = resolveRecipientOverride(recipient, connectedAddress, destinationConfig.networkName, destinationConfig.networkType);
     } else if (destinationConfig.networkType === "stellar") {
-      const { mobileAddress, mobileSelected } = await getMobileStellarWalletSelection();
+      const { mobileWallet, mobileAddress, mobileSelected } = await getMobileStellarWalletSelection();
       const access = mobileSelected ? undefined : await requestAccess();
       const connectedAddress = mobileSelected ? mobileAddress : access?.address;
       if (!connectedAddress) throw new Error("Connect the destination Stellar wallet before starting the bridge.");
+      if (route.protocol === "cctp") {
+        const stellarConfig = requireStellarNetwork();
+        const networkDetails = mobileSelected ? undefined : await getNetworkDetails();
+        const networkPassphrase = networkDetails?.networkPassphrase || stellarConfig.networkPassphrase;
+        if (networkDetails?.networkPassphrase && networkPassphrase !== stellarConfig.networkPassphrase) {
+          throw new Error(`Stellar network mismatch. Expected ${stellarConfig.networkPassphrase}, got ${networkPassphrase}.`);
+        }
+        const destinationAsset = (configuredAssets?.stellar ?? []).find((asset) =>
+          asset.symbol.toLowerCase() === destinationConfig.assetSymbol.toLowerCase() &&
+          (!asset.networkPassphrase || asset.networkPassphrase === networkPassphrase),
+        );
+        if (!destinationAsset) throw new Error(`No ${destinationConfig.assetSymbol} asset is configured for this Stellar network.`);
+        await ensureStellarTrustline(
+          new Horizon.Server(stellarConfig.horizonUrl),
+          connectedAddress,
+          destinationAsset,
+          networkPassphrase,
+          mobileSelected,
+          mobileWallet,
+        );
+      }
       recipient = resolveRecipientOverride(recipient, connectedAddress, destinationConfig.networkName, destinationConfig.networkType);
     }
 
@@ -1287,6 +1400,7 @@ async function readStellarBalance(requestedSymbol?: string): Promise<CordyBalanc
     assets: configuredAssets?.stellar,
     horizonUrl: stellarConfig.horizonUrl,
     networkPassphrase: stellarConfig.networkPassphrase,
+    checkWalletNetwork: !mobileSelected,
   });
 
   return {
@@ -1294,6 +1408,7 @@ async function readStellarBalance(requestedSymbol?: string): Promise<CordyBalanc
     network: balance.network,
     balance: balance.balance,
     asset: balance.asset,
+    trustline: balance.trustline,
     postQuantum: false,
   };
 }
@@ -1710,6 +1825,7 @@ async function transferStellar(amount: string, recipient: string, requestedSymbo
     ? Asset.native()
     : new Asset(assetConfig.code, assetConfig.issuer);
   const server = new Horizon.Server(stellarConfig.horizonUrl);
+  await ensureStellarTrustline(server, sourceAddress, assetConfig, networkPassphrase, mobileSelected, mobileWallet);
   const sourceAccount = await server.loadAccount(sourceAddress);
   const assetBalance = assetConfig.type === "native"
     ? sourceAccount.balances.find((item) => item.asset_type === "native")
@@ -1934,6 +2050,117 @@ function stellarAssetFromConfig(asset: StellarAssetConfig): Asset {
   return asset.type === "native" ? Asset.native() : new Asset(asset.code, asset.issuer);
 }
 
+/** Simulate, sign, and submit a Soroban contract invocation with the active Stellar wallet. */
+export async function cordy_contracts(options: CordyContractCallOptions): Promise<CordyContractCallResult> {
+  let transactionHash: string | undefined;
+  let sourceAddress: string | undefined;
+  let networkPassphrase: string | undefined;
+  try {
+    if (typeof window === "undefined") throw new Error("Soroban contract calls must be started in the browser.");
+    requireWalletFamilyEnabled("stellar");
+    if (getActiveWallet() !== "stellar") throw new Error("Connect and select a Stellar wallet before invoking a Soroban contract.");
+
+    const stellarConfig = requireStellarNetwork();
+    if (!stellarConfig.sorobanRpcUrl) throw new Error("Configure stellarNetwork.sorobanRpcUrl to invoke Soroban contracts.");
+    const contractId = options.contractId?.trim() || stellarConfig.contractId;
+    const method = options.method?.trim();
+    if (!contractId) throw new Error("Provide a Soroban contractId or configure stellarNetwork.contractId.");
+    if (!StrKey.isValidContract(contractId)) throw new Error("Provide a valid Stellar Soroban contract ID.");
+    if (!method || !/^[a-zA-Z][a-zA-Z0-9_]{0,63}$/.test(method)) throw new Error("Provide a valid Soroban contract method name.");
+    if (options.args && !Array.isArray(options.args)) throw new Error("Soroban contract args must be an array of typed values.");
+    const timeoutSeconds = options.timeoutSeconds ?? 120;
+    if (!Number.isInteger(timeoutSeconds) || timeoutSeconds < 1 || timeoutSeconds > 3600) throw new Error("timeoutSeconds must be an integer from 1 to 3600.");
+
+    const { mobileWallet, mobileAddress, mobileSelected } = await getMobileStellarWalletSelection();
+    const access = mobileSelected ? undefined : await requestAccess();
+    sourceAddress = mobileSelected ? mobileAddress ?? undefined : access?.address;
+    if (!sourceAddress) throw new Error("Could not access the connected Stellar wallet.");
+    const walletNetwork = mobileSelected ? undefined : await getNetworkDetails();
+    networkPassphrase = walletNetwork?.networkPassphrase || stellarConfig.networkPassphrase;
+    if (networkPassphrase !== stellarConfig.networkPassphrase) {
+      throw new Error(`Stellar network mismatch. Expected ${stellarConfig.networkPassphrase}, got ${networkPassphrase}.`);
+    }
+
+    const server = new rpc.Server(stellarConfig.sorobanRpcUrl);
+    const account = await server.getAccount(sourceAddress);
+    const transaction = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase })
+      .addOperation(new StellarContract(contractId).call(method, ...(options.args ?? []).map(encodeSorobanArgument)))
+      .setTimeout(timeoutSeconds)
+      .build();
+    const simulation = await server.simulateTransaction(transaction);
+    if (rpc.Api.isSimulationError(simulation)) {
+      throw new Error(`Soroban simulation failed: ${JSON.stringify(simulation)}`);
+    }
+    if (options.readOnly) {
+      return {
+        success: true,
+        network: "stellar",
+        contractId,
+        method,
+        status: "simulated",
+        ...(rpc.Api.isSimulationSuccess(simulation) && simulation.result?.retval
+          ? { returnValue: scValToNative(simulation.result.retval) }
+          : {}),
+      };
+    }
+    const prepared = rpc.assembleTransaction(transaction, simulation).build();
+    const signedTxXdr = mobileSelected
+      ? await mobileWallet.signWithPairedStellarMobileWallet(prepared.toXDR(), networkPassphrase, sourceAddress)
+      : (await freighterSignTransaction(prepared.toXDR(), { networkPassphrase, address: sourceAddress })).signedTxXdr;
+    if (!signedTxXdr) throw new Error("Stellar wallet signing was rejected.");
+
+    const submission = await server.sendTransaction(TransactionBuilder.fromXDR(signedTxXdr, networkPassphrase));
+    if (submission.status === "ERROR") throw new Error(`Soroban transaction submission failed: ${JSON.stringify(submission)}`);
+    transactionHash = submission.hash;
+    recordStellarTransactionInHistory({ hash: transactionHash, from: sourceAddress, networkPassphrase, title: `Soroban ${method}`, type: "CONTRACT", pending: true });
+
+    let completed: Awaited<ReturnType<typeof server.getTransaction>>;
+    try {
+      completed = await server.getTransaction(transactionHash);
+      for (let poll = 0; completed.status === "NOT_FOUND" && poll < 30; poll += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        completed = await server.getTransaction(transactionHash);
+      }
+    } catch (error) {
+      return {
+        success: true,
+        network: "stellar",
+        contractId,
+        method,
+        transactionHash,
+        status: "submitted",
+        warning: `The transaction was submitted, but confirmation could not be checked: ${error instanceof Error ? error.message : String(error)}`,
+      };
+    }
+    if (completed.status === "SUCCESS") {
+      recordStellarTransactionInHistory({ hash: transactionHash, from: sourceAddress, networkPassphrase, title: `Soroban ${method}`, type: "CONTRACT" });
+      return {
+        success: true,
+        network: "stellar",
+        contractId,
+        method,
+        transactionHash,
+        status: "confirmed",
+        ...(completed.returnValue ? { returnValue: scValToNative(completed.returnValue) } : {}),
+      };
+    }
+    if (completed.status === "FAILED") {
+      recordStellarTransactionInHistory({ hash: transactionHash, from: sourceAddress, networkPassphrase, title: `Soroban ${method}`, type: "CONTRACT", status: TransactionStatus.Failed });
+      throw new Error(`Soroban contract call failed: ${JSON.stringify(completed)}`);
+    }
+    return { success: true, network: "stellar", contractId, method, transactionHash, status: "submitted" };
+  } catch (error) {
+    return {
+      success: false,
+      network: "stellar",
+      ...(options.contractId ? { contractId: options.contractId } : {}),
+      ...(options.method ? { method: options.method } : {}),
+      ...(transactionHash ? { transactionHash } : {}),
+      error: error instanceof Error ? error.message : "Soroban contract invocation failed.",
+    };
+  }
+}
+
 async function swapStellar(amount: string, fromSymbol: string, toSymbol: string, tolerancePercent: number): Promise<CordySwapResult> {
   const stellarConfig = requireStellarNetwork();
   if (fromSymbol.toLowerCase() === toSymbol.toLowerCase()) throw new Error("Choose two different assets to swap.");
@@ -1948,9 +2175,11 @@ async function swapStellar(amount: string, fromSymbol: string, toSymbol: string,
   if (networkDetails?.networkPassphrase && passphrase !== stellarConfig.networkPassphrase) throw new Error(`Stellar network mismatch. Expected ${stellarConfig.networkPassphrase}, got ${passphrase}.`);
   const fromAsset = resolveConfiguredStellarSwapAsset(fromSymbol, passphrase);
   const toAsset = resolveConfiguredStellarSwapAsset(toSymbol, passphrase);
+  const server = new Horizon.Server(stellarConfig.horizonUrl);
+  await ensureStellarTrustline(server, source, fromAsset, passphrase, mobileSelected, mobileWallet);
+  await ensureStellarTrustline(server, source, toAsset, passphrase, mobileSelected, mobileWallet);
   const stellarFrom = stellarAssetFromConfig(fromAsset);
   const stellarTo = stellarAssetFromConfig(toAsset);
-  const server = new Horizon.Server(stellarConfig.horizonUrl);
   const sourceAccount = await server.loadAccount(source);
   const paths = await server.strictSendPaths(stellarFrom, amount, [stellarTo]).call();
   const route = paths.records[0];

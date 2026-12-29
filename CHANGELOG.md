@@ -10,6 +10,13 @@
 
 These changes are in the upcoming 3.6.2 release and have not been published yet.
 
+### Added
+
+- Added `cordy.contracts()` for Soroban method invocations through the connected Stellar wallet, including typed arguments and read-only simulation. Write calls are simulated before signing, submitted to the configured Soroban RPC, and recorded in Stellar transaction history.
+- Added `stellarNetwork.sorobanRpcUrl` and optional `stellarNetwork.contractId` guidance for app-specific Soroban calls.
+- Added a Soroban method dropdown to the demo with standard SEP-41 token methods, matching argument templates, a custom-method option, and simulation-only controls for read methods.
+- Stellar balance results now include `trustline` to report whether the selected credit asset is trusted by the connected account. Stellar transfers, swaps, and Stellar-source bridge calls request wallet approval to create a required missing trustline before continuing.
+
 
 ## [3.6.1] - 2026-12-28
 

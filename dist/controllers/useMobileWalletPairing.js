@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getCordyRuntimeConfig } from "../client/runtimeConfig";
 let stellarWalletConnectModule = null;
 let stellarWalletConnectProjectId = null;
+let stellarWalletConnectInitPromise = null;
 let stellarWalletConnectAppKitOpen = null;
 let stellarPairingReloadTimer = null;
 let pairedStellarMobileSession = null;
@@ -55,8 +56,10 @@ export async function disconnectPairedStellarMobileWallet() {
         await paired.module.closeSession(paired.topic, "Cordy wallet disconnected").catch(() => undefined);
 }
 async function fetchVarialWalletId(projectId) {
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 1500);
     try {
-        const response = await fetch(`https://explorer-api.walletconnect.com/v3/wallets?projectId=${encodeURIComponent(projectId)}&search=Varial`);
+        const response = await fetch(`https://explorer-api.walletconnect.com/v3/wallets?projectId=${encodeURIComponent(projectId)}&search=Varial`, { signal: controller.signal });
         if (!response.ok)
             return undefined;
         const data = await response.json();
@@ -67,6 +70,91 @@ async function fetchVarialWalletId(projectId) {
     catch {
         return undefined;
     }
+    finally {
+        window.clearTimeout(timeout);
+    }
+}
+async function ensureStellarWalletConnectModule(projectId, testnet) {
+    const [{ WalletConnectModule, WalletConnectTargetChain }] = await Promise.all([
+        import("@creit.tech/stellar-wallets-kit/modules/wallet-connect"),
+    ]);
+    const targetChain = testnet ? WalletConnectTargetChain.TESTNET : WalletConnectTargetChain.PUBLIC;
+    if (stellarWalletConnectModule && stellarWalletConnectProjectId !== projectId) {
+        throw new Error("Stellar WalletConnect was already initialized with a different project ID. Reload after updating the Cordy config.");
+    }
+    if (!stellarWalletConnectModule) {
+        if (!stellarWalletConnectInitPromise) {
+            stellarWalletConnectInitPromise = (async () => {
+                console.log("[stellar] creating WalletConnectModule and isolated Core");
+                const varialWalletId = await fetchVarialWalletId(projectId);
+                const module = new WalletConnectModule({
+                    projectId,
+                    allowedChains: [targetChain],
+                    metadata: {
+                        name: "Cordy Minikit",
+                        description: "Connect a Stellar wallet to Cordy Minikit",
+                        url: window.location.origin,
+                        icons: [],
+                    },
+                    signClientOptions: { projectId, customStoragePrefix: "cordy-stellar-walletconnect" },
+                    ...(varialWalletId
+                        ? {
+                            appKitOptions: {
+                                includeWalletIds: [varialWalletId],
+                                featuredWalletIds: [varialWalletId],
+                                allWallets: "HIDE",
+                            },
+                        }
+                        : {}),
+                });
+                stellarWalletConnectModule = module;
+                stellarWalletConnectAppKitOpen = module.modal.open.bind(module.modal);
+                stellarWalletConnectProjectId = projectId;
+            })();
+        }
+        try {
+            await stellarWalletConnectInitPromise;
+        }
+        catch (error) {
+            stellarWalletConnectInitPromise = null;
+            throw error;
+        }
+    }
+    const module = stellarWalletConnectModule;
+    if (!stellarWalletConnectAppKitOpen)
+        stellarWalletConnectAppKitOpen = module.modal.open.bind(module.modal);
+    module.wcParams.allowedChains = [targetChain];
+    return { module, targetChain };
+}
+/** Rehydrate the WalletConnect session from its persisted SignClient storage after a page reload. */
+export async function restorePairedStellarMobileSession() {
+    if (typeof window === "undefined" || window.localStorage.getItem(MOBILE_STELLAR_SOURCE_KEY) !== "walletconnect")
+        return null;
+    if (pairedStellarMobileSession)
+        return pairedStellarMobileSession.address;
+    const config = getCordyRuntimeConfig();
+    const projectId = config?.stellarWalletConnectProjectId ?? config?.walletConnectProjectId;
+    const networkPassphrase = config?.stellarNetwork?.networkPassphrase;
+    if (!projectId || !networkPassphrase)
+        return null;
+    const { module, targetChain } = await ensureStellarWalletConnectModule(projectId, networkPassphrase.toLowerCase().includes("test"));
+    for (let attempt = 0; attempt < 100 && !(await module.isAvailable()); attempt++) {
+        await new Promise((resolve) => window.setTimeout(resolve, 50));
+    }
+    if (!(await module.isAvailable()))
+        return null;
+    const session = (await module.getSessions()).filter((candidate) => candidate.namespaces.stellar?.accounts?.some((entry) => entry.startsWith(`${targetChain}:`))).pop();
+    const accountEntry = session?.namespaces.stellar?.accounts?.find((entry) => entry.startsWith(`${targetChain}:`));
+    const accountParts = accountEntry?.split(":");
+    const address = accountParts?.[accountParts.length - 1];
+    if (!session || !address) {
+        window.localStorage.removeItem(MOBILE_STELLAR_SOURCE_KEY);
+        window.dispatchEvent(new Event(MOBILE_STELLAR_PAIRING_EVENT));
+        return null;
+    }
+    pairedStellarMobileSession = { module, topic: session.topic, address, networkPassphrase, targetChain };
+    window.dispatchEvent(new Event(MOBILE_STELLAR_PAIRING_EVENT));
+    return address;
 }
 export function useMobileWalletPairing(enabled, autoStart = true) {
     const [state, setState] = useState(() => getPairedStellarMobileAddress() ? "paired" : "idle");
@@ -115,6 +203,8 @@ export function useMobileWalletPairing(enabled, autoStart = true) {
             setQrImage(imageUrl);
         };
         const existingPairedAddress = getPairedStellarMobileAddress();
+        const restoreStoredSession = !autoStart && startRequest === 0 &&
+            window.localStorage.getItem(MOBILE_STELLAR_SOURCE_KEY) === "walletconnect";
         if (enabled && existingPairedAddress && startRequest === 0) {
             setAddress(existingPairedAddress);
             setState("paired");
@@ -124,7 +214,7 @@ export function useMobileWalletPairing(enabled, autoStart = true) {
         setPairingUri(undefined);
         setAddress(undefined);
         setError(undefined);
-        if (!enabled || (!autoStart && startRequest === 0)) {
+        if (!enabled || (!autoStart && startRequest === 0 && !restoreStoredSession)) {
             setState("idle");
             if (!enabled && !autoStart && startRequest !== 0)
                 setStartRequest(0);
@@ -136,49 +226,12 @@ export function useMobileWalletPairing(enabled, autoStart = true) {
             const projectId = config?.stellarWalletConnectProjectId ?? config?.walletConnectProjectId;
             if (!projectId)
                 throw new Error("Add walletConnectProjectId or stellarWalletConnectProjectId to the Cordy config to enable Stellar mobile pairing.");
-            const [{ WalletConnectModule, WalletConnectTargetChain }] = await Promise.all([
-                import("@creit.tech/stellar-wallets-kit/modules/wallet-connect"),
-            ]);
             const testnet = config?.stellarNetwork?.networkPassphrase?.toLowerCase().includes("test") ?? false;
-            const targetChain = testnet ? WalletConnectTargetChain.TESTNET : WalletConnectTargetChain.PUBLIC;
             const expectedNetworkPassphrase = config?.stellarNetwork?.networkPassphrase;
             if (!expectedNetworkPassphrase)
                 throw new Error("Configure stellarNetwork.networkPassphrase before using Stellar QR sign-in.");
-            if (stellarWalletConnectModule && stellarWalletConnectProjectId !== projectId) {
-                throw new Error("Stellar WalletConnect was already initialized with a different project ID. Reload after updating the Cordy config.");
-            }
-            if (!stellarWalletConnectModule) {
-                console.log("[stellar] creating WalletConnectModule and isolated Core");
-                const varialWalletId = await fetchVarialWalletId(projectId);
-                stellarWalletConnectModule = new WalletConnectModule({
-                    projectId,
-                    allowedChains: [targetChain],
-                    metadata: {
-                        name: "Cordy Minikit",
-                        description: "Connect a Stellar wallet to Cordy Minikit",
-                        url: window.location.origin,
-                        icons: [],
-                    },
-                    signClientOptions: { projectId, customStoragePrefix: "cordy-stellar-walletconnect" },
-                    ...(varialWalletId
-                        ? {
-                            appKitOptions: {
-                                includeWalletIds: [varialWalletId],
-                                featuredWalletIds: [varialWalletId],
-                                allWallets: "HIDE",
-                            },
-                        }
-                        : {}),
-                });
-                stellarWalletConnectAppKitOpen = stellarWalletConnectModule.modal.open.bind(stellarWalletConnectModule.modal);
-                stellarWalletConnectProjectId = projectId;
-            }
-            const module = stellarWalletConnectModule;
-            if (!stellarWalletConnectAppKitOpen) {
-                stellarWalletConnectAppKitOpen = module.modal.open.bind(module.modal);
-            }
+            const { module, targetChain } = await ensureStellarWalletConnectModule(projectId, testnet);
             const appKitOpen = stellarWalletConnectAppKitOpen;
-            module.wcParams.allowedChains = [targetChain];
             let connectedTopic;
             let mobilePickerOpened = false;
             let sessionApproved = false;
@@ -229,6 +282,12 @@ export function useMobileWalletPairing(enabled, autoStart = true) {
             // directly so Stellar Wallets Kit cannot open a second desktop AppKit QR.
             const existingSession = (await module.getSessions()).filter((candidate) => candidate.namespaces.stellar?.accounts?.some((entry) => entry.startsWith(`${targetChain}:`))).pop();
             let session = existingSession;
+            if (!session && restoreStoredSession) {
+                window.localStorage.removeItem(MOBILE_STELLAR_SOURCE_KEY);
+                window.dispatchEvent(new Event(MOBILE_STELLAR_PAIRING_EVENT));
+                setState("idle");
+                return;
+            }
             if (!session) {
                 module.modal.open = autoStart ? suppressDesktopPicker : openMobileWalletPicker;
                 const connection = await module.signClient.connect({

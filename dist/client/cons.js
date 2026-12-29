@@ -1,5 +1,5 @@
 "use client";
-import { configureCordyAssets, cordy_balance, cordy_bridge, cordy_burn_recovery, cordy_swap, cordy_transfer } from "./transfer";
+import { configureCordyAssets, cordy_balance, cordy_bridge, cordy_burn_recovery, cordy_contracts, cordy_swap, cordy_transfer } from "./transfer";
 import { getConsUrl } from "./consRuntime";
 import { cordy_fetch_bridge_vault } from "./bridgeVaultApi";
 import { clearCordyTxHistory, getCordyTxHistory } from "../controllers/pulsarTxHistory";
@@ -52,6 +52,7 @@ export const cordy = {
     cons_disconnect,
     balance: cordy_balance,
     transfer: cordy_transfer,
+    contracts: cordy_contracts,
     swap: cordy_swap,
     bridge: cordy_bridge,
     burn_recovery: cordy_burn_recovery,

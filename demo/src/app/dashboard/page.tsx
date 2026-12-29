@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BridgeEvmWalletModal, cordy, useConsSession, type CordyBridgeConfig, type CordyBridgeVaultRecord, type CordyNonEvmConfig } from "@cordystackx/cordy_minikit";
+import Image from "next/image";
+import { BridgeEvmWalletModal, cordy, useConsSession, type CordyBridgeConfig, type CordyBridgeVaultRecord, type CordyNonEvmConfig, type CordySorobanArgument } from "@cordystackx/cordy_minikit";
 import bridgeJson from "@/config/bridge.json";
 import nonEvmJson from "@/config/non_evm.json";
 import evmJson from "@/config/evm.json";
@@ -12,6 +13,24 @@ type SampleResult = {
   title: string;
   data: unknown;
 };
+
+type DemoPageKey = "session" | "balance" | "transfer" | "swap" | "contracts" | "bridge" | "recovery" | "history" | "vault";
+
+const DEMO_PAGE_NAV: Array<{ id: DemoPageKey; label: string; api: string; description: string; group: string }> = [
+  { id: "session", label: "Wallet session", api: "cordy.cons_verify()", description: "Verify the authenticated wallet session.", group: "Wallet" },
+  { id: "balance", label: "Balance", api: "cordy.balance()", description: "Read a configured asset balance.", group: "Wallet" },
+  { id: "transfer", label: "Transfer", api: "cordy.transfer()", description: "Send a configured asset.", group: "Actions" },
+  { id: "swap", label: "Swap", api: "cordy.swap()", description: "Quote and swap configured assets.", group: "Actions" },
+  { id: "contracts", label: "Contracts", api: "cordy.contracts()", description: "Simulate or call a configured smart contract.", group: "Actions" },
+  { id: "bridge", label: "Bridge", api: "cordy.bridge()", description: "Start a configured cross-chain route.", group: "Bridge" },
+  { id: "recovery", label: "Burn recovery", api: "cordy.burn_recovery()", description: "Resume a CCTP claim.", group: "Bridge" },
+  { id: "history", label: "TX history", api: "cordy.tx_history()", description: "Read or clear local transaction history.", group: "Data" },
+  { id: "vault", label: "Recovery vault", api: "cordy.fetch_bridge_vault()", description: "Inspect saved local bridge records.", group: "Data" },
+];
+
+function stringifyResult(value: unknown) {
+  return JSON.stringify(value, (_key, item: unknown) => typeof item === "bigint" ? item.toString() : item, 2);
+}
 
 const DEMO_V3_FEE_TIERS = [
   { value: 100, label: "0.01%" },
@@ -29,10 +48,26 @@ const DEMO_DEFAULT_EVM_CHAIN_ID = DEMO_EVM_NETWORKS.find((network) => network.na
   ?? 0;
 const DEMO_SOLANA_CLUSTER = DEMO_NON_EVM_CONFIG.solanaNetwork?.cluster ?? "mainnet";
 const DEMO_SOLANA_TO_ASSET = DEMO_SOLANA_CLUSTER === "devnet" ? "devUSDC" : "USDC";
+const DEMO_TESTNET_USDC_CONTRACT_ID = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA";
+const DEMO_TESTNET_APPROVAL_EXPIRY_LEDGER = 7_000_000;
+const DEMO_USDC_METHODS = [
+  { name: "allowance", signature: "allowance(from, spender) · read", readOnly: true },
+  { name: "approve", signature: "approve(from, spender, amount, live_until_ledger) · write", readOnly: false },
+  { name: "balance", signature: "balance(address) · read", readOnly: true },
+  { name: "burn", signature: "burn(from, amount) · write · destroys tokens", readOnly: false },
+  { name: "burn_from", signature: "burn_from(spender, from, amount) · write · destroys tokens", readOnly: false },
+  { name: "decimals", signature: "decimals() · read", readOnly: true },
+  { name: "name", signature: "name() · read", readOnly: true },
+  { name: "symbol", signature: "symbol() · read", readOnly: true },
+  { name: "transfer", signature: "transfer(from, to, amount) · write · sends tokens", readOnly: false },
+  { name: "transfer_from", signature: "transfer_from(spender, from, to, amount) · write · spends allowance", readOnly: false },
+];
 
 export default function Dashboard() {
   const router = useRouter();
   const authSession = useConsSession();
+  const [activePage, setActivePage] = useState<DemoPageKey>("balance");
+  const activePageInfo = DEMO_PAGE_NAV.find((item) => item.id === activePage) ?? DEMO_PAGE_NAV[1];
   const isEvmWallet = authSession.chain === "evm";
   const isStellarWallet = authSession.chain === "stellar";
   const isSolanaWallet = authSession.chain === "solana";
@@ -44,6 +79,7 @@ export default function Dashboard() {
   const [swapTo, setSwapTo] = useState("USDC");
   const [swapVersion, setSwapVersion] = useState<"auto" | "v2" | "v3">("auto");
   const [swapFeeTiers, setSwapFeeTiers] = useState<number[]>(DEMO_V3_FEE_TIERS.map((tier) => tier.value));
+  const [swapTolerance, setSwapTolerance] = useState("0.5");
   const [bridgeRouteId, setBridgeRouteId] = useState(DEMO_BRIDGE_ROUTES[0]?.id ?? "");
   const [recoveryRouteId, setRecoveryRouteId] = useState(DEMO_CCTP_ROUTES[0]?.id ?? "");
   const [bridgeFrom, setBridgeFrom] = useState<"internal" | "external">("internal");
@@ -52,8 +88,43 @@ export default function Dashboard() {
   const [recoveryRecords, setRecoveryRecords] = useState<CordyBridgeVaultRecord[]>([]);
   const [recoveryVaultLoading, setRecoveryVaultLoading] = useState(false);
   const [recoveryVaultError, setRecoveryVaultError] = useState<string | null>(null);
+  const [balanceAsset, setBalanceAsset] = useState("");
+  const configuredContractId = DEMO_NON_EVM_CONFIG.stellarNetwork?.contractId ?? "";
+  const [contractId, setContractId] = useState(/^C[A-Z2-7]{55}$/.test(configuredContractId) ? configuredContractId : DEMO_TESTNET_USDC_CONTRACT_ID);
+  const [contractMethod, setContractMethod] = useState("balance");
+  const [customContractMethod, setCustomContractMethod] = useState(false);
+  const [contractArgs, setContractArgs] = useState("[]");
   const [result, setResult] = useState<SampleResult | null>(null);
   const [busy, setBusy] = useState(false);
+  const effectiveContractArgs = contractArgs.trim() === "[]" && contractMethod.trim() === "balance" && authSession.address
+    ? JSON.stringify([{ type: "address", value: authSession.address }], null, 2)
+    : contractArgs;
+  const selectedContractMethod = DEMO_USDC_METHODS.find((method) => method.name === contractMethod);
+
+  function selectContractMethod(method: string) {
+    if (method === "custom") {
+      setCustomContractMethod(true);
+      setContractMethod("");
+      setContractArgs("[]");
+      return;
+    }
+    setCustomContractMethod(false);
+    setContractMethod(method);
+    const account = authSession.address || "G…";
+    const exampleArgs: Record<string, CordySorobanArgument[]> = {
+      allowance: [{ type: "address", role: "owner", value: account }, { type: "address", role: "spender", value: "G…spender" }],
+      approve: [{ type: "address", role: "owner", value: account }, { type: "address", role: "spender", value: "G…spender" }, { type: "i128", role: "amount", value: "1000000" }, { type: "u32", role: "live_until_ledger", value: DEMO_TESTNET_APPROVAL_EXPIRY_LEDGER }],
+      balance: [{ type: "address", role: "owner", value: account }],
+      burn: [{ type: "address", role: "owner", value: account }, { type: "i128", role: "amount", value: "1000000" }],
+      burn_from: [{ type: "address", role: "spender", value: account }, { type: "address", role: "from", value: "G…holder" }, { type: "i128", role: "amount", value: "1000000" }],
+      decimals: [],
+      name: [],
+      symbol: [],
+      transfer: [{ type: "address", role: "from", value: account }, { type: "address", role: "to", value: "G…recipient" }, { type: "i128", role: "amount", value: "1000000" }],
+      transfer_from: [{ type: "address", role: "spender", value: account }, { type: "address", role: "from", value: "G…holder" }, { type: "address", role: "to", value: "G…recipient" }, { type: "i128", role: "amount", value: "1000000" }],
+    };
+    setContractArgs(JSON.stringify(exampleArgs[method] ?? [], null, 2));
+  }
   const selectedBridgeRoute = DEMO_BRIDGE_ROUTES.find((route) => route.id === bridgeRouteId);
   const selectedRecoveryRoute = DEMO_CCTP_ROUTES.find((route) => route.id === recoveryRouteId);
   const selectedEvmNetwork = DEMO_EVM_NETWORKS.find((network) => network.chainId === selectedEvmChainId);
@@ -178,6 +249,8 @@ export default function Dashboard() {
   }, [isEvmWallet, isSolanaWallet, isStellarWallet, selectedEvmNetwork]);
 
   async function readBalance(symbol?: string) {
+    const requestedAsset = symbol ?? "";
+    setBalanceAsset(requestedAsset);
     setBusy(true);
     try {
       const balance = isEvmWallet && selectedEvmNetwork
@@ -189,12 +262,34 @@ export default function Dashboard() {
           : await cordy.balance();
       const networkLabel = isEvmWallet && selectedEvmNetwork ? ` (${selectedEvmNetwork.name})` : "";
       setResult({ title: `${symbol ? `${symbol} balance` : "Default balance"}${networkLabel}`, data: balance });
+    } catch (error) {
+      setResult({
+        title: `${symbol ? `${symbol} balance` : "Default balance"} failed`,
+        data: { success: false, error: error instanceof Error ? error.message : "Could not read wallet balance." },
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function verifySession() {
+    setBusy(true);
+    try {
+      const session = await cordy.cons_verify();
+      setResult({ title: "Wallet session verification", data: session });
+    } catch (error) {
+      setResult({ title: "Wallet session verification failed", data: { success: false, error: error instanceof Error ? error.message : "Could not verify the wallet session." } });
     } finally {
       setBusy(false);
     }
   }
 
   async function runSwap() {
+    const tolerancePercent = Number(swapTolerance);
+    if (!Number.isFinite(tolerancePercent) || tolerancePercent < 0 || tolerancePercent >= 100) {
+      setResult({ title: "Swap", data: { success: false, error: "Slippage tolerance must be from 0% up to, but not including, 100%." } });
+      return;
+    }
     if (isEvmWallet && !selectedEvmNetwork) {
       setResult({ title: "Swap", data: { success: false, error: "Choose a configured EVM network first." } });
       return;
@@ -202,8 +297,8 @@ export default function Dashboard() {
     setBusy(true);
     try {
       const swap = isEvmWallet && selectedEvmNetwork
-        ? await cordy.swap(amount, selectedEvmNetwork.chainId, swapFrom, swapTo, 0.5, { version: swapVersion, feeTiers: swapFeeTiers })
-        : await cordy.swap(amount, swapFrom, swapTo, 0.5);
+        ? await cordy.swap(amount, selectedEvmNetwork.chainId, swapFrom, swapTo, tolerancePercent, { version: swapVersion, feeTiers: swapFeeTiers })
+        : await cordy.swap(amount, swapFrom, swapTo, tolerancePercent);
       const networkLabel = isStellarWallet ? "Stellar" : isSolanaWallet ? "Solana" : selectedEvmNetwork?.name ?? "EVM";
       setResult({ title: `${networkLabel} swap · ${swapFrom} → ${swapTo}`, data: swap });
     } finally {
@@ -286,46 +381,133 @@ export default function Dashboard() {
     }
   }
 
-  return (
-    <main className="demo-dashboard">
-      <header className="demo-dashboard-header">
-        <div>
-          <p className="demo-eyebrow">CORDY MINIKIT · API EXAMPLES</p>
-          <h1>Wallet dashboard</h1>
-          <p>Read the active wallet balance or send a token using the connected wallet.</p>
-        </div>
-        <button
-          className="demo-secondary-button"
-          type="button"
-          onClick={async () => {
-            const response = await cordy.cons_disconnect();
-            setResult({
-              title: "Log out",
-              data: response.success ? response : { ...response, error: response.error ?? "Logout failed." },
-            });
-            if (response.success) router.replace("/");
-          }}
-        >
-          Log out
-        </button>
-      </header>
+  async function runContractCall(readOnly: boolean) {
+    if (!readOnly && selectedContractMethod?.readOnly) {
+      setResult({ title: "Contract call", data: { success: false, error: `${contractMethod} is a read-only method. Use Simulate read-only.` } });
+      return;
+    }
+    if (!isStellarWallet) {
+      setResult({ title: "Contract call", data: { success: false, error: "Connect and select a Stellar wallet first." } });
+      return;
+    }
+    setBusy(true);
+    try {
+      const parsed = JSON.parse(effectiveContractArgs) as CordySorobanArgument[];
+      if (!Array.isArray(parsed)) throw new Error("Arguments must be a JSON array.");
+      const args = parsed.map((argument) => {
+        if (!argument || typeof argument !== "object" || typeof argument.type !== "string") {
+          throw new Error("Each argument needs a type and value.");
+        }
+        switch (argument.type) {
+          case "address":
+            if (typeof argument.value !== "string") throw new Error("Address arguments need a string value.");
+            return argument;
+          case "bool":
+            if (typeof argument.value !== "boolean") throw new Error("Bool arguments need true or false.");
+            return argument;
+          case "i128":
+            return { ...argument, value: String(argument.value) };
+          case "string":
+            if (typeof argument.value !== "string") throw new Error("String arguments need a string value.");
+            return argument;
+          case "u32":
+            return { ...argument, value: Number(argument.value) };
+          case "u64":
+            return { ...argument, value: String(argument.value) };
+          default:
+            throw new Error("Unsupported demo argument type.");
+        }
+      });
+      const call = await cordy.contracts({
+        contractId: contractId.trim(),
+        method: contractMethod.trim(),
+        args,
+        readOnly,
+      });
+      setResult({ title: `${readOnly ? "Simulate" : "Invoke"} contract · ${contractMethod}`, data: call });
+    } catch (error) {
+      setResult({ title: "Contract call", data: { success: false, error: error instanceof Error ? error.message : "Could not prepare the contract call." } });
+    } finally {
+      setBusy(false);
+    }
+  }
 
-      <section className="demo-api-card">
+  return (
+    <main className="demo-app-shell">
+      <aside className="demo-sidebar">
+        <div className="demo-sidebar-brand">
+          <Image className="demo-sidebar-mark" src="/cordy-logo.png" alt="Cordy Minikit" width={32} height={32} priority />
+          <div><strong>Cordy Minikit</strong><span>Demo sample lab</span></div>
+        </div>
+        <div className="demo-environment-chip"><span /> TESTNET FIRST</div>
+        <nav className="demo-function-nav" aria-label="Demo functions">
+          {[...new Set(DEMO_PAGE_NAV.map((item) => item.group))].map((group) => (
+            <div className="demo-nav-group" key={group}>
+              <p>{group}</p>
+              {DEMO_PAGE_NAV.filter((item) => item.group === group).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={activePage === item.id ? "demo-nav-item demo-nav-item-active" : "demo-nav-item"}
+                  aria-current={activePage === item.id ? "page" : undefined}
+                  onClick={() => setActivePage(item.id)}
+                >
+                  <span>{item.label}</span><small>{item.api}</small>
+                </button>
+              ))}
+            </div>
+          ))}
+        </nav>
+        <div className="demo-sidebar-identity">
+          <span className={authSession.authenticated ? "demo-status-dot demo-status-dot-on" : "demo-status-dot"} />
+          <div><strong>{authSession.chain ?? "No wallet"}</strong><span>{authSession.address ? `${authSession.address.slice(0, 6)}…${authSession.address.slice(-5)}` : "Connect to try a function"}</span></div>
+        </div>
+      </aside>
+
+      <div className="demo-workspace-column">
+        <header className="demo-dashboard-header">
+          <div>
+            <p className="demo-eyebrow">DEMO SAMPLE · SIMULATION WORKSPACE</p>
+            <h1>{activePageInfo.label}</h1>
+            <p>{activePageInfo.description} Check the selected network before approving wallet actions.</p>
+          </div>
+          <button
+            className="demo-secondary-button"
+            type="button"
+            onClick={async () => {
+              const response = await cordy.cons_disconnect();
+              setResult({
+                title: "Log out",
+                data: response.success ? response : { ...response, error: response.error ?? "Logout failed." },
+              });
+              if (response.success) router.replace("/");
+            }}
+          >
+            Log out
+          </button>
+        </header>
+
+        <div className="demo-function-content">
+
+      <section className="demo-api-card" hidden={activePage !== "session"}>
         <div className="demo-section-heading">
           <div>
-            <p className="demo-eyebrow">useConsSession()</p>
-            <h2>Authenticated wallet session</h2>
+            <p className="demo-eyebrow">cordy.cons_verify()</p>
+            <h2>Verify wallet session</h2>
           </div>
           <span className="demo-tag">HTTP-only session cookie</span>
         </div>
-        <p className="demo-help">The SDK checks the server session and exposes the authenticated wallet identity.</p>
+        <p className="demo-help">Check whether the Cordy server session is active and read its authenticated wallet identity.</p>
         <p><strong>Address:</strong> <code>{authSession.loading ? "Loading…" : authSession.address ?? "Not authenticated"}</code></p>
         <p><strong>Wallet:</strong> {authSession.chain ?? "—"}</p>
-        <pre className="demo-code">{"const { authenticated, address, chain } = useConsSession();\nconsole.log(authenticated, address, chain);"}</pre>
+        <div className="demo-button-row">
+          <button type="button" onClick={() => void verifySession()} disabled={busy}>Verify session</button>
+        </div>
+        <pre className="demo-code">{"const result = await cordy.cons_verify();\nconsole.log(result.authenticated, result.address, result.chain);"}</pre>
       </section>
 
 
-      <section className="demo-api-card">
+      <section className="demo-api-card" hidden={activePage !== "balance"}>
         <div className="demo-section-heading">
           <div>
             <p className="demo-eyebrow">cordy.balance()</p>
@@ -351,17 +533,17 @@ export default function Dashboard() {
           </div>
         )}
         <div className="demo-button-row">
-          <button type="button" onClick={() => void readBalance()} disabled={busy}>Default asset</button>
+          <button type="button" aria-pressed={!balanceAsset} className={!balanceAsset ? "demo-choice-active" : undefined} onClick={() => void readBalance()} disabled={busy}>Default asset</button>
           {balanceAssets.map((symbol) => (
-            <button key={symbol} type="button" onClick={() => void readBalance(symbol)} disabled={busy}>{symbol}</button>
+            <button key={symbol} type="button" aria-pressed={balanceAsset === symbol} className={balanceAsset === symbol ? "demo-choice-active" : undefined} onClick={() => void readBalance(symbol)} disabled={busy}>{symbol}</button>
           ))}
         </div>
         <pre className="demo-code">{isEvmWallet && selectedEvmNetwork
-          ? `const result = await cordy.balance("${balanceAssets[0] ?? "USDC"}", ${selectedEvmNetwork.chainId});\nconsole.log(result.network, result.balance, result.asset);`
-          : `const result = await cordy.balance();\nconsole.log(result.network, result.balance, result.asset);`}</pre>
+          ? `const result = await cordy.balance(${balanceAsset ? `"${balanceAsset}"` : ""}${balanceAsset ? ", " : ""}${selectedEvmNetwork.chainId});\nconsole.log(result.network, result.balance, result.asset);`
+          : `const result = await cordy.balance(${balanceAsset ? `{ asset: "${balanceAsset}" }` : ""});\nconsole.log(result.network, result.balance, result.asset);`}</pre>
       </section>
 
-      <section className="demo-api-card">
+      <section className="demo-api-card" hidden={activePage !== "swap"}>
         <div className="demo-section-heading">
           <div>
             <p className="demo-eyebrow">cordy.swap()</p>
@@ -386,6 +568,10 @@ export default function Dashboard() {
           <label>
             Amount to swap
             <input value={amount} onChange={(event) => setAmount(event.target.value)} inputMode="decimal" />
+          </label>
+          <label>
+            Slippage tolerance (%)
+            <input type="number" min="0" max="99.99" step="0.1" value={swapTolerance} onChange={(event) => setSwapTolerance(event.target.value)} disabled={busy} />
           </label>
           <label>
             From asset symbol
@@ -437,22 +623,22 @@ export default function Dashboard() {
           {busy ? "Preparing swap…" : `Swap ${swapFrom || "…"} to ${swapTo || "…"}`}
         </button>
         <pre className="demo-code">{isEvmWallet
-          ? `const network = ${selectedEvmNetwork?.chainId ?? "selectedNetwork.chainId"};\nconst result = await cordy.swap("${amount || "1"}", network, "${swapFrom}", "${swapTo}", 0.5, {\n  version: "${swapVersion}",\n  feeTiers: [${swapFeeTiers.join(", ")}],\n});`
+          ? `const network = ${selectedEvmNetwork?.chainId ?? "selectedNetwork.chainId"};\nconst result = await cordy.swap("${amount || "1"}", network, "${swapFrom}", "${swapTo}", ${swapTolerance || "0"}, {\n  version: "${swapVersion}",\n  feeTiers: [${swapFeeTiers.join(", ")}],\n});`
           : isStellarWallet
-            ? `const result = await cordy.swap("${amount || "1"}", "${swapFrom}", "${swapTo}", 0.5);`
+            ? `const result = await cordy.swap("${amount || "1"}", "${swapFrom}", "${swapTo}", ${swapTolerance || "0"});`
             : isSolanaWallet
-              ? `const result = await cordy.swap("${amount || "1"}", "${swapFrom}", "${swapTo}", 0.5);`
+              ? `const result = await cordy.swap("${amount || "1"}", "${swapFrom}", "${swapTo}", ${swapTolerance || "0"});`
               : "// Connect a wallet to swap."}</pre>
         <p className="demo-help">{isEvmWallet
           ? "Each EVM network needs compatible routers, QuoterV2, fee tiers, token addresses, and liquidity. Auto picks the best configured V2/V3 quote."
           : isStellarWallet
-            ? "Stellar asks Horizon for a strict-send path and matching trustlines. EVM router versions and V3 pool fees do not apply."
+            ? "Stellar asks Horizon for a strict-send path and matching trustlines. The selected tolerance sets the minimum destination amount. EVM router versions and V3 pool fees do not apply."
             : isSolanaWallet
               ? "The same tolerance argument controls slippage on both Solana routes. Mainnet swaps use Jupiter; Devnet swaps use Orca and require the configured pool tokens."
               : "Connect a wallet to see swap options for its network."}</p>
       </section>
 
-      <section className="demo-api-card">
+      <section className="demo-api-card" hidden={activePage !== "transfer"}>
         <div className="demo-section-heading">
           <div>
             <p className="demo-eyebrow">cordy.transfer()</p>
@@ -498,7 +684,49 @@ export default function Dashboard() {
           : `const result = await cordy.transfer(${amount || '"1"'}, recipient${asset.trim() ? `, { asset: "${asset.trim()}" }` : ""});`}</pre>
       </section>
 
-      <section className="demo-api-card">
+      <section className="demo-api-card" hidden={activePage !== "contracts"}>
+        <div className="demo-section-heading">
+          <div>
+            <p className="demo-eyebrow">cordy.contracts()</p>
+            <h2>Call a smart contract</h2>
+          </div>
+          <span className="demo-tag">Stellar testnet</span>
+        </div>
+        <p className="demo-help">Enter a deployed contract ID, a public method, and typed arguments. Read-only simulation returns a value without submitting a transaction. A write call simulates first, then asks your Stellar wallet to approve it.</p>
+        <div className="demo-form-grid">
+          <label className="demo-recipient-field">
+            Contract ID
+            <input value={contractId} onChange={(event) => setContractId(event.target.value)} placeholder="C… · deployed contract" autoComplete="off" />
+          </label>
+          <label>
+            Contract method · Stellar token methods
+            <select value={customContractMethod ? "custom" : contractMethod} onChange={(event) => selectContractMethod(event.target.value)}>
+              <optgroup label="Standard token interface · SEP-41">
+                {DEMO_USDC_METHODS.map((method) => <option key={method.name} value={method.name}>{method.signature}</option>)}
+              </optgroup>
+              <option value="custom">Custom contract method…</option>
+            </select>
+            {customContractMethod && (
+              <input value={contractMethod} onChange={(event) => setContractMethod(event.target.value)} placeholder="method_name" autoComplete="off" />
+            )}
+          </label>
+          <label className="demo-recipient-field">
+            Arguments · typed JSON array
+            <textarea value={effectiveContractArgs} onChange={(event) => setContractArgs(event.target.value)} spellCheck={false} />
+          </label>
+        </div>
+        <p className="demo-help">These methods follow Stellar's standard token interface (SEP-41), which the selected USDC asset contract implements. A different contract may expose a different interface. The optional <code>role</code> labels explain each argument and are ignored by Cordy when encoding. Read methods can only be simulated; writes require wallet approval. Selecting a method fills its argument template; replace example addresses before invoking a write. The approve template uses testnet ledger {DEMO_TESTNET_APPROVAL_EXPIRY_LEDGER.toLocaleString()}; it must be greater than the current ledger when submitted. Burn methods permanently destroy tokens from the specified account. Amounts use the token's raw units. Types supported here: address, bool, i128, string, u32, and u64. <code>total_supply</code> is not part of the standard token interface.</p>
+        <div className="demo-button-row">
+          <button type="button" onClick={() => void runContractCall(true)} disabled={busy || !contractId.trim() || !contractMethod.trim()}>Simulate read-only</button>
+          <button type="button" onClick={() => void runContractCall(false)} disabled={busy || !contractId.trim() || !contractMethod.trim() || selectedContractMethod?.readOnly === true}>
+            {selectedContractMethod?.readOnly ? "Read-only method" : busy ? "Preparing contract call…" : "Invoke with wallet approval"}
+          </button>
+        </div>
+        <pre className="demo-code">{`const result = await cordy.contracts({\n  contractId: "${contractId.trim() || "C…"}",\n  method: "${contractMethod.trim() || "balance"}",\n  args: ${effectiveContractArgs.trim() || "[]"},\n  readOnly: ${selectedContractMethod?.readOnly ?? true}, // false submits after wallet approval\n});\nconsole.log(result.status, result.returnValue, result.transactionHash);`}</pre>
+        <p className="demo-help">No chain SDK import is needed in app code; Cordy encodes these typed arguments internally. This Contracts example currently uses the Stellar testnet RPC configured in <code>non_evm.json</code> and needs a deployed contract ID.</p>
+      </section>
+
+      <section className="demo-api-card" hidden={activePage !== "bridge"}>
         <div className="demo-section-heading">
           <div>
             <p className="demo-eyebrow">cordy.bridge()</p>
@@ -538,7 +766,7 @@ export default function Dashboard() {
           : "No minimum is configured for this source. "}Both directions need source-chain gas. Add or edit routes in bridge.json; the demo offers only routes configured there.</p>
       </section>
 
-      <section className="demo-api-card">
+      <section className="demo-api-card" hidden={activePage !== "recovery"}>
         <div className="demo-section-heading">
           <div>
             <p className="demo-eyebrow">cordy.burn_recovery()</p>
@@ -567,7 +795,7 @@ export default function Dashboard() {
         <pre className="demo-code">{`const result = await cordy.burn_recovery({\n  burnTransactionHash,\n  routeId: "${selectedRecoveryRoute?.id ?? "route-id"}",\n});\n// Verifies the connected destination wallet, restores the record, and handles claiming.`}</pre>
       </section>
 
-      <section className="demo-api-card">
+      <section className="demo-api-card" hidden={activePage !== "history"}>
         <div className="demo-section-heading">
           <div>
             <p className="demo-eyebrow">cordy.tx_history()</p>
@@ -587,7 +815,7 @@ export default function Dashboard() {
         <pre className="demo-code">{`const history = cordy.tx_history();\ncordy.tx_clearHistory();`}</pre>
       </section>
 
-      <section className="demo-api-card">
+      <section className="demo-api-card" hidden={activePage !== "vault"}>
         <div className="demo-section-heading">
           <div>
             <p className="demo-eyebrow">cordy.fetch_bridge_vault()</p>
@@ -642,16 +870,35 @@ export default function Dashboard() {
           </>
         )}
       </section>
+        </div>
+      </div>
 
-      {result && (
-        <section className="demo-result-card" aria-live="polite">
-          <div className="demo-section-heading">
-            <h2>{result.title} result</h2>
-            <button type="button" className="demo-text-button" onClick={() => setResult(null)}>Clear</button>
+      <aside className="demo-output-panel" aria-live="polite">
+        <div className="demo-output-header">
+          <div>
+            <p className="demo-eyebrow">OUTPUT / RESULT</p>
+            <span>Persistent console</span>
           </div>
-          <pre className="demo-code">{JSON.stringify(result.data, null, 2)}</pre>
-        </section>
-      )}
+          {result && <button type="button" className="demo-text-button" onClick={() => setResult(null)}>Clear</button>}
+        </div>
+        {busy && <div className="demo-output-running"><span /> Running {activePageInfo.api}</div>}
+        {result ? (
+          <div className="demo-output-result">
+            <h2>{result.title}</h2>
+            <pre className="demo-code">{stringifyResult(result.data)}</pre>
+          </div>
+        ) : (
+          <div className="demo-output-empty">
+            <span className="demo-output-glyph">›_</span>
+            <strong>Waiting for a call</strong>
+            <p>Choose a function on the left and run it. Results will stay here while you move between pages.</p>
+          </div>
+        )}
+        <div className="demo-output-footer">
+          <span className={authSession.authenticated ? "demo-status-dot demo-status-dot-on" : "demo-status-dot"} />
+          <span>{authSession.chain ? `${authSession.chain} wallet connected` : "Wallet not connected"}</span>
+        </div>
+      </aside>
       <BridgeEvmWalletModal />
     </main>
   );

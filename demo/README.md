@@ -62,6 +62,14 @@ contain public network endpoints, chain IDs, and public token addresses. Never
 put private keys, signing secrets, or credentials in them. Use test networks
 and test assets when trying wallet flows.
 
+## SDK usage rule
+
+Use `cordy.*` for blockchain reads and writes in this demo. Do not import a
+chain SDK to encode arguments, build transactions, sign, simulate, or submit;
+those responsibilities stay inside Cordy Minikit. The demo ESLint config
+rejects direct imports of the common Stellar, EVM, Solana, WalletConnect, and
+Tuwa SDKs.
+
 ## Wallet connection behavior
 
 Cordy starts each new wallet connection from a clean app session. Before connecting

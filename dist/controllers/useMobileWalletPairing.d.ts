@@ -5,6 +5,8 @@ export declare function signWithPairedStellarMobileWallet(xdr: string, networkPa
 export declare function signMessageWithPairedStellarMobileWallet(message: string, address: string): Promise<string | null>;
 export declare function disconnectPairedStellarMobileWallet(): Promise<void>;
 export type MobilePairingState = "idle" | "starting" | "waiting" | "paired" | "error";
+/** Rehydrate the WalletConnect session from its persisted SignClient storage after a page reload. */
+export declare function restorePairedStellarMobileSession(): Promise<string | null>;
 export declare function useMobileWalletPairing(enabled: boolean, autoStart?: boolean): {
     state: MobilePairingState;
     qrImage: string | undefined;

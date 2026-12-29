@@ -63,7 +63,14 @@ export default function UI_Comp() {
     const [signInPending, setSignInPending] = useState(false);
     const [redirecting, setRedirecting] = useState(false);
     const [stellarError, setStellarError] = useState();
-    const [selectedRoute, setSelectedRoute] = useState(null);
+    const [selectedRoute, setSelectedRoute] = useState(() => {
+        if (typeof window === "undefined")
+            return null;
+        return window.localStorage.getItem(ACTIVE_WALLET_SESSION_KEY) === "stellar"
+            || window.localStorage.getItem("cordy_minikit_stellar_wallet_source") === "walletconnect"
+            ? "non-evm"
+            : null;
+    });
     const [showGetWallet, setShowGetWallet] = useState(false);
     const [showWalletDirectory, setShowWalletDirectory] = useState(false);
     const [walletSearch, setWalletSearch] = useState("");

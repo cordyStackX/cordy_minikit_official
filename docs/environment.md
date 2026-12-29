@@ -63,6 +63,7 @@ import bridge from "./bridge.json";
   },
   "stellarNetwork": {
     "horizonUrl": "https://horizon-testnet.stellar.org",
+    "sorobanRpcUrl": "https://soroban-testnet.stellar.org",
     "contractId": "CCXI...",
     "networkPassphrase": "Test SDF Network ; September 2015"
   },
@@ -343,6 +344,6 @@ A successful response confirms the source-side operation only. For custom
 routes, validator delivery is external. For CCTP, use the direction-specific
 completion behavior above and verify the destination token balance. Testnet
 tokens have no real-world value.
-Stellar requires `stellarNetwork.horizonUrl`, `stellarNetwork.networkPassphrase`, and at least one `stellar` asset. `contractId` is optional metadata for app-specific Soroban integrations; Horizon balance and payment operations do not need it. A credit asset must match the account's issuer and trustline.
+Stellar balance and payment operations require `stellarNetwork.horizonUrl`, `stellarNetwork.networkPassphrase`, and at least one `stellar` asset. Soroban calls through `cordy.contracts()` also require `stellarNetwork.sorobanRpcUrl`; `contractId` is an optional default for app-specific contract calls. A credit asset must match the account's issuer and trustline.
 
 The wallet's selected EVM network must match the selected asset's chain ID. An RPC URL cannot switch the wallet's network. Stellar's configured passphrase must match the connected Freighter network.

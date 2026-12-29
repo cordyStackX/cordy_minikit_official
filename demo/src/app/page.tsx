@@ -9,7 +9,7 @@ function PreviewContent() {
       <section className="preview-card">
         <div className="preview-brand">
           <div className="preview-logo">
-            <img src="/cordy-logo.svg" alt="Cordy Minikit" width="44" height="44" />
+            <img src="/cordy-logo.png" alt="Cordy Minikit" width="44" height="44" />
           </div>
           <div>
             <p className="preview-brand-name">Cordy Minikit</p>
@@ -19,9 +19,9 @@ function PreviewContent() {
         </div>
 
         <div className="preview-copy">
-          <p className="preview-eyebrow">EVM + STELLAR</p>
+          <p className="preview-eyebrow">EVM · STELLAR · SOLANA</p>
           <h1>Your wallets, one simple connection.</h1>
-          <p>Preview the Minikit connection dialog. Choose an EVM wallet or connect Freighter for Stellar.</p>
+          <p>Preview the Minikit wallet picker. Connect an EVM, Stellar, or Solana wallet with the available wallet extensions or WalletConnect.</p>
         </div>
 
         <div className="preview-action">
@@ -30,7 +30,7 @@ function PreviewContent() {
         </div>
 
         <div className="preview-wallets" aria-label="Supported wallets">
-          <span>MetaMask</span><span>WalletConnect</span><span>Coinbase Wallet</span><span>Freighter</span>
+          <span>WalletConnect</span><span>MetaMask</span><span>Phantom</span><span>Coinbase Wallet</span><span>Rainbow</span><span>Trust Wallet</span><span>Varial</span>
         </div>
       </section>
     </main>

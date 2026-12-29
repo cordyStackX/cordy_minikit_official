@@ -16,6 +16,8 @@ export type StellarBalanceOptions = {
   assets?: StellarBalanceAsset[];
   horizonUrl?: string;
   networkPassphrase?: string;
+  /** Skip extension network discovery when the caller already selected the network (for example, a WalletConnect session). */
+  checkWalletNetwork?: boolean;
 };
 
 export type StellarBalanceResult = {
@@ -24,6 +26,8 @@ export type StellarBalanceResult = {
   networkPassphrase: string;
   balance: string;
   asset: string;
+  /** Whether the account has the selected classic asset trustline. Native XLM is always ready. */
+  trustline: boolean;
 };
 
 /** Shared Stellar account balance reader for wallet status and Cordy APIs. */
@@ -38,9 +42,9 @@ export default async function loadStellarBalance(
   if (!isStellarEnvironmentConfigured() || !horizonUrl || !configuredPassphrase) {
     throw new Error("Stellar is not configured. Add stellarNetwork and Stellar assets to the JSON passed to ProvidersClientWrapper.");
   }
-  const networkDetails = await getNetworkDetails();
+  const networkDetails = options.checkWalletNetwork === false ? undefined : await getNetworkDetails();
   const expectedPassphrase = configuredPassphrase;
-  const freighterPassphrase = networkDetails.networkPassphrase;
+  const freighterPassphrase = networkDetails?.networkPassphrase;
 
   if (freighterPassphrase && freighterPassphrase !== expectedPassphrase) {
     throw new Error(`Freighter network mismatch. Expected ${expectedPassphrase}, got ${freighterPassphrase}.`);
@@ -91,9 +95,10 @@ export default async function loadStellarBalance(
 
   return {
     address: accountId,
-    network: networkDetails.network || "Stellar",
+    network: networkDetails?.network || (expectedPassphrase.toLowerCase().includes("test") ? "TESTNET" : "PUBLIC"),
     networkPassphrase,
     balance: balance?.balance ?? "0",
     asset: asset.symbol,
+    trustline: asset.type === "native" || Boolean(balance),
   };
 }

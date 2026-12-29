@@ -25,6 +25,7 @@ The package does not create wallet accounts or guarantee liquidity or bridge del
 | `createCordyServer()` | Current | Create server-only challenge, verify, session, and disconnect functions. |
 | `cordy.cons_disconnect()` | Current | Clear the server session and disconnect connected wallets. |
 | `cordy.transfer()` | Current | Transfer a configured EVM, Stellar, or Solana asset. |
+| `cordy.contracts()` | Current | Simulate and invoke a Soroban contract through the connected Stellar wallet. |
 | `cordy.balance()` | Current | Read the active wallet's native or configured asset balance. |
 | `cordy.swap()` | Current | Swap configured EVM, Stellar, or Solana assets; Solana uses Jupiter on Mainnet and configured Orca pools on Devnet. |
 | `cordy.bridge()` | Current | Choose a configured EVM validator or EVM↔Stellar/Solana CCTP route and direction. |

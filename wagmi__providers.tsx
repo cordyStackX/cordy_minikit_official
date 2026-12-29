@@ -204,6 +204,17 @@ function BridgeVaultAttestationWatcher({ bridgeRoutes }: { bridgeRoutes: CordyBr
 }
 
 function WalletSessionDisconnectWatcher({ consPath, enabled }: { consPath: string; enabled: boolean }) {
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
+
+  if (!hydrated) return null;
+  return <MountedWalletSessionDisconnectWatcher consPath={consPath} enabled={enabled} />;
+}
+
+function MountedWalletSessionDisconnectWatcher({ consPath, enabled }: { consPath: string; enabled: boolean }) {
   const { stellarWallet, setStellarWallet, clearStellarWallet } = useStellarWallet();
   const solana = useSolanaWallet();
   const { isConnected, address: evmAddress } = useAccount();
