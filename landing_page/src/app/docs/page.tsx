@@ -574,6 +574,13 @@ if (wallet.authenticated) {
             <h3>Reactive session state with the optional hook</h3>
             <CodeBlock language="tsx">{`const { loading, authenticated, address, chain } = useConsSession();`}</CodeBlock>
           </section>
+
+          <section id="disconnect" className="article-section">
+            <h2>Disconnect a wallet</h2>
+            <p><code>cordy.cons_disconnect()</code> clears the server session and disconnects connected wallets. The server handler must be mounted.</p>
+            <CodeBlock language="ts">{`const result = await cordy.cons_disconnect();
+if (!result.success) console.error(result.error);`}</CodeBlock>
+          </section>
           </>}
 
           {pageKey === "wallet-operations" && <>
@@ -744,12 +751,6 @@ const evmResult = await cordy.swap("300", 84532, "USDC", "ETH", 0.5, {
             <p>EVM swaps can use configured V2 and V3 routers. Auto compares available quotes; per-call <code>feeTiers</code> can restrict which V3 pools are quoted while leaving the network defaults intact. Common tiers are 500 (0.05%), 3000 (0.30%), and 10000 (1.00%). Slippage tolerance remains separate: it is fourth in the current-network call and fifth after an EVM network selector. Every chain needs its own router, QuoterV2, fee-tier, and token configuration. Native swaps also need the wrapped native token address. Stellar swaps use Horizon strict-send paths and need a valid path and matching trustlines.</p>
           </section>
 
-          <section id="disconnect" className="article-section">
-            <h2>Disconnect a wallet</h2>
-            <p><code>cordy.cons_disconnect()</code> clears the server session and disconnects connected wallets. The server handler must be mounted.</p>
-            <CodeBlock language="ts">{`const result = await cordy.cons_disconnect();
-if (!result.success) console.error(result.error);`}</CodeBlock>
-          </section>
           </>}
 
           {pageKey === "bridge-recovery" && <>
@@ -908,6 +909,7 @@ export function CctpBridgeActions({ amount, burnTransactionHash }: {
             <h2>More resources</h2>
             <div className="resource-links">
               <a href="https://www.npmjs.com/package/@cordystackx/cordy_minikit" target="_blank" rel="noreferrer">NPM package <ExternalIcon /></a>
+              <a href="https://walletconnect.com/" target="_blank" rel="noreferrer">WalletConnect <ExternalIcon /></a>
               <a href="https://socket.dev/npm/package/@cordystackx/cordy_minikit" target="_blank" rel="noreferrer">Socket Dev <ExternalIcon /></a>
               <a href="https://github.com/cordyStackX/cordy_minikit_official/tree/main/docs" target="_blank" rel="noreferrer">Full documentation <ExternalIcon /></a>
               <a href="https://dev-docs.botchain.ai/docs/Developers/quick-guide/" target="_blank" rel="noreferrer">BOT Chain Developer Quick Guide <ExternalIcon /></a>

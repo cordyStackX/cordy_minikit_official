@@ -10,7 +10,7 @@ export const DOC_PAGES: Record<DocsPageKey, { title: string; lead: string; secti
   "wallet-session": {
     title: "Wallet Sessions",
     lead: "Verify wallet ownership with Cordy server sessions and check the current authenticated wallet.",
-    sections: [{ id: "authentication", label: "Wallet sign-in" }, { id: "wallet-checks", label: "Check session" }],
+    sections: [{ id: "authentication", label: "Wallet sign-in" }, { id: "wallet-checks", label: "Check session" }, { id: "disconnect", label: "Disconnect wallet" }],
   },
   "wallet-operations": {
     title: "Wallet Operations",
@@ -19,8 +19,8 @@ export const DOC_PAGES: Record<DocsPageKey, { title: string; lead: string; secti
   },
   "asset-actions": {
     title: "Asset Actions",
-    lead: "Call configured contracts, transfer assets, swap tokens, and disconnect wallets.",
-    sections: [{ id: "contracts", label: "Contracts" }, { id: "transfer", label: "Transfer assets" }, { id: "swap", label: "Swap assets" }, { id: "disconnect", label: "Disconnect wallet" }],
+    lead: "Call configured contracts, transfer assets, and swap tokens.",
+    sections: [{ id: "contracts", label: "Contracts" }, { id: "transfer", label: "Transfer assets" }, { id: "swap", label: "Swap assets" }],
   },
   "bridge-recovery": {
     title: "Bridge and Recovery",
