@@ -2,12 +2,21 @@
 
 import { useEffect, useState } from "react";
 
+const DOCS_NOTICE_DISMISSED_KEY = "cordy-docs-release-notices-dismissed";
+
 export function DocsReleaseNotice({ version, upcomingVersion, releaseUrl, changelogUrl, notes }: { version: string; upcomingVersion?: string; releaseUrl: string; changelogUrl: string; notes: string[] }) {
   const [currentVersion, setCurrentVersion] = useState(version);
   const [updates, setUpdates] = useState({ upcomingVersion, notes });
   const [shownCount, setShownCount] = useState(0);
   const [panelOpen, setPanelOpen] = useState(true);
   const [hovered, setHovered] = useState(false);
+
+  useEffect(() => {
+    if (window.sessionStorage.getItem(DOCS_NOTICE_DISMISSED_KEY) === "true") {
+      setPanelOpen(false);
+      setShownCount(2);
+    }
+  }, []);
 
   useEffect(() => {
     if (!panelOpen) return;
@@ -23,7 +32,10 @@ export function DocsReleaseNotice({ version, upcomingVersion, releaseUrl, change
 
   useEffect(() => {
     if (!panelOpen || hovered) return;
-    const hideTimer = window.setTimeout(() => setPanelOpen(false), 5000);
+    const hideTimer = window.setTimeout(() => {
+      window.sessionStorage.setItem(DOCS_NOTICE_DISMISSED_KEY, "true");
+      setPanelOpen(false);
+    }, 5000);
     return () => window.clearTimeout(hideTimer);
   }, [panelOpen, hovered, updates]);
 
@@ -39,6 +51,7 @@ export function DocsReleaseNotice({ version, upcomingVersion, releaseUrl, change
           || latest.upcomingVersion !== updates.upcomingVersion
           || JSON.stringify(latest.notes) !== JSON.stringify(updates.notes);
         if (changed) {
+          window.sessionStorage.removeItem(DOCS_NOTICE_DISMISSED_KEY);
           setCurrentVersion(latest.version);
           setUpdates({ upcomingVersion: latest.upcomingVersion, notes: latest.notes });
           setShownCount(0);
@@ -64,8 +77,12 @@ export function DocsReleaseNotice({ version, upcomingVersion, releaseUrl, change
   return (
     <div className="docs-notification-center" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
       <button className="docs-notification-trigger" type="button" aria-label="Notifications" aria-expanded={panelOpen} onClick={() => {
-        if (panelOpen) setPanelOpen(false);
+        if (panelOpen) {
+          window.sessionStorage.setItem(DOCS_NOTICE_DISMISSED_KEY, "true");
+          setPanelOpen(false);
+        }
         else {
+          window.sessionStorage.removeItem(DOCS_NOTICE_DISMISSED_KEY);
           setPanelOpen(true);
           setShownCount(2);
         }

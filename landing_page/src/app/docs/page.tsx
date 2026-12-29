@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import packageJson from "../../../package.json";
 import { DocsReleaseNotice } from "./docs-release-notice";
 import { DocsToc } from "./docs-toc";
+import { DOC_PAGES, type DocsPageKey } from "./docs-config";
 
 const CORDY_MINIKIT_VERSION = packageJson.dependencies["@cordystackx/cordy_minikit"];
 const CHANGELOG_URL = "https://github.com/cordyStackX/cordy_minikit_official/blob/main/CHANGELOG.md";
@@ -24,22 +25,6 @@ function readUnreleasedUpdates(): { upcomingVersion?: string; notes: string[] } 
     .map((line) => line.replace(/^-\s+/, "").replace(/`([^`]+)`/g, "$1").replace(/\*\*/g, ""));
   return { upcomingVersion: header[1], notes };
 }
-
-const sections = [
-  { id: "install", label: "Install" },
-  { id: "getting-started", label: "Provider setup" },
-  { id: "configuration", label: "Configure assets" },
-  { id: "authentication", label: "Wallet sign-in" },
-  { id: "wallet-checks", label: "Check session" },
-  { id: "tx-history", label: "Transaction history" },
-  { id: "use-functions", label: "Use the functions" },
-  { id: "balance", label: "Read balances" },
-  { id: "transfer", label: "Transfer assets" },
-  { id: "swap", label: "Swap assets" },
-  { id: "disconnect", label: "Disconnect wallet" },
-  { id: "bridge-api", label: "Bridge" },
-  { id: "links", label: "Links" },
-];
 
 // The root wallet provider uses browser APIs, so this route opts out of instant UI validation.
 export const instant = false;
@@ -79,8 +64,11 @@ function CodeBlock({ language, children }: { language: "bash" | "tsx" | "json" |
   return <pre className={`docs-code language-${language}`}><code>{parts}</code></pre>;
 }
 
-export default function DocsHome() {
+export default function DocsHome({ pageKey = "quick-start" }: { pageKey?: DocsPageKey }) {
   const unreleasedUpdates = readUnreleasedUpdates();
+  const currentPage = DOC_PAGES[pageKey];
+  const nextPageHref = pageKey === "quick-start" ? "/docs/wallet-session" : pageKey === "wallet-session" ? "/docs/wallet-operations" : pageKey === "wallet-operations" ? "/docs/asset-actions" : pageKey === "asset-actions" ? "/docs/bridge-recovery" : pageKey === "bridge-recovery" ? "/docs/resources" : "/docs";
+  const nextPageLabel = pageKey === "resources" ? "Back to Quick Guide →" : "Next page →";
 
   return (
     <div className="documentation-layout">
@@ -105,30 +93,25 @@ export default function DocsHome() {
       <div className="documentation-body">
         <aside className="documentation-sidebar" aria-label="Documentation navigation">
           <div className="sidebar-project">CORDY MINIKIT<br /><span>DEVELOPER DOCUMENTATION</span></div>
-          <a className="sidebar-group" href="#getting-started">Introduction <span>⌄</span></a>
-          <a className="sidebar-item active" href="#getting-started">Quick Guide</a>
+          <Link className="sidebar-group" href="/docs">Introduction <span>⌄</span></Link>
+          <Link className={`sidebar-item ${pageKey === "quick-start" ? "active" : ""}`} href="/docs">Quick Guide</Link>
           <div className="sidebar-label">DEVELOPERS</div>
-          <a className="sidebar-item" href="#install">Installation</a>
-          <a className="sidebar-item" href="#configuration">Configure assets</a>
-          <a className="sidebar-item" href="#authentication">Wallet sign-in</a>
-          <a className="sidebar-item" href="#wallet-checks">Check session</a>
-          <a className="sidebar-item" href="#tx-history">Transaction history</a>
-          <a className="sidebar-item" href="#use-functions">Use the functions</a>
-          <a className="sidebar-item" href="#balance">Read balances</a>
-          <a className="sidebar-item" href="#transfer">Transfer assets</a>
-          <a className="sidebar-item" href="#swap">Swap assets</a>
-          <a className="sidebar-item" href="#disconnect">Disconnect wallet</a>
-          <a className="sidebar-item" href="#bridge-api">Bridge</a>
+          <Link className={`sidebar-item ${pageKey === "wallet-session" ? "active" : ""}`} href="/docs/wallet-session">Wallet sessions</Link>
+          <Link className={`sidebar-item ${pageKey === "wallet-operations" ? "active" : ""}`} href="/docs/wallet-operations">Wallet operations</Link>
+          <Link className={`sidebar-item ${pageKey === "asset-actions" ? "active" : ""}`} href="/docs/asset-actions">Asset actions</Link>
+          <Link className={`sidebar-item ${pageKey === "bridge-recovery" ? "active" : ""}`} href="/docs/bridge-recovery">Bridge and recovery</Link>
+          <Link className={`sidebar-item ${pageKey === "resources" ? "active" : ""}`} href="/docs/resources">Resources</Link>
           <div className="sidebar-bottom">
             <span className="version-dot" /> Cordy Minikit <span className="sidebar-version">v{CORDY_MINIKIT_VERSION}</span>
           </div>
         </aside>
 
         <main className="documentation-article">
-          <div className="article-eyebrow">CORDY MINIKIT <span>›</span> DEVELOPERS <span>›</span> QUICK GUIDE</div>
-          <h1>Getting Started</h1>
-            <p className="article-lead">Build wallet experiences for EVM, Stellar, and Solana with one typed SDK. Connect wallets, verify sign-in on your server, and work with configured assets across balances, transfers, swaps, and CCTP bridges.</p>
+          <div className="article-eyebrow">CORDY MINIKIT <span>›</span> DEVELOPERS <span>›</span> {currentPage.title.toUpperCase()}</div>
+          <h1>{currentPage.title}</h1>
+            <p className="article-lead">{currentPage.lead}</p>
 
+          {pageKey === "quick-start" && <>
           <section id="install" className="article-section">
             <h2>Install</h2>
             <h3>pnpm</h3>
@@ -546,7 +529,9 @@ import bridge from "./bridge.json";
 
 cordy.configure({ config, evm, nonEvm, bridge });`}</CodeBlock>
           </section>
+          </>}
 
+          {pageKey === "wallet-session" && <>
           <section id="authentication" className="article-section">
             <h2>Verify wallet sign-in</h2>
             <p>Set <code>cons_session</code> to require a signature before navigation. Cordy requests a SIWE challenge for EVM wallets or a SEP-10 challenge for Stellar, verifies the signature on your server, and creates an HTTP-only session cookie. A rejected or invalid signature leaves the user on the current page.</p>
@@ -589,7 +574,9 @@ if (wallet.authenticated) {
             <h3>Reactive session state with the optional hook</h3>
             <CodeBlock language="tsx">{`const { loading, authenticated, address, chain } = useConsSession();`}</CodeBlock>
           </section>
+          </>}
 
+          {pageKey === "wallet-operations" && <>
           <section id="tx-history" className="article-section">
             <h2>Transaction history</h2>
             <p>Cordy keeps local transaction history for <strong>EVM, Stellar, and Solana</strong>, scoped to the active wallet address. It covers transfers, swaps, bridge deposits, and CCTP submissions. EVM and Solana transactions are tracked with Pulsar, and Stellar entries use the same base fields and status values.</p>
@@ -664,6 +651,35 @@ if (!result.success) {
   "asset": "USDC",
   "postQuantum": false
 }`}</CodeBlock>
+            <p>Stellar results also include <code>trustline</code>. It is <code>true</code> when the account has the selected credit asset&apos;s trustline, or for native XLM. If a credit asset has no trustline, the result reports <code>trustline: false</code> and <code>balance: &quot;0&quot;</code>, so you can distinguish a missing trustline from an existing line with a zero balance.</p>
+            <CodeBlock language="json">{`{
+  "success": true,
+  "network": "TESTNET",
+  "balance": "0",
+  "asset": "USDC",
+  "trustline": false,
+  "postQuantum": false
+}`}</CodeBlock>
+          </section>
+          </>}
+
+          {pageKey === "asset-actions" && <>
+          <section id="contracts" className="article-section">
+            <h2>Call a smart contract</h2>
+            <p><code>cordy.contracts()</code> accepts a contract ID, public method, and typed arguments. It simulates read-only calls without asking for a signature. Write calls simulate first, then request approval from the connected wallet. The current contract adapter supports Stellar Testnet; EVM and Solana contract adapters are future work.</p>
+            <CodeBlock language="ts">{`const result = await cordy.contracts({
+  contractId: "C...", // deployed Stellar contract
+  method: "balance",
+  args: [{ type: "address", role: "owner", value: "G..." }],
+  readOnly: true,
+});
+
+if (result.success) {
+  console.log(result.status, result.returnValue);
+} else {
+  console.error(result.error);
+}`}</CodeBlock>
+            <p>Supported typed arguments are <code>address</code>, <code>bool</code>, <code>i128</code>, <code>string</code>, <code>u32</code>, and <code>u64</code>. The optional <code>role</code> is a human-readable label and is ignored when Cordy encodes the value. Pass <code>readOnly: true</code> to simulate; writes require wallet approval. Configure <code>stellarNetwork.sorobanRpcUrl</code> and <code>stellarNetwork.networkPassphrase</code>, and pass <code>contractId</code> or set it as the configured default. See the <a href="https://github.com/cordyStackX/cordy_minikit_official/blob/main/docs/api.md#cordycontractsoptions" target="_blank" rel="noreferrer">full contracts API reference</a> for result fields and more examples.</p>
           </section>
 
           <section id="transfer" className="article-section">
@@ -734,7 +750,9 @@ const evmResult = await cordy.swap("300", 84532, "USDC", "ETH", 0.5, {
             <CodeBlock language="ts">{`const result = await cordy.cons_disconnect();
 if (!result.success) console.error(result.error);`}</CodeBlock>
           </section>
+          </>}
 
+          {pageKey === "bridge-recovery" && <>
           <section id="bridge-api" className="article-section">
             <h2>Bridge assets</h2>
             <h3><code>cordy.bridge()</code></h3>
@@ -883,7 +901,9 @@ export function CctpBridgeActions({ amount, burnTransactionHash }: {
 }`}</CodeBlock>
             <p>The demo&apos;s BOT testnet source requires more than 10 USDT, so the example uses 10.5. The external sides have no configured minimum. All demo route tokens are testnet assets with no real-world value.</p>
           </section>
+          </>}
 
+          {pageKey === "resources" && <>
           <section id="links" className="article-section">
             <h2>More resources</h2>
             <div className="resource-links">
@@ -898,10 +918,11 @@ export function CctpBridgeActions({ amount, burnTransactionHash }: {
               <a href="https://github.com/cordyStackX/cordy_minikit_official/blob/main/CHANGELOG.md" target="_blank" rel="noreferrer">Changelog <ExternalIcon /></a>
             </div>
           </section>
-          <div className="article-footer"><Link href="/">← Back to Cordy Minikit</Link><a href="#configuration">Configure assets →</a></div>
+          </>}
+          <div className="article-footer"><Link href="/">← Back to Cordy Minikit</Link><Link href={nextPageHref}>{nextPageLabel}</Link></div>
         </main>
 
-        <DocsToc sections={sections} />
+        <DocsToc sections={currentPage.sections} />
       </div>
     </div>
   );
