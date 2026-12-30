@@ -20,7 +20,7 @@ export const DOC_PAGES: Record<DocsPageKey, { title: string; lead: string; secti
   "asset-actions": {
     title: "Asset Actions",
     lead: "Call configured contracts, transfer assets, and swap tokens.",
-    sections: [{ id: "contracts", label: "Contracts" }, { id: "transfer", label: "Transfer assets" }, { id: "swap", label: "Swap assets" }],
+    sections: [{ id: "contracts", label: "Contracts (Beta)" }, { id: "transfer", label: "Transfer assets" }, { id: "swap", label: "Swap assets" }],
   },
   "bridge-recovery": {
     title: "Bridge and Recovery",

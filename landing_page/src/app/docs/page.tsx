@@ -86,6 +86,7 @@ export default function DocsHome({ pageKey = "quick-start" }: { pageKey?: DocsPa
             releaseUrl={RELEASE_URL}
             changelogUrl={CHANGELOG_URL}
             notes={unreleasedUpdates.notes}
+            autoOpen={pageKey === "quick-start"}
           />
         </div>
       </header>
@@ -672,8 +673,8 @@ if (!result.success) {
 
           {pageKey === "asset-actions" && <>
           <section id="contracts" className="article-section">
-            <h2>Call a smart contract</h2>
-            <p><code>cordy.contracts()</code> accepts a contract ID, public method, and typed arguments. It simulates read-only calls without asking for a signature. Write calls simulate first, then request approval from the connected wallet. The current contract adapter supports Stellar Testnet; EVM and Solana contract adapters are future work.</p>
+            <h2>Call a smart contract <span className="experimental-badge">BETA</span></h2>
+            <p><code>cordy.contracts()</code> is in beta in Cordy Minikit 3.8.0-beta. It accepts a contract ID, public method, and typed arguments. It simulates read-only calls without asking for a signature. Write calls simulate first, then request approval from the connected wallet. The current contract adapter supports Stellar Testnet; EVM and Solana contract adapters are future work.</p>
             <CodeBlock language="ts">{`const result = await cordy.contracts({
   contractId: "C...", // deployed Stellar contract
   method: "balance",

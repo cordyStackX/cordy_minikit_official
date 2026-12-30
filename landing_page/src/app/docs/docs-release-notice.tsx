@@ -4,19 +4,27 @@ import { useEffect, useState } from "react";
 
 const DOCS_NOTICE_DISMISSED_KEY = "cordy-docs-release-notices-dismissed";
 
-export function DocsReleaseNotice({ version, upcomingVersion, releaseUrl, changelogUrl, notes }: { version: string; upcomingVersion?: string; releaseUrl: string; changelogUrl: string; notes: string[] }) {
+export function DocsReleaseNotice({ version, upcomingVersion, releaseUrl, changelogUrl, notes, autoOpen }: { version: string; upcomingVersion?: string; releaseUrl: string; changelogUrl: string; notes: string[]; autoOpen: boolean }) {
   const [currentVersion, setCurrentVersion] = useState(version);
   const [updates, setUpdates] = useState({ upcomingVersion, notes });
   const [shownCount, setShownCount] = useState(0);
-  const [panelOpen, setPanelOpen] = useState(true);
+  const [panelOpen, setPanelOpen] = useState(false);
   const [hovered, setHovered] = useState(false);
 
   useEffect(() => {
-    if (window.sessionStorage.getItem(DOCS_NOTICE_DISMISSED_KEY) === "true") {
+    if (!autoOpen) {
+      if (panelOpen) window.sessionStorage.setItem(DOCS_NOTICE_DISMISSED_KEY, "true");
       setPanelOpen(false);
       setShownCount(2);
+      return;
     }
-  }, []);
+    if (window.sessionStorage.getItem(DOCS_NOTICE_DISMISSED_KEY) !== "true") {
+      setPanelOpen(true);
+      setShownCount(0);
+    } else {
+      setShownCount(2);
+    }
+  }, [autoOpen]);
 
   useEffect(() => {
     if (!panelOpen) return;
@@ -55,7 +63,7 @@ export function DocsReleaseNotice({ version, upcomingVersion, releaseUrl, change
           setCurrentVersion(latest.version);
           setUpdates({ upcomingVersion: latest.upcomingVersion, notes: latest.notes });
           setShownCount(0);
-          setPanelOpen(true);
+          setPanelOpen(autoOpen);
         }
       } catch {
         // Keep the last successfully loaded changelog state if polling is unavailable.
