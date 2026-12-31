@@ -8,7 +8,9 @@
 
 ## [Unreleased] — planned for 3.8.0
 
-These changes are in the upcoming 3.6.2 release and have not been published yet.
+These changes are planned for the next release and have not been published yet.
+
+- Expanded the demo Contracts page with EVM and Solana method dropdowns. EVM includes common ERC-20 method and ABI templates plus a custom-method option; Solana includes the System Program transfer sample plus a custom instruction option.
 
 
 ## [3.8.0] - 2026-12-30 (Beta)

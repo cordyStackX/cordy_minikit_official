@@ -200,7 +200,11 @@ Amounts must be positive decimal values. Configured ERC-20 or native currency de
 
 ## `cordy.contracts(options)`
 
-Simulates and submits one Soroban contract invocation with the selected Stellar wallet. The wallet signs the prepared transaction; Cordy does not deploy contracts or hold signing keys. Configure `stellarNetwork.sorobanRpcUrl` and `stellarNetwork.networkPassphrase`. Set `stellarNetwork.contractId` as a default, or pass `contractId` per call.
+Simulates and invokes a Stellar Soroban contract, an EVM contract, or a Solana program with the selected wallet. Calls without `network` keep the existing Stellar Soroban behavior. Cordy does not deploy contracts or hold signing keys.
+
+### Stellar Soroban
+
+Configure `stellarNetwork.sorobanRpcUrl` and `stellarNetwork.networkPassphrase`. Set `stellarNetwork.contractId` as a default, or pass `contractId` per call. The wallet signs prepared write transactions.
 
 Pass method arguments as typed values. Cordy encodes them internally, so the app does not need to import the Stellar SDK for ordinary calls:
 
@@ -224,7 +228,45 @@ if (result.success) {
 }
 ```
 
-Cordy's typed argument helper supports `address`, `bool`, `i128`, `string`, `u32`, and `u64`. Each typed argument may include an optional `role` string to label its purpose for humans; Cordy ignores it when encoding the value. Advanced Soroban values can still be passed as `xdr.ScVal` objects if the app already uses the Stellar SDK. Cordy simulates before asking the wallet to sign, submits the signed transaction, and waits up to 60 seconds for confirmation. Set `readOnly: true` to return the simulated value without requesting a signature or submitting a transaction. The result is `{ success, network?, contractId?, method?, transactionHash?, status?, returnValue?, warning?, error? }`. `status` is `simulated` for read-only calls, `confirmed` with an optional decoded return value for completed writes, or `submitted` when Soroban has not confirmed within that wait. Submitted contract writes appear in `cordy.tx_history()`.
+Cordy's typed argument helper supports `address`, `bool`, `i128`, `string`, `u32`, and `u64`. Each typed argument may include an optional `role` string to label its purpose for humans; Cordy ignores it when encoding the value. Advanced Soroban values can still be passed as `xdr.ScVal` objects if the app already uses the Stellar SDK. Cordy simulates before asking the wallet to sign, submits the signed transaction, and waits up to 60 seconds for confirmation. Set `readOnly: true` to return the simulated value without requesting a signature or submitting a transaction.
+
+### EVM
+
+Pass `network: "evm"`, the contract address, ABI, method, and ordinary ABI arguments. `chainId` can select a configured chain by chain ID or name. Read-only calls use the configured RPC and do not prompt the wallet. Writes request wallet approval and appear in `cordy.tx_history()`.
+
+```ts
+const result = await cordy.contracts({
+  network: "evm",
+  chainId: 11155111, // configured Sepolia chain
+  contractAddress: "0x...",
+  abi: ["function balanceOf(address owner) view returns (uint256)"],
+  method: "balanceOf",
+  args: ["0x..."],
+  readOnly: true,
+});
+```
+
+For a write, set `readOnly: false` or omit it. Payable calls can set `value` to a decimal wei string or bigint.
+
+### Solana
+
+Pass `network: "solana"`, a program ID, instruction data as `0x`-prefixed hex, and the ordered account metas expected by the instruction. Cordy can send or simulate the instruction, but it cannot infer a program's instruction layout or encode method arguments without that program's IDL. Encode the instruction data with the program's documented ABI/IDL in your app, then pass the resulting bytes to Cordy. The wallet signs writes; simulations return logs and any program return data.
+
+```ts
+const result = await cordy.contracts({
+  network: "solana",
+  programId: "...",
+  method: "initialize", // display/history label
+  instructionData: "0x...", // instruction discriminator and encoded arguments
+  accounts: [
+    { address: "...", isSigner: true, isWritable: true },
+    { address: "...", isWritable: true },
+  ],
+  readOnly: true,
+});
+```
+
+The common result shape is `{ success, network?, contractId?, contractAddress?, programId?, method?, transactionHash?, status?, returnValue?, warning?, error? }`. EVM bigint return values are converted to decimal strings. `status` is `simulated` for read-only calls and `confirmed` or `submitted` for writes. Submitted contract writes appear in `cordy.tx_history()`.
 
 ## `cordy.swap(amount, from, to, tolerancePercent?, options?)`
 

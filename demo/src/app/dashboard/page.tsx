@@ -15,6 +15,7 @@ type SampleResult = {
 };
 
 type DemoPageKey = "session" | "balance" | "transfer" | "swap" | "contracts" | "bridge" | "recovery" | "history" | "vault";
+type DemoContractNetwork = "stellar" | "evm" | "solana";
 
 const DEMO_PAGE_NAV: Array<{ id: DemoPageKey; label: string; api: string; description: string; group: string }> = [
   { id: "session", label: "Wallet session", api: "cordy.cons_verify()", description: "Verify the authenticated wallet session.", group: "Wallet" },
@@ -48,6 +49,8 @@ const DEMO_DEFAULT_EVM_CHAIN_ID = DEMO_EVM_NETWORKS.find((network) => network.na
   ?? 0;
 const DEMO_SOLANA_CLUSTER = DEMO_NON_EVM_CONFIG.solanaNetwork?.cluster ?? "mainnet";
 const DEMO_SOLANA_TO_ASSET = DEMO_SOLANA_CLUSTER === "devnet" ? "devUSDC" : "USDC";
+const DEMO_SOLANA_SYSTEM_PROGRAM_ID = "11111111111111111111111111111111";
+const DEMO_SOLANA_SELF_TRANSFER_DATA = "0x020000000100000000000000";
 const DEMO_TESTNET_USDC_CONTRACT_ID = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA";
 const DEMO_TESTNET_APPROVAL_EXPIRY_LEDGER = 7_000_000;
 const DEMO_USDC_METHODS = [
@@ -61,6 +64,17 @@ const DEMO_USDC_METHODS = [
   { name: "symbol", signature: "symbol() · read", readOnly: true },
   { name: "transfer", signature: "transfer(from, to, amount) · write · sends tokens", readOnly: false },
   { name: "transfer_from", signature: "transfer_from(spender, from, to, amount) · write · spends allowance", readOnly: false },
+];
+const DEMO_EVM_METHODS = [
+  { name: "balanceOf", signature: "balanceOf(address owner) · read", abi: "function balanceOf(address owner) view returns (uint256)", readOnly: true },
+  { name: "allowance", signature: "allowance(address owner, address spender) · read", abi: "function allowance(address owner, address spender) view returns (uint256)", readOnly: true },
+  { name: "decimals", signature: "decimals() · read", abi: "function decimals() view returns (uint8)", readOnly: true },
+  { name: "name", signature: "name() · read", abi: "function name() view returns (string)", readOnly: true },
+  { name: "symbol", signature: "symbol() · read", abi: "function symbol() view returns (string)", readOnly: true },
+  { name: "totalSupply", signature: "totalSupply() · read", abi: "function totalSupply() view returns (uint256)", readOnly: true },
+  { name: "approve", signature: "approve(address spender, uint256 amount) · write", abi: "function approve(address spender, uint256 amount) returns (bool)", readOnly: false },
+  { name: "transfer", signature: "transfer(address to, uint256 amount) · write", abi: "function transfer(address to, uint256 amount) returns (bool)", readOnly: false },
+  { name: "transferFrom", signature: "transferFrom(address from, address to, uint256 amount) · write", abi: "function transferFrom(address from, address to, uint256 amount) returns (bool)", readOnly: false },
 ];
 
 export default function Dashboard() {
@@ -94,12 +108,59 @@ export default function Dashboard() {
   const [contractMethod, setContractMethod] = useState("balance");
   const [customContractMethod, setCustomContractMethod] = useState(false);
   const [contractArgs, setContractArgs] = useState("[]");
+  const [contractNetwork, setContractNetwork] = useState<DemoContractNetwork>("stellar");
+  const [evmContractAddress, setEvmContractAddress] = useState(DEMO_EVM_CONFIG.evm?.[String(DEMO_DEFAULT_EVM_CHAIN_ID)]?.[0]?.contractAddress ?? "");
+  const [evmContractAbi, setEvmContractAbi] = useState('["function balanceOf(address owner) view returns (uint256)"]');
+  const [evmContractMethod, setEvmContractMethod] = useState("balanceOf");
+  const [customEvmContractMethod, setCustomEvmContractMethod] = useState(false);
+  const [evmContractArgs, setEvmContractArgs] = useState("[]");
+  const [solanaProgramId, setSolanaProgramId] = useState(DEMO_SOLANA_SYSTEM_PROGRAM_ID);
+  const [solanaContractMethod, setSolanaContractMethod] = useState("transfer");
+  const [customSolanaContractMethod, setCustomSolanaContractMethod] = useState(false);
+  const [solanaInstructionData, setSolanaInstructionData] = useState(DEMO_SOLANA_SELF_TRANSFER_DATA);
+  const [solanaContractAccounts, setSolanaContractAccounts] = useState("[]");
   const [result, setResult] = useState<SampleResult | null>(null);
   const [busy, setBusy] = useState(false);
   const effectiveContractArgs = contractArgs.trim() === "[]" && contractMethod.trim() === "balance" && authSession.address
     ? JSON.stringify([{ type: "address", value: authSession.address }], null, 2)
     : contractArgs;
+  const effectiveEvmContractArgs = evmContractArgs.trim() === "[]" && evmContractMethod.trim() === "balanceOf" && isEvmWallet && authSession.address
+    ? JSON.stringify([authSession.address], null, 2)
+    : evmContractArgs;
+  const effectiveSolanaContractAccounts = solanaContractAccounts.trim() === "[]" && isSolanaWallet && authSession.address
+    ? JSON.stringify([
+        { address: authSession.address, isSigner: true, isWritable: true },
+        { address: authSession.address, isWritable: true },
+      ], null, 2)
+    : solanaContractAccounts;
   const selectedContractMethod = DEMO_USDC_METHODS.find((method) => method.name === contractMethod);
+  const selectedEvmContractMethod = DEMO_EVM_METHODS.find((method) => method.name === evmContractMethod);
+
+  function selectEvmContractMethod(method: string) {
+    if (method === "custom") {
+      setCustomEvmContractMethod(true);
+      setEvmContractMethod("");
+      return;
+    }
+    const selected = DEMO_EVM_METHODS.find((candidate) => candidate.name === method);
+    if (!selected) return;
+    setCustomEvmContractMethod(false);
+    setEvmContractMethod(selected.name);
+    setEvmContractAbi(JSON.stringify([selected.abi], null, 2));
+    setEvmContractArgs("[]");
+  }
+
+  function selectSolanaContractMethod(method: string) {
+    setCustomSolanaContractMethod(method === "custom");
+    if (method === "system-transfer") {
+      setSolanaProgramId(DEMO_SOLANA_SYSTEM_PROGRAM_ID);
+      setSolanaContractMethod("transfer");
+      setSolanaInstructionData(DEMO_SOLANA_SELF_TRANSFER_DATA);
+      setSolanaContractAccounts("[]");
+    } else if (method === "custom") {
+      setSolanaContractMethod("");
+    }
+  }
 
   function selectContractMethod(method: string) {
     if (method === "custom") {
@@ -382,16 +443,51 @@ export default function Dashboard() {
   }
 
   async function runContractCall(readOnly: boolean) {
-    if (!readOnly && selectedContractMethod?.readOnly) {
+    if (contractNetwork === "stellar" && !readOnly && selectedContractMethod?.readOnly) {
       setResult({ title: "Contract call", data: { success: false, error: `${contractMethod} is a read-only method. Use Simulate read-only.` } });
       return;
     }
-    if (!isStellarWallet) {
-      setResult({ title: "Contract call", data: { success: false, error: "Connect and select a Stellar wallet first." } });
+    if (contractNetwork === "evm" && !readOnly && selectedEvmContractMethod?.readOnly) {
+      setResult({ title: "Contract call", data: { success: false, error: `${evmContractMethod} is a read-only method. Use Simulate read-only.` } });
+      return;
+    }
+    const connectedForNetwork = contractNetwork === "stellar" ? isStellarWallet : contractNetwork === "evm" ? isEvmWallet : isSolanaWallet;
+    if (!connectedForNetwork) {
+      setResult({ title: "Contract call", data: { success: false, error: `Connect and select a ${contractNetwork === "evm" ? "EVM" : contractNetwork === "solana" ? "Solana" : "Stellar"} wallet first.` } });
       return;
     }
     setBusy(true);
     try {
+      if (contractNetwork === "evm") {
+        const abi = JSON.parse(evmContractAbi) as string[];
+        const args = JSON.parse(effectiveEvmContractArgs) as unknown[];
+        if (!Array.isArray(abi) || !Array.isArray(args)) throw new Error("EVM ABI and arguments must each be JSON arrays.");
+        const call = await cordy.contracts({
+          network: "evm",
+          chainId: selectedEvmChainId,
+          contractAddress: evmContractAddress.trim(),
+          abi,
+          method: evmContractMethod.trim(),
+          args,
+          readOnly,
+        });
+        setResult({ title: `${readOnly ? "Simulate" : "Invoke"} EVM contract · ${evmContractMethod}`, data: call });
+        return;
+      }
+      if (contractNetwork === "solana") {
+        const accounts = JSON.parse(effectiveSolanaContractAccounts) as Array<{ address: string; isSigner?: boolean; isWritable?: boolean }>;
+        if (!Array.isArray(accounts)) throw new Error("Solana accounts must be a JSON array.");
+        const call = await cordy.contracts({
+          network: "solana",
+          programId: solanaProgramId.trim(),
+          method: solanaContractMethod.trim(),
+          instructionData: solanaInstructionData.trim(),
+          accounts,
+          readOnly,
+        });
+        setResult({ title: `${readOnly ? "Simulate" : "Invoke"} Solana program · ${solanaContractMethod}`, data: call });
+        return;
+      }
       const parsed = JSON.parse(effectiveContractArgs) as CordySorobanArgument[];
       if (!Array.isArray(parsed)) throw new Error("Arguments must be a JSON array.");
       const args = parsed.map((argument) => {
@@ -690,9 +786,17 @@ export default function Dashboard() {
             <p className="demo-eyebrow">cordy.contracts()</p>
             <h2>Call a smart contract</h2>
           </div>
-          <span className="demo-tag">Stellar testnet</span>
+          <span className="demo-tag">{contractNetwork === "stellar" ? "Stellar testnet" : contractNetwork === "evm" ? selectedEvmNetwork?.name ?? "EVM testnet" : `Solana ${DEMO_SOLANA_CLUSTER}`}</span>
         </div>
-        <p className="demo-help">Enter a deployed contract ID, a public method, and typed arguments. Read-only simulation returns a value without submitting a transaction. A write call simulates first, then asks your Stellar wallet to approve it.</p>
+        <p className="demo-help">Choose the connected chain family. Cordy simulates read-only calls without submitting a transaction; write calls require approval in the connected wallet.</p>
+        <div className="demo-button-row demo-contract-network-picker" role="group" aria-label="Contract network">
+          {(["stellar", "evm", "solana"] as const).map((network) => (
+            <button key={network} type="button" className={contractNetwork === network ? "demo-choice-active" : ""} onClick={() => setContractNetwork(network)}>
+              {network === "stellar" ? "Stellar · Soroban" : network === "evm" ? "EVM" : "Solana"}
+            </button>
+          ))}
+        </div>
+        <div hidden={contractNetwork !== "stellar"}>
         <div className="demo-form-grid">
           <label className="demo-recipient-field">
             Contract ID
@@ -724,6 +828,81 @@ export default function Dashboard() {
         </div>
         <pre className="demo-code">{`const result = await cordy.contracts({\n  contractId: "${contractId.trim() || "C…"}",\n  method: "${contractMethod.trim() || "balance"}",\n  args: ${effectiveContractArgs.trim() || "[]"},\n  readOnly: ${selectedContractMethod?.readOnly ?? true}, // false submits after wallet approval\n});\nconsole.log(result.status, result.returnValue, result.transactionHash);`}</pre>
         <p className="demo-help">No chain SDK import is needed in app code; Cordy encodes these typed arguments internally. This Contracts example currently uses the Stellar testnet RPC configured in <code>non_evm.json</code> and needs a deployed contract ID.</p>
+        </div>
+
+        <div hidden={contractNetwork !== "evm"}>
+          <div className="demo-form-grid">
+            <label>
+              EVM network
+              <select value={selectedEvmChainId} onChange={(event) => setSelectedEvmChainId(Number(event.target.value))}>
+                {DEMO_EVM_NETWORKS.map((network) => <option key={network.chainId} value={network.chainId}>{network.name} · {network.chainId}</option>)}
+              </select>
+            </label>
+            <label>
+              Contract address
+              <input value={evmContractAddress} onChange={(event) => setEvmContractAddress(event.target.value)} placeholder="0x…" autoComplete="off" />
+            </label>
+            <label>
+              Contract method
+              <select value={customEvmContractMethod ? "custom" : evmContractMethod} onChange={(event) => selectEvmContractMethod(event.target.value)}>
+                <optgroup label="ERC-20 methods">
+                  {DEMO_EVM_METHODS.map((method) => <option key={method.name} value={method.name}>{method.signature}</option>)}
+                </optgroup>
+                <option value="custom">Custom ABI method…</option>
+              </select>
+              {customEvmContractMethod && <input value={evmContractMethod} onChange={(event) => setEvmContractMethod(event.target.value)} placeholder="methodName" autoComplete="off" />}
+            </label>
+            <label className="demo-recipient-field">
+              ABI · JSON array
+              <textarea value={evmContractAbi} onChange={(event) => setEvmContractAbi(event.target.value)} spellCheck={false} />
+            </label>
+            <label className="demo-recipient-field">
+              Arguments · JSON array
+              <textarea value={effectiveEvmContractArgs} onChange={(event) => setEvmContractArgs(event.target.value)} spellCheck={false} placeholder='["0x..."]' />
+            </label>
+          </div>
+          <p className="demo-help">This sample starts with the configured Sepolia USDT address and a read-only ERC-20 <code>balanceOf</code> ABI. EVM arguments use normal ABI values. For a write method, replace the address, ABI, method, and args with a test contract you control.</p>
+          <div className="demo-button-row">
+            <button type="button" onClick={() => void runContractCall(true)} disabled={busy || !evmContractAddress.trim() || !evmContractMethod.trim()}>Simulate read-only</button>
+            <button type="button" onClick={() => void runContractCall(false)} disabled={busy || !evmContractAddress.trim() || !evmContractMethod.trim() || selectedEvmContractMethod?.readOnly === true}>{selectedEvmContractMethod?.readOnly ? "Read-only method" : busy ? "Preparing contract call…" : "Invoke with wallet approval"}</button>
+          </div>
+          <pre className="demo-code">{`const result = await cordy.contracts({\n  network: "evm",\n  chainId: ${selectedEvmChainId},\n  contractAddress: "${evmContractAddress.trim() || "0x…"}",\n  abi: ${evmContractAbi.trim() || "[]"},\n  method: "${evmContractMethod.trim() || "balanceOf"}",\n  args: ${effectiveEvmContractArgs.trim() || "[]"},\n  readOnly: true, // false requests wallet approval\n});`}</pre>
+        </div>
+
+        <div hidden={contractNetwork !== "solana"}>
+          <div className="demo-form-grid">
+            <label>
+              Solana cluster
+              <input value={DEMO_SOLANA_CLUSTER} readOnly />
+            </label>
+            <label>
+              Program ID
+              <input value={solanaProgramId} onChange={(event) => setSolanaProgramId(event.target.value)} placeholder="Program public key" autoComplete="off" />
+            </label>
+            <label>
+              Instruction label
+              <select value={customSolanaContractMethod ? "custom" : "system-transfer"} onChange={(event) => selectSolanaContractMethod(event.target.value)}>
+                <option value="system-transfer">System Program · transfer 1 lamport to self</option>
+                <option value="custom">Custom program instruction…</option>
+              </select>
+              {customSolanaContractMethod && <input value={solanaContractMethod} onChange={(event) => setSolanaContractMethod(event.target.value)} placeholder="instruction label" autoComplete="off" />}
+            </label>
+            <label>
+              Instruction data · 0x hex
+              <input value={solanaInstructionData} onChange={(event) => setSolanaInstructionData(event.target.value)} placeholder="0x…" autoComplete="off" />
+            </label>
+            <label className="demo-recipient-field">
+              Accounts · ordered JSON array
+              <textarea value={effectiveSolanaContractAccounts} onChange={(event) => setSolanaContractAccounts(event.target.value)} spellCheck={false} placeholder={'[{"address":"...","isSigner":true,"isWritable":true}]'} />
+            </label>
+          </div>
+          <p className="demo-help">This starts with a System Program transfer of 1 lamport to the connected wallet itself, using the configured {DEMO_SOLANA_CLUSTER} cluster. The instruction data and account order are prefilled so you can simulate it immediately. A real program needs its own IDL to encode instructions.</p>
+          <div className="demo-button-row">
+            <button type="button" onClick={() => void runContractCall(true)} disabled={busy || !solanaProgramId.trim() || !solanaContractMethod.trim()}>Simulate read-only</button>
+            <button type="button" onClick={() => void runContractCall(false)} disabled={busy || !solanaProgramId.trim() || !solanaContractMethod.trim()}>{busy ? "Preparing contract call…" : "Invoke with wallet approval"}</button>
+          </div>
+          <pre className="demo-code">{`const result = await cordy.contracts({\n  network: "solana",\n  programId: "${solanaProgramId.trim() || "…"}",\n  method: "${solanaContractMethod.trim() || "instruction_name"}",\n  instructionData: "${solanaInstructionData.trim() || "0x…"}",\n  accounts: ${effectiveSolanaContractAccounts.trim() || "[]"},\n  readOnly: true, // false requests wallet approval\n});`}</pre>
+        </div>
       </section>
 
       <section className="demo-api-card" hidden={activePage !== "bridge"}>

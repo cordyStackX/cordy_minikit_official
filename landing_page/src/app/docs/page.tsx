@@ -674,7 +674,7 @@ if (!result.success) {
           {pageKey === "asset-actions" && <>
           <section id="contracts" className="article-section">
             <h2>Call a smart contract <span className="experimental-badge">BETA</span></h2>
-            <p><code>cordy.contracts()</code> is in beta in Cordy Minikit 3.8.0-beta. It accepts a contract ID, public method, and typed arguments. It simulates read-only calls without asking for a signature. Write calls simulate first, then request approval from the connected wallet. The current contract adapter supports Stellar Testnet; EVM and Solana contract adapters are future work.</p>
+            <p><code>cordy.contracts()</code> is in beta in Cordy Minikit 3.8.0-beta. It supports Stellar Soroban, EVM contracts, and Solana programs. Calls without a <code>network</code> keep using Stellar. Read-only calls simulate without wallet approval; writes request approval from the connected wallet.</p>
             <CodeBlock language="ts">{`const result = await cordy.contracts({
   contractId: "C...", // deployed Stellar contract
   method: "balance",
@@ -687,7 +687,29 @@ if (result.success) {
 } else {
   console.error(result.error);
 }`}</CodeBlock>
-            <p>Supported typed arguments are <code>address</code>, <code>bool</code>, <code>i128</code>, <code>string</code>, <code>u32</code>, and <code>u64</code>. The optional <code>role</code> is a human-readable label and is ignored when Cordy encodes the value. Pass <code>readOnly: true</code> to simulate; writes require wallet approval. Configure <code>stellarNetwork.sorobanRpcUrl</code> and <code>stellarNetwork.networkPassphrase</code>, and pass <code>contractId</code> or set it as the configured default. See the <a href="https://github.com/cordyStackX/cordy_minikit_official/blob/main/docs/api.md#cordycontractsoptions" target="_blank" rel="noreferrer">full contracts API reference</a> for result fields and more examples.</p>
+            <p>For EVM, pass <code>network: &quot;evm&quot;</code>, an ABI, contract address, method, and ABI arguments. Set <code>chainId</code> to a configured chain when needed. EVM bigint return values are converted to decimal strings.</p>
+            <CodeBlock language="ts">{`const evmResult = await cordy.contracts({
+  network: "evm",
+  chainId: 11155111,
+  contractAddress: "0x...",
+  abi: ["function balanceOf(address owner) view returns (uint256)"],
+  method: "balanceOf",
+  args: ["0x..."],
+  readOnly: true,
+});`}</CodeBlock>
+            <p>For Solana, pass a program ID, <code>0x</code>-prefixed instruction bytes, and account metas in the order expected by the program. Cordy handles simulation and wallet signing; your app supplies instruction data because each program has its own IDL and argument encoding.</p>
+            <CodeBlock language="ts">{`const solanaResult = await cordy.contracts({
+  network: "solana",
+  programId: "...",
+  method: "initialize",
+  instructionData: "0x...",
+  accounts: [
+    { address: "...", isSigner: true, isWritable: true },
+    { address: "...", isWritable: true },
+  ],
+  readOnly: true,
+});`}</CodeBlock>
+            <p>Stellar typed arguments support <code>address</code>, <code>bool</code>, <code>i128</code>, <code>string</code>, <code>u32</code>, and <code>u64</code>. Optional <code>role</code> values label arguments for people and are ignored when encoding. Configure <code>stellarNetwork.sorobanRpcUrl</code> and <code>stellarNetwork.networkPassphrase</code> for Soroban. See the <a href="https://github.com/cordyStackX/cordy_minikit_official/blob/main/docs/api.md#cordycontractsoptions" target="_blank" rel="noreferrer">full contracts API reference</a> for result fields and more examples.</p>
           </section>
 
           <section id="transfer" className="article-section">

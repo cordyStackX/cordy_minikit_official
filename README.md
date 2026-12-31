@@ -136,7 +136,7 @@ The current public API is:
 - `useConsSession()`
 - `createCordyServer()` from `@cordystackx/cordy_minikit/server`
 - `cordy.transfer()`
-- `cordy.contracts()` — simulate and invoke a Soroban contract using the connected Stellar wallet.
+- `cordy.contracts()` — simulate and invoke Stellar Soroban contracts, EVM contracts, and Solana programs through the connected wallet.
 - `cordy.balance()`
 - `cordy.swap(amount, from, to, tolerancePercent?, options?)`
 - `cordy.bridge(amount, from, to, options?)`

@@ -1,4 +1,5 @@
 import { xdr } from "@stellar/stellar-sdk";
+import { type InterfaceAbi } from "ethers";
 import type { CordyConfigInput } from "./runtimeConfig";
 export type { CordyAssetsConfig, CordyBridgeConfig, CordyBridgeFileConfig, CordyBridgeNetworkConfig, CordyBridgeRouteConfig, CordyConfigInput, CordyEvmConfig, CordyNonEvmConfig, CordyWalletConfig, CordyWalletFamilies, EvmAssetConfig, EvmAssetRegistry, EvmNetworkConfig, SolanaAssetConfig, SolanaNetworkConfig, StellarAssetConfig, StellarNetworkConfig } from "./runtimeConfig";
 export { mergeCordyConfig } from "./runtimeConfig";
@@ -71,7 +72,9 @@ export type CordySorobanArgument = {
     role?: string;
     value: number;
 };
-export type CordyContractCallOptions = {
+export type CordyStellarContractCallOptions = {
+    /** Stellar Soroban contract call (the default network for backwards compatibility). */
+    network?: "stellar";
     /** Soroban contract ID. Defaults to stellarNetwork.contractId when configured. */
     contractId?: string;
     /** Public contract method to invoke. */
@@ -83,10 +86,43 @@ export type CordyContractCallOptions = {
     /** Seconds before the signed transaction expires. Defaults to 120. */
     timeoutSeconds?: number;
 };
+export type CordyEvmContractCallOptions = {
+    network: "evm";
+    /** Configured EVM chain ID or network name. Defaults to the connected wallet's network. */
+    chainId?: CordyEvmNetworkSelector;
+    contractAddress: string;
+    abi: InterfaceAbi;
+    method: string;
+    args?: unknown[];
+    /** Simulate using the configured RPC without prompting the wallet. */
+    readOnly?: boolean;
+    /** Native currency value for payable methods, in wei. */
+    value?: string | bigint;
+};
+export type CordySolanaContractAccount = {
+    address: string;
+    isSigner?: boolean;
+    isWritable?: boolean;
+};
+export type CordySolanaContractCallOptions = {
+    network: "solana";
+    /** Program address. Solana programs need an IDL/ABI to encode method arguments. */
+    programId: string;
+    /** Human-readable method label used in transaction history. */
+    method: string;
+    /** Instruction data encoded as an even-length 0x-prefixed hex string. */
+    instructionData: string;
+    accounts?: CordySolanaContractAccount[];
+    /** Simulate the instruction without signing or submitting it. */
+    readOnly?: boolean;
+};
+export type CordyContractCallOptions = CordyStellarContractCallOptions | CordyEvmContractCallOptions | CordySolanaContractCallOptions;
 export type CordyContractCallResult = {
     success: boolean;
-    network?: "stellar";
+    network?: "stellar" | "evm" | "solana";
     contractId?: string;
+    contractAddress?: string;
+    programId?: string;
     method?: string;
     transactionHash?: string;
     status?: "simulated" | "submitted" | "confirmed";
@@ -132,7 +168,7 @@ export declare function cordy_burn_recovery(options: CordyBurnRecoveryOptions): 
 /** Read the full-precision balance for the active wallet and selected asset. */
 export declare function cordy_balance(options?: CordyBalanceOptions): Promise<CordyBalanceResult>;
 export declare function cordy_balance(asset: string, network: CordyEvmNetworkSelector): Promise<CordyBalanceResult>;
-/** Simulate, sign, and submit a Soroban contract invocation with the active Stellar wallet. */
+/** Call a Soroban contract, EVM contract, or Solana program through the active wallet. */
 export declare function cordy_contracts(options: CordyContractCallOptions): Promise<CordyContractCallResult>;
 /** Swap configured assets using the active wallet; EVM calls may select a configured network. */
 export declare function cordy_swap(amount: number | string, from: string, to: string, tolerancePercent?: number, options?: CordySwapOptions): Promise<CordySwapResult>;

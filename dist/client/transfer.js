@@ -4,7 +4,7 @@ import { getNetworkDetails, requestAccess, signTransaction as freighterSignTrans
 import { BrowserProvider, Contract, formatUnits, isAddress, JsonRpcProvider, parseUnits } from "ethers";
 import { address as toSolanaAddress, createSolanaRpc } from "@solana/kit";
 import { getWallets } from "@wallet-standard/app";
-import { Connection, PublicKey, SystemProgram, Transaction, VersionedTransaction } from "@solana/web3.js";
+import { Connection, PublicKey, SystemProgram, Transaction, TransactionInstruction, VersionedTransaction } from "@solana/web3.js";
 import { TransactionStatus } from "@tuwaio/pulsar-core";
 import { getActiveWagmiConfig } from "../config/walletConfig";
 import { readTokenBalance } from "../controllers/Get_Balance";
@@ -1785,8 +1785,159 @@ async function swapEvm(amount, fromSymbol, toSymbol, tolerancePercent, options =
 function stellarAssetFromConfig(asset) {
     return asset.type === "native" ? Asset.native() : new Asset(asset.code, asset.issuer);
 }
-/** Simulate, sign, and submit a Soroban contract invocation with the active Stellar wallet. */
+function normalizeContractReturnValue(value) {
+    if (typeof value === "bigint")
+        return value.toString();
+    if (Array.isArray(value))
+        return value.map(normalizeContractReturnValue);
+    if (value && typeof value === "object") {
+        const record = value;
+        const keys = Object.keys(record).filter((key) => !/^\d+$/.test(key));
+        if (keys.length)
+            return Object.fromEntries(keys.map((key) => [key, normalizeContractReturnValue(record[key])]));
+    }
+    return value;
+}
+async function cordyEvmContracts(options) {
+    let transactionHash;
+    try {
+        if (typeof window === "undefined")
+            throw new Error("EVM contract calls must be started in the browser.");
+        requireWalletFamilyEnabled("evm");
+        if (getActiveWallet() !== "evm")
+            throw new Error("Connect and select an EVM wallet before invoking an EVM contract.");
+        if (!isAddress(options.contractAddress))
+            throw new Error("Provide a valid EVM contract address.");
+        const method = options.method?.trim();
+        if (!method)
+            throw new Error("Provide an EVM contract method name.");
+        if (options.args !== undefined && !Array.isArray(options.args))
+            throw new Error("EVM contract args must be an array.");
+        if (!Array.isArray(options.abi) && typeof options.abi !== "string")
+            throw new Error("Provide a valid EVM contract ABI.");
+        if (options.value !== undefined && (typeof options.value === "string" && !/^\d+$/.test(options.value))) {
+            throw new Error("EVM payable value must be a non-negative integer amount in wei.");
+        }
+        const walletConfig = getActiveWagmiConfig();
+        const current = walletConfig.state.current;
+        const connection = current ? walletConfig.state.connections.get(current) : undefined;
+        if (!connection)
+            throw new Error("No EVM wallet is currently connected.");
+        const rawProvider = await connection.connector.getProvider();
+        const browserProvider = new BrowserProvider(rawProvider);
+        const walletNetwork = await browserProvider.getNetwork();
+        const selectedNetwork = options.chainId === undefined
+            ? undefined
+            : resolveEvmNetworkSelector(options.chainId);
+        const chainId = selectedNetwork?.chainId ?? Number(walletNetwork.chainId);
+        const networkName = selectedNetwork?.name ?? walletNetwork.name;
+        requireConfiguredEvmNetwork(configuredAssets, chainId, networkName);
+        if (options.readOnly) {
+            const rpcUrl = selectedNetwork?.rpcUrl ?? configuredAssets?.networks?.find((network) => network.chainId === chainId)?.rpcUrl;
+            const provider = await getEvmReadProvider(browserProvider, chainId, networkName, rpcUrl);
+            const contract = new Contract(options.contractAddress, options.abi, provider);
+            const returnValue = await contract.getFunction(method).staticCall(...(options.args ?? []));
+            return { success: true, network: "evm", contractAddress: options.contractAddress, method, status: "simulated", returnValue: normalizeContractReturnValue(returnValue) };
+        }
+        const provider = await getEvmProviderForNetwork(rawProvider, selectedNetwork);
+        const signer = await provider.getSigner(connection.accounts[0]);
+        const contract = new Contract(options.contractAddress, options.abi, signer);
+        const overrides = options.value === undefined ? undefined : { value: BigInt(options.value) };
+        const transaction = overrides
+            ? await contract.getFunction(method).send(...(options.args ?? []), overrides)
+            : await contract.getFunction(method).send(...(options.args ?? []));
+        transactionHash = transaction.hash;
+        const tracked = await trackEvmTransactionWithPulsar({ hash: transactionHash, chainId, label: `Contract ${method}`, receiptAttempts: Infinity });
+        return {
+            success: true,
+            network: "evm",
+            contractAddress: options.contractAddress,
+            method,
+            transactionHash: tracked.hash,
+            status: tracked.status === "success" ? "confirmed" : "submitted",
+        };
+    }
+    catch (error) {
+        return {
+            success: false,
+            network: "evm",
+            ...(options.contractAddress ? { contractAddress: options.contractAddress } : {}),
+            ...(options.method ? { method: options.method } : {}),
+            ...(transactionHash ? { transactionHash } : {}),
+            error: error instanceof Error ? error.message : "EVM contract invocation failed.",
+        };
+    }
+}
+async function cordySolanaContracts(options) {
+    let transactionHash;
+    try {
+        if (typeof window === "undefined")
+            throw new Error("Solana contract calls must be started in the browser.");
+        requireWalletFamilyEnabled("solana");
+        if (getActiveWallet() !== "solana")
+            throw new Error("Connect and select a Solana wallet before invoking a Solana program.");
+        const method = options.method?.trim();
+        if (!method)
+            throw new Error("Provide a Solana instruction method label.");
+        if (!/^0x(?:[0-9a-fA-F]{2})*$/.test(options.instructionData))
+            throw new Error("instructionData must be an even-length 0x-prefixed hex string.");
+        const cluster = configuredAssets?.solanaNetwork?.cluster ?? "mainnet";
+        const rpcUrl = configuredAssets?.solanaNetwork?.rpcUrl || DEFAULT_SOLANA_RPC_URLS[cluster];
+        const wallet = getSolanaWalletForSigning(cluster);
+        const programId = new PublicKey(options.programId);
+        const keys = (options.accounts ?? []).map((account) => ({
+            pubkey: new PublicKey(account.address),
+            isSigner: account.isSigner ?? false,
+            isWritable: account.isWritable ?? false,
+        }));
+        const data = Uint8Array.from((options.instructionData.slice(2).match(/.{2}/g) ?? []).map((byte) => Number.parseInt(byte, 16)));
+        const connection = new Connection(rpcUrl, "confirmed");
+        const latestBlockhash = await connection.getLatestBlockhash("confirmed");
+        const transaction = new Transaction({ feePayer: wallet.publicKey, recentBlockhash: latestBlockhash.blockhash });
+        transaction.add(new TransactionInstruction({
+            programId,
+            keys,
+            data: data,
+        }));
+        if (options.readOnly) {
+            const simulation = await connection.simulateTransaction(transaction, [], false);
+            if (simulation.value.err)
+                throw new Error(`Solana program simulation failed: ${JSON.stringify(simulation.value.err)}`);
+            return {
+                success: true,
+                network: "solana",
+                programId: programId.toBase58(),
+                method,
+                status: "simulated",
+                returnValue: { logs: simulation.value.logs ?? [], returnData: simulation.value.returnData ?? null, unitsConsumed: simulation.value.unitsConsumed ?? null },
+            };
+        }
+        const signed = await wallet.signTransaction(transaction);
+        transactionHash = await connection.sendRawTransaction(signed.serialize());
+        await trackSolanaTransactionWithPulsar({ signature: transactionHash, rpcUrl, cluster, label: `Program ${method}` });
+        return { success: true, network: "solana", programId: programId.toBase58(), method, transactionHash, status: "confirmed" };
+    }
+    catch (error) {
+        return {
+            success: false,
+            network: "solana",
+            ...(options.programId ? { programId: options.programId } : {}),
+            ...(options.method ? { method: options.method } : {}),
+            ...(transactionHash ? { transactionHash } : {}),
+            error: error instanceof Error ? error.message : "Solana program invocation failed.",
+        };
+    }
+}
+/** Call a Soroban contract, EVM contract, or Solana program through the active wallet. */
 export async function cordy_contracts(options) {
+    if (options.network === "evm")
+        return cordyEvmContracts(options);
+    if (options.network === "solana")
+        return cordySolanaContracts(options);
+    return cordyStellarContracts(options);
+}
+/** Simulate, sign, and submit a Soroban contract invocation with the active Stellar wallet. */
+async function cordyStellarContracts(options) {
     let transactionHash;
     let sourceAddress;
     let networkPassphrase;
