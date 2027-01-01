@@ -32,11 +32,11 @@ const features = [
 ];
 
 const milestones = [
-  { version: "1.0", name: "EVM foundations", detail: "Wallet connections and transaction helpers." },
   { version: "2.0", name: "Stellar support", detail: "Freighter, XLM transfers, balances, and wallet state." },
   { version: "3.0", name: "Unified SDK", detail: "Typed cordy APIs and JSON-based configuration." },
-  { version: "3.5", name: "Solana + recovery", detail: "Solana support and more resilient cross-chain recovery.", current: true },
-  { version: "4.0", name: "Community themes", detail: "Discover and reuse wallet panel designs shared online.", planned: true },
+  { version: "3.5", name: "Solana + recovery", detail: "Solana support and more resilient cross-chain recovery." },
+  { version: "3.8", name: "Contracts + server wallets", detail: "Adds multi-chain contract calls and planned server-side wallet infrastructure.", current: true },
+  { version: "4.0", name: "Community themes", detail: "Discover and reuse wallet panel designs, with new theme effects and visual styles for wallet experiences.", planned: true },
 ];
 
 function RevealWords({ text, className, delayOffset = 0 }: { text: string; className?: string; delayOffset?: number }) {
