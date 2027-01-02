@@ -22,10 +22,12 @@ export default function StellarWalletButton({
   onConnect,
   onStatusChange,
   onBeforeConnect,
+  isLastUsed = false,
   disabled = false,
 }: {
   onConnect?: (address: string) => void;
   onBeforeConnect?: () => void | Promise<void>;
+  isLastUsed?: boolean;
   disabled?: boolean;
   onStatusChange?: (status: {
     isPending: boolean;
@@ -105,9 +107,11 @@ export default function StellarWalletButton({
       {varialIcon
         ? <img src={varialIcon} alt="" aria-hidden="true" title="Varial" width={18} height={18} />
         : <span className={UI_Comp__css.wallet_icon_fallback} aria-hidden="true">V</span>}
-      {isPending || !address
-        ? <><span>Varial</span><span className={UI_Comp__css.choice_hint}>Stellar</span></>
-        : `Connected: ${address.slice(0, 6)}...`}
+      <span className={UI_Comp__css.wallet_option_identity}>
+        <span>{isPending || !address ? "Varial" : `Connected: ${address.slice(0, 6)}...`}</span>
+        {isLastUsed && <span className={UI_Comp__css.last_used_badge}>Last used</span>}
+        <span className={UI_Comp__css.choice_hint}>Stellar</span>
+      </span>
     </button>
   );
 }

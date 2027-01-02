@@ -1,5 +1,5 @@
 "use client";
-import { Fragment as _Fragment, jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { useState } from "react";
 import { requestAccess, getNetworkDetails, isConnected, } from "@stellar/varial-sdk";
 import { UI_Comp__css } from "../css";
@@ -11,7 +11,7 @@ function isMobileDevice() {
         return false;
     return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 }
-export default function StellarWalletButton({ onConnect, onStatusChange, onBeforeConnect, disabled = false, }) {
+export default function StellarWalletButton({ onConnect, onStatusChange, onBeforeConnect, isLastUsed = false, disabled = false, }) {
     const [address, setAddress] = useState(null);
     const [isPending, setIsPending] = useState(false);
     const [errorMsg, setErrorMsg] = useState();
@@ -69,7 +69,5 @@ export default function StellarWalletButton({ onConnect, onStatusChange, onBefor
     };
     return (_jsxs("button", { onClick: connect, disabled: disabled || isPending, "aria-busy": isPending, children: [varialIcon
                 ? _jsx("img", { src: varialIcon, alt: "", "aria-hidden": "true", title: "Varial", width: 18, height: 18 })
-                : _jsx("span", { className: UI_Comp__css.wallet_icon_fallback, "aria-hidden": "true", children: "V" }), isPending || !address
-                ? _jsxs(_Fragment, { children: [_jsx("span", { children: "Varial" }), _jsx("span", { className: UI_Comp__css.choice_hint, children: "Stellar" })] })
-                : `Connected: ${address.slice(0, 6)}...`] }));
+                : _jsx("span", { className: UI_Comp__css.wallet_icon_fallback, "aria-hidden": "true", children: "V" }), _jsxs("span", { className: UI_Comp__css.wallet_option_identity, children: [_jsx("span", { children: isPending || !address ? "Varial" : `Connected: ${address.slice(0, 6)}...` }), isLastUsed && _jsx("span", { className: UI_Comp__css.last_used_badge, children: "Last used" }), _jsx("span", { className: UI_Comp__css.choice_hint, children: "Stellar" })] })] }));
 }

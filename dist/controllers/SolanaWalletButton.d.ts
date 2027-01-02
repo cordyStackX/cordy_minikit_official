@@ -1,7 +1,8 @@
 import type { Wallet } from "@wallet-standard/base";
-export default function SolanaWalletButton({ wallet, disabled, onStatusChange, onBeforeConnect }: {
+export default function SolanaWalletButton({ wallet, disabled, isLastUsed, onStatusChange, onBeforeConnect }: {
     wallet: Wallet;
     disabled?: boolean;
+    isLastUsed?: boolean;
     onStatusChange?: (status: {
         isPending: boolean;
         error?: string;

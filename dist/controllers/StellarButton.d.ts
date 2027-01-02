@@ -1,6 +1,7 @@
-export default function StellarWalletButton({ onConnect, onStatusChange, onBeforeConnect, disabled, }: {
+export default function StellarWalletButton({ onConnect, onStatusChange, onBeforeConnect, isLastUsed, disabled, }: {
     onConnect?: (address: string) => void;
     onBeforeConnect?: () => void | Promise<void>;
+    isLastUsed?: boolean;
     disabled?: boolean;
     onStatusChange?: (status: {
         isPending: boolean;

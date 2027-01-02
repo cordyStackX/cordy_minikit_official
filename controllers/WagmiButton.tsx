@@ -5,9 +5,11 @@ import type { Connector } from "wagmi";
 import { UI_Comp__css } from "../css";
 import Images from "../config/Image.json";
 import { isEvmEnvironmentConfigured } from "../config/walletConfig";
-import { getExplorerWalletIcon, normalizeWalletName, useWalletConnectExplorerIcons } from "./useWalletConnectExplorerIcons";
+import { getExplorerWalletIcon, useWalletConnectExplorerIcons } from "./useWalletConnectExplorerIcons";
 
 const ACTIVE_WALLET_SESSION_KEY = "cordy_minikit_active_wallet_session";
+const LAST_USED_FAMILY_KEY = "cordy_minikit_last_used_family";
+const LAST_USED_EVM_WALLET_KEY = "cordy_minikit_last_used_evm_wallet";
 const ALWAYS_AVAILABLE_CONNECTOR_NAMES = new Set([
   "WalletConnect",
   "MetaMask",
@@ -44,6 +46,8 @@ export default function WalletButton({
   const [errorMsg, setErrorMsg] = React.useState<string | undefined>(undefined);
   const [isConnecting, setIsConnecting] = React.useState(false);
   const normalizedSearchTerm = searchTerm?.trim().toLowerCase() ?? "";
+  const lastUsedFamily = typeof window !== "undefined" ? window.localStorage.getItem(LAST_USED_FAMILY_KEY) : null;
+  const lastUsedWallet = typeof window !== "undefined" && lastUsedFamily === "evm" ? window.localStorage.getItem(LAST_USED_EVM_WALLET_KEY) : null;
   isConnectedRef.current = isConnected;
   const seenWalletNames = new Set<string>();
   const visibleConnectors = connectors.filter((connector) => {
@@ -58,7 +62,7 @@ export default function WalletButton({
       ? isWalletConnect
       : connectorGroup === "browser" ? !isWalletConnect : true;
     return matchesGroup && (!normalizedSearchTerm || connector.name.toLowerCase().includes(normalizedSearchTerm));
-  });
+  }).sort((left, right) => Number(right.name.toLowerCase() === lastUsedWallet?.toLowerCase()) - Number(left.name.toLowerCase() === lastUsedWallet?.toLowerCase()));
 
   useEffect(() => {
     onStatusChange?.({ isPending: isConnecting, error: errorMsg });
@@ -119,7 +123,11 @@ export default function WalletButton({
                 await connection;
               }
               pendingConnectorRef.current = null;
-              if (typeof window !== "undefined") window.localStorage.setItem(ACTIVE_WALLET_SESSION_KEY, "evm");
+              if (typeof window !== "undefined") {
+                window.localStorage.setItem(ACTIVE_WALLET_SESSION_KEY, "evm");
+                window.localStorage.setItem(LAST_USED_FAMILY_KEY, "evm");
+                window.localStorage.setItem(LAST_USED_EVM_WALLET_KEY, connector.name);
+              }
             } catch (err) {
               setErrorMsg((err as Error)?.message || "Connection failed");
               if (isWalletConnect && connectionRequested && mountedRef.current) onWalletConnectCancelled?.();
@@ -132,6 +140,7 @@ export default function WalletButton({
             }
           }}
           isPending={pendingConnector?.uid === connector.uid && isConnecting}
+          isLastUsed={connector.name.toLowerCase() === lastUsedWallet?.toLowerCase()}
         />
       ))}
     </>
@@ -144,12 +153,14 @@ function WalletOption({
   disabled,
   onClick,
   isPending,
+  isLastUsed,
 }: {
   connector: Connector;
   explorerIcon?: string;
   disabled: boolean;
   onClick: () => void;
   isPending: boolean;
+  isLastUsed: boolean;
 }) {
   const [installed, setInstalled] = React.useState(true);
   const isTrustWallet = connector.name.toLowerCase().includes("trust");
@@ -181,6 +192,7 @@ function WalletOption({
         : <span className={UI_Comp__css.wallet_icon_fallback} aria-hidden="true">{fallbackInitial}</span>}
       <span className={UI_Comp__css.wallet_option_identity}>
         <span>{walletName}</span>
+        {isLastUsed && <span className={UI_Comp__css.last_used_badge}>Last used</span>}
         <span className={UI_Comp__css.choice_hint}>EVM</span>
       </span>
     </button>

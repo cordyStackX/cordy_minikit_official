@@ -20,6 +20,8 @@ export type SolanaWalletControllerValue = {
 type SolanaSelection = { wallet: Wallet; account: WalletAccount };
 const SOLANA_WALLET_STORAGE_KEY = "cordy_minikit_solana_wallet";
 const ACTIVE_WALLET_SESSION_KEY = "cordy_minikit_active_wallet_session";
+const LAST_USED_FAMILY_KEY = "cordy_minikit_last_used_family";
+const LAST_USED_SOLANA_WALLET_KEY = "cordy_minikit_last_used_solana_wallet";
 
 async function disconnectWallet(wallet?: Wallet) {
   if (!wallet) return;
@@ -98,6 +100,8 @@ export function useSolanaWalletController(solanaChain: `solana:${"mainnet" | "de
     setActiveSolanaAddress(account.address);
     window.localStorage.setItem(SOLANA_WALLET_STORAGE_KEY, wallet.name);
     window.localStorage.setItem(ACTIVE_WALLET_SESSION_KEY, "solana");
+    window.localStorage.setItem(LAST_USED_FAMILY_KEY, "solana");
+    window.localStorage.setItem(LAST_USED_SOLANA_WALLET_KEY, wallet.name);
   }, [solanaChain, wallets]);
 
   const disconnect = useCallback(async () => {

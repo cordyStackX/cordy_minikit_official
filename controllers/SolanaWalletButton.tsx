@@ -6,9 +6,10 @@ import { UI_Comp__css } from "../css";
 import { useSolanaWallet } from "../wagmi__providers";
 import { getExplorerWalletIcon, useWalletConnectExplorerIcons } from "./useWalletConnectExplorerIcons";
 
-export default function SolanaWalletButton({ wallet, disabled = false, onStatusChange, onBeforeConnect }: {
+export default function SolanaWalletButton({ wallet, disabled = false, isLastUsed = false, onStatusChange, onBeforeConnect }: {
   wallet: Wallet;
   disabled?: boolean;
+  isLastUsed?: boolean;
   onStatusChange?: (status: { isPending: boolean; error?: string }) => void;
   onBeforeConnect?: () => void | Promise<void>;
 }) {
@@ -36,6 +37,7 @@ export default function SolanaWalletButton({ wallet, disabled = false, onStatusC
     {walletIcon ? <img src={walletIcon} alt="" aria-hidden="true" width={18} height={18} /> : "◎"}
     <span className={UI_Comp__css.wallet_option_identity}>
       <span>{wallet.name.toLowerCase().includes("phantom") ? "Phantom" : wallet.name}</span>
+      {isLastUsed && <span className={UI_Comp__css.last_used_badge}>Last used</span>}
       <span className={UI_Comp__css.choice_hint}>Solana</span>
     </span>
   </button>;

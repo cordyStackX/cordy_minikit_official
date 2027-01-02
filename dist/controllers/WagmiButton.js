@@ -7,6 +7,8 @@ import Images from "../config/Image.json";
 import { isEvmEnvironmentConfigured } from "../config/walletConfig";
 import { getExplorerWalletIcon, useWalletConnectExplorerIcons } from "./useWalletConnectExplorerIcons";
 const ACTIVE_WALLET_SESSION_KEY = "cordy_minikit_active_wallet_session";
+const LAST_USED_FAMILY_KEY = "cordy_minikit_last_used_family";
+const LAST_USED_EVM_WALLET_KEY = "cordy_minikit_last_used_evm_wallet";
 const ALWAYS_AVAILABLE_CONNECTOR_NAMES = new Set([
     "WalletConnect",
     "MetaMask",
@@ -24,6 +26,8 @@ export default function WalletButton({ onStatusChange, onBeforeConnect, connecto
     const [errorMsg, setErrorMsg] = React.useState(undefined);
     const [isConnecting, setIsConnecting] = React.useState(false);
     const normalizedSearchTerm = searchTerm?.trim().toLowerCase() ?? "";
+    const lastUsedFamily = typeof window !== "undefined" ? window.localStorage.getItem(LAST_USED_FAMILY_KEY) : null;
+    const lastUsedWallet = typeof window !== "undefined" && lastUsedFamily === "evm" ? window.localStorage.getItem(LAST_USED_EVM_WALLET_KEY) : null;
     isConnectedRef.current = isConnected;
     const seenWalletNames = new Set();
     const visibleConnectors = connectors.filter((connector) => {
@@ -40,7 +44,7 @@ export default function WalletButton({ onStatusChange, onBeforeConnect, connecto
             ? isWalletConnect
             : connectorGroup === "browser" ? !isWalletConnect : true;
         return matchesGroup && (!normalizedSearchTerm || connector.name.toLowerCase().includes(normalizedSearchTerm));
-    });
+    }).sort((left, right) => Number(right.name.toLowerCase() === lastUsedWallet?.toLowerCase()) - Number(left.name.toLowerCase() === lastUsedWallet?.toLowerCase()));
     useEffect(() => {
         onStatusChange?.({ isPending: isConnecting, error: errorMsg });
     }, [isConnecting, errorMsg, onStatusChange]);
@@ -92,8 +96,11 @@ export default function WalletButton({ onStatusChange, onBeforeConnect, connecto
                             await connection;
                         }
                         pendingConnectorRef.current = null;
-                        if (typeof window !== "undefined")
+                        if (typeof window !== "undefined") {
                             window.localStorage.setItem(ACTIVE_WALLET_SESSION_KEY, "evm");
+                            window.localStorage.setItem(LAST_USED_FAMILY_KEY, "evm");
+                            window.localStorage.setItem(LAST_USED_EVM_WALLET_KEY, connector.name);
+                        }
                     }
                     catch (err) {
                         setErrorMsg(err?.message || "Connection failed");
@@ -109,9 +116,9 @@ export default function WalletButton({ onStatusChange, onBeforeConnect, connecto
                         setIsConnecting(false);
                         setPendingConnector(null);
                     }
-                }, isPending: pendingConnector?.uid === connector.uid && isConnecting }, connector.uid)))] }));
+                }, isPending: pendingConnector?.uid === connector.uid && isConnecting, isLastUsed: connector.name.toLowerCase() === lastUsedWallet?.toLowerCase() }, connector.uid)))] }));
 }
-function WalletOption({ connector, explorerIcon, disabled, onClick, isPending, }) {
+function WalletOption({ connector, explorerIcon, disabled, onClick, isPending, isLastUsed, }) {
     const [installed, setInstalled] = React.useState(true);
     const isTrustWallet = connector.name.toLowerCase().includes("trust");
     const isPhantom = connector.name.toLowerCase().includes("phantom");
@@ -136,5 +143,5 @@ function WalletOption({ connector, explorerIcon, disabled, onClick, isPending, }
     }, [connector, isTrustWallet]);
     return (_jsxs("button", { type: "button", disabled: !installed || disabled || isPending, "aria-busy": isPending, onClick: onClick, children: [imageSource && !imageFailed
                 ? _jsx("img", { src: imageSource, alt: "", "aria-hidden": "true", title: displayName, width: 23, height: 23, onError: () => setImageFailed(true) })
-                : _jsx("span", { className: UI_Comp__css.wallet_icon_fallback, "aria-hidden": "true", children: fallbackInitial }), _jsxs("span", { className: UI_Comp__css.wallet_option_identity, children: [_jsx("span", { children: walletName }), _jsx("span", { className: UI_Comp__css.choice_hint, children: "EVM" })] })] }));
+                : _jsx("span", { className: UI_Comp__css.wallet_icon_fallback, "aria-hidden": "true", children: fallbackInitial }), _jsxs("span", { className: UI_Comp__css.wallet_option_identity, children: [_jsx("span", { children: walletName }), isLastUsed && _jsx("span", { className: UI_Comp__css.last_used_badge, children: "Last used" }), _jsx("span", { className: UI_Comp__css.choice_hint, children: "EVM" })] })] }));
 }
