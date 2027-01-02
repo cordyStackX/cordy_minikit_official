@@ -109,6 +109,7 @@ export default function UI_Comp() {
   const { disconnectEVM, disconnectStellar, disconnectAll } = useDisconnectWallets();
   const signingAttempt = useRef<string | null>(null);
   const signingAttemptGeneration = useRef(0);
+  const walletDisconnecting = useRef(false);
   const signInTimeoutRef = useRef<number | null>(null);
   const walletResetInProgress = useRef(false);
   const mobileAutoSignInAddress = useRef<string | null>(null);
@@ -119,15 +120,6 @@ export default function UI_Comp() {
   const lastConnectedAddressRef = useRef<string | undefined>(undefined);
   const lastConnectedNetworkRef = useRef<string | undefined>(undefined);
   const lockedConnectedRef = useRef(false);
-  const didCleanupOnOpenRef = useRef(false);
-
-  useEffect(() => {
-    if (didCleanupOnOpenRef.current || lockedConnectedRef.current || redirecting || signInPending) return;
-    if ((evmEnabled && isConnected && address) || (stellarEnabled && stellarWallet.address) || mobileStellarConnected || (solanaEnabled && solanaConnected)) return;
-    didCleanupOnOpenRef.current = true;
-    void disconnectAll(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
   const [walletConnectUri, setWalletConnectUri] = useState<string | undefined>();
   const [walletConnectStatus, setWalletConnectStatus] = useState<"idle" | "starting" | "waiting" | "error" | "cancelled">("idle");
   const [walletConnectError, setWalletConnectError] = useState<string | undefined>();
@@ -165,6 +157,8 @@ export default function UI_Comp() {
     || (activeRoute === "non-evm" && (mobilePairing.state === "starting" || mobilePairing.state === "waiting"));
   const walletConnectionPending = loading || stellarLoading || walletConnectButtonPending
     || (activeRoute === "evm" && walletConnectStatus === "starting")
+    || (activeRoute === "non-evm" && (mobilePairing.state === "starting" || (isCompactViewport && mobilePairing.state === "waiting")));
+  const walletDismissPending = loading || stellarLoading || walletConnectButtonPending
     || (activeRoute === "non-evm" && (mobilePairing.state === "starting" || (isCompactViewport && mobilePairing.state === "waiting")));
   const activeWalletKey = typeof window !== "undefined" ? window.localStorage.getItem(ACTIVE_WALLET_SESSION_KEY) : null;
   const lastUsedFamily = typeof window !== "undefined" ? window.localStorage.getItem(LAST_USED_FAMILY_KEY) : null;
@@ -252,12 +246,12 @@ export default function UI_Comp() {
   }, [clearWalletConnectTimeout]);
 
   const dismissWalletModal = useCallback(() => {
-    if (signInPending || redirecting) return;
+    if (walletDismissPending || signInPending || redirecting) return;
     stopWalletConnect();
     setShowGetWallet(false);
     setShowWalletDirectory(false);
     closeModal();
-  }, [closeModal, redirecting, signInPending, stopWalletConnect]);
+  }, [closeModal, redirecting, signInPending, stopWalletConnect, walletDismissPending]);
 
   useEffect(() => {
     if (!redirecting || !navigate) return;
@@ -385,6 +379,7 @@ export default function UI_Comp() {
   }, [clearWalletConnectTimeout]);
 
   useEffect(() => {
+    if (walletDisconnecting.current) return;
     if (!consSession) {
       signingAttempt.current = null;
       signingAttemptGeneration.current += 1;
@@ -422,6 +417,7 @@ export default function UI_Comp() {
       mobileSep10AttemptAddress.current = null;
       setSignInPending(false);
       setRedirecting(false);
+      walletDisconnecting.current = true;
       void (async () => {
         let disconnectFailed = false;
         try {
@@ -443,6 +439,7 @@ export default function UI_Comp() {
         } catch {
           disconnectFailed = true;
         } finally {
+          walletDisconnecting.current = false;
           signingAttempt.current = null;
           setAuthError(disconnectFailed
             ? "Wallet sign-in timed out. The wallet is still connected; use Disconnect wallet to reconnect."
@@ -661,7 +658,7 @@ export default function UI_Comp() {
               <div><p className={UI_Comp__css.eyebrow}>WALLET ACCESS</p><h2 id="wallet-modal-title">Wallet connected</h2></div>
               <span className={UI_Comp__css.theme_version}>v{pkg.version}</span>
             </> : <div className={UI_Comp__css.header_identity}><h2 id="wallet-modal-title">Wallet connected</h2></div>}
-            <button className={UI_Comp__css.close_button} type="button" onClick={dismissWalletModal} disabled={signInPending || redirecting} aria-label="Close wallet dialog">×</button>
+            <button className={UI_Comp__css.close_button} type="button" onClick={dismissWalletModal} disabled={walletDismissPending || signInPending || redirecting} aria-label="Close wallet dialog">×</button>
           </header>
           <div className={UI_Comp__css.connected_card}>
             <div className={UI_Comp__css.connected_heading}><span className={UI_Comp__css.connected_dot} /> {isSolana ? "Solana wallet" : isStellar ? "Stellar wallet" : "EVM wallet"}<span className={UI_Comp__css.network_badge}>{connectedNetwork}</span></div>
@@ -677,6 +674,7 @@ export default function UI_Comp() {
           {consSession && !authError && <p className={UI_Comp__css.loading_notice} role="status">{redirecting ? "Sign-in confirmed. Redirecting…" : signInPending ? "Signature received. Verifying your sign-in…" : "Check your wallet and approve the sign-in request to confirm ownership. This signs a message only; it does not send a transaction."}</p>}
           <button className={UI_Comp__css.disconnect_button} type="button" disabled={signInPending || redirecting} onClick={async () => {
             try {
+              walletDisconnecting.current = true;
               signingAttemptGeneration.current += 1;
               signingAttempt.current = null;
               if (signInTimeoutRef.current !== null) {
@@ -781,7 +779,7 @@ export default function UI_Comp() {
                 <span className={UI_Comp__css.theme_version}>v{pkg.version}</span>
               </div>
             : <div className={UI_Comp__css.header_identity}><h2 id="wallet-modal-title">{showGetWallet ? "Get a Wallet" : "Connect a Wallet"}</h2></div>}
-          <button className={UI_Comp__css.close_button} type="button" onClick={dismissWalletModal} aria-label="Close wallet dialog">×</button>
+          <button className={UI_Comp__css.close_button} type="button" onClick={dismissWalletModal} disabled={walletDismissPending || signInPending || redirecting} aria-label="Close wallet dialog">×</button>
         </header>
         {showGetWallet ? (
           <div className={UI_Comp__css.get_wallet_panel}>

@@ -9,7 +9,7 @@ export { default as getConfig } from "./config/walletConfig";
 export { useWalletModal } from "./wagmi__providers";
 
 //Components
-export { ConnectWalletBT } from "./components";
+export { ConnectWalletBT, ConnectGoogleSign } from "./components";
 
 //Controllers
 export {

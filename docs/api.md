@@ -22,18 +22,28 @@ Configure the caller-owned EVM, bridge, Stellar, and Solana network settings bef
 
 You can also configure it directly with `cordy.configure({ assets })`. The `assets` value follows the [`CordyAssetsConfig`](./environment.md#asset-registry) shape.
 
-## `cordy.cons_verify()`
+## `cordy.cons_verify(chainId?)`
 
-Checks the Cordy server session established by a successful wallet signature. It returns `{ success: true, authenticated: true, address, chain }` for an active session, or an unauthenticated result when no valid session exists:
+Checks the Cordy server session established by a successful wallet signature or Google sign-in. Wallet sessions return `address` and `chain`; Google sessions return `provider: "google"`, `subject`, the selected `network` preference (when supplied), and available profile fields:
 
 ```ts
 const result = await cordy.cons_verify();
-if (result.authenticated) console.log(result.chain, result.address);
+if (result.authenticated) console.log(result.provider, result.chain, result.chainId, result.network, result.email);
 ```
+
+For Google sessions, `chainId` and `chain` come from the saved network preference. EVM chain IDs are numbers; Stellar returns `"testnet"` or `"public"`, and Solana returns its cluster name. Pass an EVM chain ID or a namespaced Stellar/Solana network to switch the local preference without signing out or changing the server session:
+
+```ts
+await cordy.cons_verify(84532); // EVM Base Sepolia
+await cordy.cons_verify("stellar:testnet");
+await cordy.cons_verify("solana:devnet");
+```
+
+The selection is stored in browser `localStorage` under `cordy_minikit_google_network`; it is device/browser-local and is not written to a database.
 
 This requires the server handler described below. For authorization, check the session on the server with `cordyServer.session(request)`; client state alone is not an authorization boundary.
 
-You can call `cordy.cons_verify()` without importing `useConsSession()`. The hook is an optional React convenience for components that should load and reactively display session state. Neither method creates a session: a wallet must first complete sign-in through `ConnectWalletBT` and the server handler.
+You can call `cordy.cons_verify()` without importing `useConsSession()`. The hook is an optional React convenience for components that should load and reactively display session state. Neither method creates a session: the user must first complete sign-in through `ConnectWalletBT` or `ConnectGoogleSign` and the server handler.
 
 ## `cordy.cons_disconnect()`
 
@@ -47,7 +57,15 @@ The result has `success`, `walletDisconnected`, and an optional `error`. A serve
 
 ## Server authentication
 
-Set `cons_session={true}` on `ConnectWalletBT` to require sign-in before navigation. Cordy requests a short-lived, domain-bound challenge and prompts the connected wallet to sign it: EVM wallets sign SIWE (EIP-4361); Stellar wallets sign a SEP-10 challenge transaction; Solana wallets use Sign In With Solana (SIWS), falling back to the plain `signMessage` feature when the wallet has no `solana:signIn` support. The server verifies the Solana signature and challenge fields before issuing the 24-hour HTTP-only session cookie. Rejected or invalid signatures do not navigate.
+Set `cons_session={true}` on `ConnectWalletBT` to require wallet sign-in before navigation. `ConnectGoogleSign` opens Cordy's configured network gallery, then shows Google's Identity Services button after a network is selected. Its short-lived Cordy challenge binds the selected network; Cordy's server validates the Google ID token, including its audience and challenge nonce, then issues the same 24-hour HTTP-only Cordy session cookie. Passing `network` directly skips the gallery and signs in with that preference. Google sign-in does not connect a blockchain wallet or switch a wallet network. No Supabase service is required. Put the public `googleClientId` in the Cordy wallet config and pass the same value to `createCordyServer({ googleClientId })`. Add localhost and production origins to the OAuth client's authorized JavaScript origins in Google Cloud Console. Do not put an OAuth client secret in browser config.
+
+```tsx
+import { ConnectGoogleSign } from "@cordystackx/cordy_minikit";
+
+<ConnectGoogleSign className="preview-connect-button" cons_session={true} navigate="/dashboard" />
+```
+
+For wallet sign-in, EVM wallets sign SIWE (EIP-4361); Stellar wallets sign a SEP-10 challenge transaction; Solana wallets use Sign In With Solana (SIWS), falling back to the plain `signMessage` feature when the wallet has no `solana:signIn` support. Rejected or invalid signatures do not navigate.
 
 Solana wallet discovery uses Wallet Standard. Choose the Solana cluster in `assets.solanaNetwork.cluster` (`mainnet`, `devnet`, or `testnet`); it defaults to `mainnet`. `cordy.transfer(amount, recipient, { asset })` transfers native SOL or a configured SPL token on the selected cluster. For Token-2022 assets, set the asset's `programId`; transfer-fee or transfer-hook extensions may require wallet/program-specific support beyond a standard checked transfer. `cordy.swap(amount, from, to, tolerancePercent)` uses Jupiter on Mainnet and configured Orca Whirlpool pools on Devnet. The same `tolerancePercent` controls slippage on both paths. Configure Devnet `orcaPools` as a list of Whirlpool addresses. Cordy reads each pool's mints and matches them against the `solana[]` asset config, where each token mint is defined once. Add a pool address for each available pair you want to route. Solana bridges are supported on configured CCTP routes to and from compatible EVM networks; generic Solana validator routes are not supported.
 
@@ -63,6 +81,7 @@ import { createCordyServer } from "@cordystackx/cordy_minikit/server";
 export const cordyServer = createCordyServer({
   signingSecret: process.env.SIGNING_SECRET,
   jwtKey: process.env.JWT_SECRET,
+  googleClientId: process.env.GOOGLE_CLIENT_ID,
   allowedDomains: ["app.example.com"],
   // Optional RPCs enable SIWE verification for EIP-1271 contract wallets.
   evmRpcUrls: { 84532: process.env.BASE_SEPOLIA_RPC_URL! },

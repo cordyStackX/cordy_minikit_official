@@ -2,7 +2,7 @@
 import { Fragment as _Fragment, jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useAccount } from "wagmi";
+import { useAccount, useConnect } from "wagmi";
 import { getTokenBalance, loadStellarBalance } from "../controllers";
 import { useStellarWallet, useWalletModal } from "../wagmi__providers";
 import { useSolanaWallet } from "../wagmi__providers";
@@ -31,11 +31,12 @@ function ConsSessionRedirect({ navigate, setRedirecting, setSessionUiReset }) {
 }
 const STELLAR_BALANCE_REFRESH_EVENT = "cordy:stellar-balance-updated";
 const ACTIVE_WALLET_SESSION_KEY = "cordy_minikit_active_wallet_session";
-export default function ConnectWalletBT({ className, cons_session = false, navigate, }) {
+export default function ConnectWalletBT({ className, title = "Connect Wallet", cons_session = false, navigate, }) {
     const { openModal, consSession: walletModalConsSession } = useWalletModal();
     const { stellarWallet, setStellarWallet } = useStellarWallet();
     const solana = useSolanaWallet();
     const { isConnected, address, chain } = useAccount();
+    const { connectors } = useConnect();
     const [balance, setBalance] = useState("");
     const [symbol, setSymbol] = useState("");
     const [solanaBalance, setSolanaBalance] = useState("");
@@ -145,15 +146,27 @@ export default function ConnectWalletBT({ className, cons_session = false, navig
         window.addEventListener(STELLAR_BALANCE_REFRESH_EVENT, handler);
         return () => window.removeEventListener(STELLAR_BALANCE_REFRESH_EVENT, handler);
     }, [cons_session, setStellarWallet, stellarWallet.address]);
-    return (_jsxs(_Fragment, { children: [cons_session && navigate && _jsx(ConsSessionRedirect, { navigate: navigate, setRedirecting: setRedirecting, setSessionUiReset: setSessionUiReset }), _jsx("button", { className: className, onClick: () => {
+    return (_jsxs(_Fragment, { children: [cons_session && navigate && _jsx(ConsSessionRedirect, { navigate: navigate, setRedirecting: setRedirecting, setSessionUiReset: setSessionUiReset }), _jsx("button", { className: className, onPointerEnter: () => {
+                    if (isConnected)
+                        return;
+                    const walletConnectConnector = connectors.find((item) => item.name.toLowerCase().includes("walletconnect"));
+                    if (walletConnectConnector)
+                        void walletConnectConnector.getProvider().catch(() => undefined);
+                }, onFocus: () => {
+                    if (isConnected)
+                        return;
+                    const walletConnectConnector = connectors.find((item) => item.name.toLowerCase().includes("walletconnect"));
+                    if (walletConnectConnector)
+                        void walletConnectConnector.getProvider().catch(() => undefined);
+                }, onClick: () => {
                     if (cons_session) {
                         window.localStorage.removeItem(CONS_SESSION_UI_RESET_KEY);
                         setSessionUiReset(false);
                         setRedirecting(false);
                     }
                     openModal({ consSession: cons_session, navigate });
-                }, disabled: cons_session && (sessionConnectionPending || redirecting), "data-cons-session": cons_session ? "enabled" : undefined, type: "button", children: cons_session
-                    ? sessionConnectionPending || redirecting ? "Redirecting..." : "Connect Wallet"
+                }, disabled: cons_session && (sessionConnectionPending || redirecting), "data-cons-session": cons_session ? "enabled" : undefined, type: "button", title: title, children: cons_session
+                    ? sessionConnectionPending || redirecting ? "Redirecting..." : title
                     : activeFamily === "solana" && solana.connected && solana.address
                         ? `BAL ${solanaBalance || "0"} ${solanaSymbol}`
                         : activeFamily === "stellar" && stellarWallet.address
@@ -164,5 +177,5 @@ export default function ConnectWalletBT({ className, cons_session = false, navig
                                     ? `BAL ${stellarWallet.balance ?? "0"} XLM`
                                     : solana.connected && solana.address
                                         ? `BAL ${solanaBalance || "0"} ${solanaSymbol}`
-                                        : "Connect Wallet" })] }));
+                                        : title })] }));
 }

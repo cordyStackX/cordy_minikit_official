@@ -62,6 +62,12 @@ contain public network endpoints, chain IDs, and public token addresses. Never
 put private keys, signing secrets, or credentials in them. Use test networks
 and test assets when trying wallet flows.
 
+To try Google sign-in, create an OAuth 2.0 Web client in Google Cloud Console,
+add `http://localhost:3000` to its authorized JavaScript origins, and place the
+client ID in `src/config/config.json` as `googleClientId`. The demo passes the
+same public ID to its server verifier. Add the deployed site's exact origin
+before testing production. No client secret or Supabase project is needed.
+
 ## SDK usage rule
 
 Use `cordy.*` for blockchain reads and writes in this demo. Do not import a

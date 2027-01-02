@@ -204,8 +204,9 @@ export default nextConfig;`}</CodeBlock>
 import { ConnectWalletBT } from "@cordystackx/cordy_minikit";
 
 export function WalletAccess() {
-  return <ConnectWalletBT className="" cons_session={true} navigate={"/dashboard"} />;
+  return <ConnectWalletBT className="" cons_session={true} navigate="/dashboard" title="Choose a wallet" />;
 }`}</CodeBlock>
+            <p>The optional <code>title</code> prop sets the button label and its browser tooltip. It defaults to <code>Connect Wallet</code>; when a connected wallet is shown outside a sign-in flow, the button continues to display its balance.</p>
             <h3>Choose which wallet families to show</h3>
             {/* <p role="note"><strong>Unreleased feature:</strong> wallet-family switches are available in the current development version and are not included in the latest published package yet. This example will work after a release containing this feature.</p> */}
             <p>All families are enabled by default. Set a family to <code>false</code> on <code>ProvidersClientWrapper</code> to hide it from the connect dialog. For an EVM-only app, add this prop to the wrapper in <code>app/providers.tsx</code>:</p>
@@ -229,11 +230,13 @@ export function WalletAccess() {
             <p>Split your public configuration into focused JSON files—<code>config.json</code>, <code>evm.json</code>, <code>non_evm.json</code>, and <code>bridge.json</code>—so each file stays small and easy to maintain, or combine them in one <code>assets.json</code>.</p>
             <h3><code>config.json</code></h3>
             <CodeBlock language="json">{`{
+  "googleClientId": "your-web-client-id.apps.googleusercontent.com",
   "walletConnectProjectId": "your-public-project-id",
   "stellarWalletConnectProjectId": "your-public-project-id",
   "walletTheme": "theme-1"
 }
 `}</CodeBlock>
+            <p><code>googleClientId</code> is optional and is the public OAuth web client ID for <code>ConnectGoogleSign</code>. See <a href="/docs/wallet-session#google-sign-in">Google sign-in setup</a> to configure its authorized origins and server verifier.</p>
             <h3>Choose a wallet picker theme</h3>
             <p><code>walletTheme</code> accepts <code>&quot;theme-1&quot;</code> or <code>&quot;theme-2&quot;</code> and defaults to <code>&quot;theme-1&quot;</code>. Both themes use the same wallet connections, enabled-family settings, and Cordy APIs. The connected-wallet panel shows the selected wallet&apos;s balance, including native SOL for Solana wallets.</p>
             <ul>
@@ -536,7 +539,7 @@ cordy.configure({ config, evm, nonEvm, bridge });`}</CodeBlock>
           <section id="authentication" className="article-section">
             <h2>Verify wallet sign-in</h2>
             <p>Set <code>cons_session</code> to require a signature before navigation. Cordy requests a SIWE challenge for EVM wallets or a SEP-10 challenge for Stellar, verifies the signature on your server, and creates an HTTP-only session cookie. A rejected or invalid signature leaves the user on the current page.</p>
-            <CodeBlock language="tsx">{`<ConnectWalletBT cons_session={true} navigate="/dashboard" />`}</CodeBlock>
+            <CodeBlock language="tsx">{`<ConnectWalletBT cons_session={true} navigate="/dashboard" title="Sign in with wallet" />`}</CodeBlock>
             <h3>Configure the server</h3>
             <p>Create the server instance in a server-only module. The SDK never reads environment variables. Keep both values in your app&apos;s server environment, and never pass secrets through the client provider.</p>
             <CodeBlock language="ts">{`// src/lib/cordy-server.ts
@@ -561,24 +564,55 @@ export const { GET, POST } = cordyServer.handler();`}</CodeBlock>
 </ProvidersClientWrapper>`}</CodeBlock>
           </section>
 
+          <section id="google-sign-in" className="article-section">
+            <h2>Set up Google sign-in</h2>
+            <p>Create an OAuth 2.0 client ID for a Web application in Google Cloud Console. Add <code>http://localhost:3000</code> to its authorized JavaScript origins for local development, and add the exact origin of each deployed site before using it there.</p>
+            <p>Put the public client ID in the same <code>config.json</code> passed to <code>ProvidersClientWrapper</code>, and configure that same ID for the server verifier. The ID is not a secret; never put an OAuth client secret in browser configuration.</p>
+            <CodeBlock language="json">{`{
+  "googleClientId": "your-web-client-id.apps.googleusercontent.com"
+}`}</CodeBlock>
+            <CodeBlock language="ts">{`// src/lib/cordy-server.ts
+export const cordyServer = createCordyServer({
+  signingSecret: process.env.SIGNING_SECRET,
+  jwtKey: process.env.JWT_SECRET,
+  googleClientId: process.env.GOOGLE_CLIENT_ID,
+});`}</CodeBlock>
+            <p>Set <code>GOOGLE_CLIENT_ID</code> on the server to the exact same value as <code>config.googleClientId</code>. Keep the server-only module and Cordy route handler from the wallet setup above. Google sign-in uses Cordy&apos;s HTTP-only session; it does not require Supabase or connect a blockchain wallet.</p>
+            <h3>Render the sign-in helper</h3>
+            <CodeBlock language="tsx">{`"use client";
+
+import { ConnectGoogleSign } from "@cordystackx/cordy_minikit";
+
+export function GoogleSignIn() {
+  return (
+    <ConnectGoogleSign
+      cons_session={true}
+      navigate="/dashboard"
+      title="Choose a network and continue with Google"
+    />
+  );
+}`}</CodeBlock>
+            <p>The optional <code>title</code> prop sets the network-picker trigger label and browser tooltip. It defaults to <code>Continue with Google</code>. By default, the helper opens the configured network gallery before showing Google&apos;s sign-in button. To skip the gallery, pass a network directly, such as <code>network="evm:84532"</code>, <code>network="stellar:testnet"</code>, or <code>network="solana:devnet"</code>. In that mode Google renders its own sign-in button, so <code>title</code> does not relabel that button. Network selection records a browser-local preference; it does not switch a connected wallet or authorize blockchain actions.</p>
+          </section>
+
           <section id="wallet-checks" className="article-section">
             <h2>Read the authenticated session</h2>
-            <p><code>cordy.cons_verify()</code> works by itself: call it when you need a one-time check of the current server session. You do not need to import <code>useConsSession()</code> for that. The hook is an optional React convenience that loads the session and updates the UI after sign-in or logout. Either one checks an existing session; sign-in must first succeed through <code>ConnectWalletBT</code> and the server handler. Protect private data by checking <code>cordyServer.session(request)</code> on the server.</p>
+            <p><code>cordy.cons_verify()</code> works by itself: call it when you need a one-time check of the current server session. You do not need to import <code>useConsSession()</code> for that. The hook is an optional React convenience that loads the session and updates the UI after sign-in or logout. Either one checks an existing session; sign-in must first succeed through <code>ConnectWalletBT</code> or <code>ConnectGoogleSign</code> and the server handler. Wallet sessions include an address and chain; Google sessions include the provider and available profile fields. Protect private data by checking <code>cordyServer.session(request)</code> on the server.</p>
             <h3>One-time check with the SDK function</h3>
             <CodeBlock language="ts">{`const wallet = await cordy.cons_verify();
 
 if (wallet.authenticated) {
-  console.log("Signed in:", wallet.chain, wallet.address);
+  console.log("Signed in:", wallet.provider, wallet.chain, wallet.address, wallet.email);
 } else {
   console.log("Sign in to continue.");
 }`}</CodeBlock>
             <h3>Reactive session state with the optional hook</h3>
-            <CodeBlock language="tsx">{`const { loading, authenticated, address, chain } = useConsSession();`}</CodeBlock>
+            <CodeBlock language="tsx">{`const { loading, authenticated, provider, address, chain, email } = useConsSession();`}</CodeBlock>
           </section>
 
           <section id="disconnect" className="article-section">
-            <h2>Disconnect a wallet</h2>
-            <p><code>cordy.cons_disconnect()</code> clears the server session and disconnects connected wallets. The server handler must be mounted.</p>
+            <h2>Sign out</h2>
+            <p><code>cordy.cons_disconnect()</code> clears the server session. For wallet-backed sessions it also disconnects connected wallets; for Google sessions it signs out without disconnecting an unrelated wallet. The server handler must be mounted.</p>
             <CodeBlock language="ts">{`const result = await cordy.cons_disconnect();
 if (!result.success) console.error(result.error);`}</CodeBlock>
           </section>

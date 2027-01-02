@@ -1,11 +1,11 @@
 import "server-only";
 import { createCordyServer } from "@cordystackx/cordy_minikit/server";
-import evmConfig from "../config/evm.json";
+import GoogleClientId from "@/config/config.json";
 
 export const cordyServer = createCordyServer({
   signingSecret: process.env.SIGNING_SECRET,
   jwtKey: process.env.JWT_SECRET,
-  evmRpcUrls: Object.fromEntries(evmConfig.networks.map(({ chainId, rpcUrl }) => [chainId, rpcUrl])),
+  googleClientId: GoogleClientId.googleClientId,
   trustedProxyHeaders: true,
   // Optional: allowedDomains: ["yourdomain.com"],
 });

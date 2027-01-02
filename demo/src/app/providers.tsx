@@ -9,10 +9,10 @@ import {
   type CordyNonEvmConfig,
   type CordyWalletConfig,
 } from "@cordystackx/cordy_minikit";
-import config from "@/config/config.json";
-import evm from "@/config/evm.json";
 import nonEvm from "@/config/non_evm.json";
 import bridge from "@/config/bridge.json";
+import config from "@/config/config.json";
+import evm from "@/config/evm.json";
 
 const queryClient = new QueryClient();
 

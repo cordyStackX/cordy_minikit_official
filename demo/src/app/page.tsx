@@ -1,6 +1,6 @@
 "use client";
 
-import { ConnectWalletBT } from "@cordystackx/cordy_minikit";
+import { ConnectGoogleSign, ConnectWalletBT } from "@cordystackx/cordy_minikit";
 
 function PreviewContent() {
   return (
@@ -25,7 +25,9 @@ function PreviewContent() {
         </div>
 
         <div className="preview-action">
-          <ConnectWalletBT className="preview-connect-button" cons_session={true} navigate={"/dashboard"} />
+          <ConnectGoogleSign className="preview-connect-button" cons_session={true} navigate="/dashboard" title="Choose Network and Sign in with Google" />
+          <p>Choose a network in the Cordy Minikit panel, then continue with Google.</p>
+          <ConnectWalletBT className="preview-connect-button" cons_session={true} navigate={"/dashboard"} title="Choose a Wallet"  />
           <p>This opens the updated wallet dialog. Connecting does not send a transaction.</p>
         </div>
 

@@ -6,6 +6,8 @@ export type CreateCordyServerOptions = {
     allowedDomains?: string[];
     /** Server-side RPC endpoints keyed by EVM chain ID, used to verify EIP-1271 contract-wallet signatures. */
     evmRpcUrls?: Record<number, string>;
+    /** Public Google OAuth web client ID accepted as the audience of Google ID tokens. */
+    googleClientId?: string;
     /** Set true only when a trusted ingress overwrites x-forwarded-host/proto. */
     trustedProxyHeaders?: boolean;
     /** Atomic, shared one-time challenge store for serverless or multi-instance deployments. */
@@ -21,6 +23,11 @@ export type ConsResult = {
     success: true;
     address?: string;
     chain?: "evm" | "stellar" | "solana";
+    provider?: "google";
+    subject?: string;
+    email?: string;
+    name?: string;
+    network?: string;
     nonce?: string;
     transaction?: string;
     network_passphrase?: string;

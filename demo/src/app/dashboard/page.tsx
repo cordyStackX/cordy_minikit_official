@@ -18,7 +18,7 @@ type DemoPageKey = "session" | "balance" | "transfer" | "swap" | "contracts" | "
 type DemoContractNetwork = "stellar" | "evm" | "solana";
 
 const DEMO_PAGE_NAV: Array<{ id: DemoPageKey; label: string; api: string; description: string; group: string }> = [
-  { id: "session", label: "Wallet session", api: "cordy.cons_verify()", description: "Verify the authenticated wallet session.", group: "Wallet" },
+  { id: "session", label: "Wallet session", api: "cordy.cons_verify(chainId?)", description: "Verify the session or switch its Google network preference.", group: "Wallet" },
   { id: "balance", label: "Balance", api: "cordy.balance()", description: "Read a configured asset balance.", group: "Wallet" },
   { id: "transfer", label: "Transfer", api: "cordy.transfer()", description: "Send a configured asset.", group: "Actions" },
   { id: "swap", label: "Swap", api: "cordy.swap()", description: "Quote and swap configured assets.", group: "Actions" },
@@ -345,6 +345,19 @@ export default function Dashboard() {
     }
   }
 
+  async function switchGoogleNetwork(chainId: number | string) {
+    if (authSession.provider !== "google") return;
+    setBusy(true);
+    try {
+      const session = await cordy.cons_verify(chainId);
+      setResult({ title: "Google session network preference", data: session });
+    } catch (error) {
+      setResult({ title: "Network preference update failed", data: { success: false, error: error instanceof Error ? error.message : "Could not update the network preference." } });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function runSwap() {
     const tolerancePercent = Number(swapTolerance);
     if (!Number.isFinite(tolerancePercent) || tolerancePercent < 0 || tolerancePercent >= 100) {
@@ -588,18 +601,29 @@ export default function Dashboard() {
       <section className="demo-api-card" hidden={activePage !== "session"}>
         <div className="demo-section-heading">
           <div>
-            <p className="demo-eyebrow">cordy.cons_verify()</p>
-            <h2>Verify wallet session</h2>
+            <p className="demo-eyebrow">cordy.cons_verify(chainId?)</p>
+            <h2>Verify sign-in session</h2>
           </div>
           <span className="demo-tag">HTTP-only session cookie</span>
         </div>
-        <p className="demo-help">Check whether the Cordy server session is active and read its authenticated wallet identity.</p>
-        <p><strong>Address:</strong> <code>{authSession.loading ? "Loading…" : authSession.address ?? "Not authenticated"}</code></p>
-        <p><strong>Wallet:</strong> {authSession.chain ?? "—"}</p>
+        <p className="demo-help">Check the wallet or Google identity session. For Google sign-in, switch the local network preference without signing out.</p>
+        <p><strong>Identity:</strong> <code>{authSession.loading ? "Loading…" : authSession.address ?? authSession.email ?? authSession.subject ?? "Not authenticated"}</code></p>
+        <p><strong>Provider:</strong> {authSession.provider ?? authSession.chain ?? "—"}</p>
+        {authSession.provider === "google" && <>
+          <p><strong>Selected chain:</strong> {authSession.chain ?? "—"} · <strong>Chain ID:</strong> {authSession.chainId ?? "—"}</p>
+          <p><strong>Network:</strong> <code>{authSession.network ?? "—"}</code></p>
+          <p className="demo-help">Switch Google session preference:</p>
+          <div className="demo-button-row">
+            {DEMO_EVM_NETWORKS.map((network) => <button key={network.chainId} type="button" onClick={() => void switchGoogleNetwork(network.chainId)} disabled={busy}>{network.name}</button>)}
+            <button type="button" onClick={() => void switchGoogleNetwork("stellar:testnet")} disabled={busy}>Stellar Testnet</button>
+            <button type="button" onClick={() => void switchGoogleNetwork("stellar:public")} disabled={busy}>Stellar Mainnet</button>
+            <button type="button" onClick={() => void switchGoogleNetwork(`solana:${DEMO_SOLANA_CLUSTER}`)} disabled={busy}>Solana {DEMO_SOLANA_CLUSTER}</button>
+          </div>
+        </>}
         <div className="demo-button-row">
           <button type="button" onClick={() => void verifySession()} disabled={busy}>Verify session</button>
         </div>
-        <pre className="demo-code">{"const result = await cordy.cons_verify();\nconsole.log(result.authenticated, result.address, result.chain);"}</pre>
+        <pre className="demo-code">{"const result = await cordy.cons_verify();\nconsole.log(result.authenticated, result.provider, result.chain, result.chainId);\n\n// Google session only: switch locally, without signing out\nawait cordy.cons_verify(84532); // or \"stellar:testnet\", \"solana:devnet\""}</pre>
       </section>
 
 

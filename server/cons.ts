@@ -1,5 +1,5 @@
 import { Keypair, Networks, StrKey, WebAuth } from "@stellar/stellar-sdk";
-import { SignJWT, jwtVerify, type JWTPayload } from "jose";
+import { createRemoteJWKSet, SignJWT, jwtVerify, type JWTPayload } from "jose";
 import { SiweMessage } from "siwe";
 import { JsonRpcProvider } from "ethers";
 import { createPublicClient, http, type Address } from "viem";
@@ -15,6 +15,8 @@ export type CreateCordyServerOptions = {
   allowedDomains?: string[];
   /** Server-side RPC endpoints keyed by EVM chain ID, used to verify EIP-1271 contract-wallet signatures. */
   evmRpcUrls?: Record<number, string>;
+  /** Public Google OAuth web client ID accepted as the audience of Google ID tokens. */
+  googleClientId?: string;
   /** Set true only when a trusted ingress overwrites x-forwarded-host/proto. */
   trustedProxyHeaders?: boolean;
   /** Atomic, shared one-time challenge store for serverless or multi-instance deployments. */
@@ -29,7 +31,7 @@ export type CordyChallengeNonceStore = {
 };
 
 export type ConsResult =
-  | { success: true; address?: string; chain?: "evm" | "stellar" | "solana"; nonce?: string; transaction?: string; network_passphrase?: string; server_account?: string; home_domain?: string; web_auth_domain?: string; signInInput?: SolanaSignInInput; _setCookies?: string[] }
+  | { success: true; address?: string; chain?: "evm" | "stellar" | "solana"; provider?: "google"; subject?: string; email?: string; name?: string; network?: string; nonce?: string; transaction?: string; network_passphrase?: string; server_account?: string; home_domain?: string; web_auth_domain?: string; signInInput?: SolanaSignInInput; _setCookies?: string[] }
   | { success: false; message?: string; address?: undefined; chain?: undefined; _setCookies?: string[] };
 
 const SESSION_COOKIE = "cordy_auth_session";
@@ -38,6 +40,7 @@ const CHALLENGE_TTL_SECONDS = 5 * 60;
 const STELLAR_CHALLENGE_TTL_SECONDS = 15 * 60;
 const SESSION_TTL_SECONDS = 24 * 60 * 60;
 const MAX_AUTH_REQUEST_BYTES = 64 * 1024;
+const GOOGLE_JWKS = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"));
 
 const fail = (message: string, cookies: string[] = []): ConsResult => ({
   success: false,
@@ -128,6 +131,7 @@ export function createCordyServer(options: CreateCordyServerOptions) {
   const configuredJwtKey = options.jwtKey;
   const configuredDomains = options.allowedDomains ? [...options.allowedDomains] : undefined;
   const evmRpcUrls = options.evmRpcUrls ?? {};
+  const googleClientId = options.googleClientId?.trim();
   const evmProviders = new Map<number, JsonRpcProvider>();
   const evmViemClients = new Map<number, ReturnType<typeof createPublicClient>>();
   const trustForwardedHeaders = options.trustedProxyHeaders === true;
@@ -215,7 +219,8 @@ export function createCordyServer(options: CreateCordyServerOptions) {
         .setAudience(audience)
         .setIssuedAt()
         .setExpirationTime(`${ttlSeconds}s`);
-      if (address) jwt = jwt.setSubject(address);
+      const subject = address ?? (typeof payload.subject === "string" ? payload.subject : undefined);
+      if (subject) jwt = jwt.setSubject(subject);
       return { success: true, token: await jwt.sign(key.key) };
     } catch {
       return { success: false, message: "[cordy] Unable to sign authentication token" };
@@ -238,7 +243,7 @@ export function createCordyServer(options: CreateCordyServerOptions) {
     const chain = payload.chain;
     const nonce = chain === "stellar" ? payload.challengeHash : payload.nonce;
     const expiresAt = typeof payload.exp === "number" ? payload.exp * 1000 : 0;
-    if ((chain !== "evm" && chain !== "stellar" && chain !== "solana") || typeof nonce !== "string" || !nonce || expiresAt <= Date.now()) return false;
+    if ((chain !== "evm" && chain !== "stellar" && chain !== "solana" && chain !== "google") || typeof nonce !== "string" || !nonce || expiresAt <= Date.now()) return false;
     const challengeId = `${String(payload.domain)}:${chain}:${nonce}`;
     if (challengeNonceStore) return challengeNonceStore.consume(challengeId, expiresAt);
     if (!warnedAboutChallengeStore) {
@@ -257,10 +262,18 @@ export function createCordyServer(options: CreateCordyServerOptions) {
       if (!resolved.success) return fail(resolved.message);
       const body = await readJson(request);
       if (!body) return fail("Request body must be a JSON object.");
+      const secure = isSecureRequest(request, trustForwardedHeaders);
+      if (body.provider === "google") {
+        if (!googleClientId) return fail("Google sign-in is not configured on the server.");
+        if (body.network !== undefined && (typeof body.network !== "string" || !/^(evm:\d{1,10}|stellar:(testnet|public)|solana:(mainnet|devnet|testnet))$/.test(body.network))) return fail("The selected Google sign-in network is invalid.");
+        const nonce = generateSiweNonce();
+        const token = await signedToken({ purpose: "challenge", chain: "google", provider: "google", nonce, ...(typeof body.network === "string" ? { network: body.network } : {}), domain: resolved.domain }, CHALLENGE_TTL_SECONDS, "cordy-challenge");
+        if (!token.success) return token;
+        return { success: true, provider: "google", ...(typeof body.network === "string" ? { network: body.network } : {}), nonce, _setCookies: [serializeCookie(CHALLENGE_COOKIE, token.token, CHALLENGE_TTL_SECONDS, secure)] };
+      }
       if (typeof body.account !== "string") return fail("A wallet account is required.");
       const jwt = getJwtKey();
       if (!jwt.success) return jwt;
-      const secure = isSecureRequest(request, trustForwardedHeaders);
 
       if (body.chain === "solana") {
         if (typeof body.account !== "string" || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(body.account)) return fail("A valid Solana account is required.");
@@ -331,9 +344,29 @@ export function createCordyServer(options: CreateCordyServerOptions) {
       const challenge = challengeToken.payload;
       if (!challenge || challenge.purpose !== "challenge" || challenge.domain !== resolved.domain) return fail("The authentication challenge is missing, expired, or invalid.", clearChallenge);
 
-      let address: string;
-      let chain: "evm" | "stellar" | "solana";
-      if (body.chain === "solana" && challenge.chain === "solana") {
+      let address: string | undefined;
+      let chain: "evm" | "stellar" | "solana" | undefined;
+      let googleIdentity: { subject: string; email?: string; name?: string; network?: string } | undefined;
+      if (body.provider === "google" && challenge.provider === "google") {
+        if (!googleClientId || typeof body.credential !== "string" || typeof challenge.nonce !== "string" || (typeof challenge.network === "string" ? body.network !== challenge.network : body.network !== undefined)) return fail("The Google sign-in payload is incomplete, or its selected network does not match the challenge.", clearChallenge);
+        try {
+          const { payload } = await jwtVerify(body.credential, GOOGLE_JWKS, {
+            issuer: ["https://accounts.google.com", "accounts.google.com"],
+            audience: googleClientId,
+          });
+          if (payload.nonce !== challenge.nonce || typeof payload.sub !== "string" || !payload.sub || (typeof payload.exp === "number" && payload.exp * 1000 <= Date.now())) {
+            return fail("The Google identity token does not match the active sign-in challenge.", clearChallenge);
+          }
+          googleIdentity = {
+            subject: payload.sub,
+            ...(typeof challenge.network === "string" ? { network: challenge.network } : {}),
+            ...(typeof payload.email === "string" ? { email: payload.email } : {}),
+            ...(typeof payload.name === "string" ? { name: payload.name } : {}),
+          };
+        } catch {
+          return fail("Google could not verify this sign-in. Please try again.", clearChallenge);
+        }
+      } else if (body.chain === "solana" && challenge.chain === "solana") {
         if (typeof body.address !== "string" || typeof body.network !== "string" || typeof body.signedMessage !== "string" || typeof body.signature !== "string" || (body.signedMessageFormat !== undefined && typeof body.signedMessageFormat !== "object")) return fail("The Solana signature payload is incomplete.", clearChallenge);
         const signInInput = challenge.signInInput as SolanaSignInInput | undefined;
         if (challenge.address !== body.address || challenge.network !== body.network || !signInInput || signInInput.address !== body.address) return fail("The Solana account does not match its challenge.", clearChallenge);
@@ -422,13 +455,17 @@ export function createCordyServer(options: CreateCordyServerOptions) {
         return fail("The submitted wallet type does not match its challenge.", clearChallenge);
       }
 
-      const session = await signedToken({ chain, address }, SESSION_TTL_SECONDS, "cordy-session");
+      const sessionPayload: JWTPayload = googleIdentity
+        ? { provider: "google", subject: googleIdentity.subject, email: googleIdentity.email, name: googleIdentity.name, network: googleIdentity.network }
+        : { chain, address };
+      const session = await signedToken(sessionPayload, SESSION_TTL_SECONDS, "cordy-session");
       if (!session.success) return fail(session.message, clearChallenge);
       if (!await consumeChallenge(challenge)) return fail("The authentication challenge has already been used or expired.", clearChallenge);
       return {
         success: true,
-        address,
-        chain,
+        ...(address ? { address } : {}),
+        ...(chain ? { chain } : {}),
+        ...(googleIdentity ? { provider: "google" as const, ...googleIdentity } : {}),
         _setCookies: [serializeCookie(SESSION_COOKIE, session.token, SESSION_TTL_SECONDS, isSecureRequest(request, trustForwardedHeaders)), ...clearChallenge],
       };
     } catch {
@@ -445,7 +482,9 @@ export function createCordyServer(options: CreateCordyServerOptions) {
     const verified = await verifiedToken(cookieValue(request, SESSION_COOKIE), "cordy-session");
     if (!verified.success) return fail(verified.message);
     const payload = verified.payload;
-    if (!payload || typeof payload.sub !== "string" || (payload.chain !== "evm" && payload.chain !== "stellar" && payload.chain !== "solana")) return { success: false };
+    if (!payload || typeof payload.sub !== "string") return { success: false };
+    if (payload.provider === "google") return { success: true, provider: "google", subject: payload.sub, ...(typeof payload.network === "string" ? { network: payload.network } : {}), ...(typeof payload.email === "string" ? { email: payload.email } : {}), ...(typeof payload.name === "string" ? { name: payload.name } : {}) };
+    if (payload.chain !== "evm" && payload.chain !== "stellar" && payload.chain !== "solana") return { success: false };
     return { success: true, address: payload.sub, chain: payload.chain };
   }
 

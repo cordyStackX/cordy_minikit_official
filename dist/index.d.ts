@@ -1,7 +1,7 @@
 export { default as ProvidersClientWrapper } from "./client__provider";
 export { default as getConfig } from "./config/walletConfig";
 export { useWalletModal } from "./wagmi__providers";
-export { ConnectWalletBT } from "./components";
+export { ConnectWalletBT, ConnectGoogleSign } from "./components";
 export { CordyStackTrans, CordyStackTransStellar, useWalletStatus, useDisconnectWallets, WalletButton, StellarWalletButton, SolanaWalletButton, BridgeEvmWalletModal, bridgeRequestNeedsEvmWallet, useBridgeEvmWallet } from "./controllers";
 export type { BridgeEvmWalletModalProps, BridgeEvmWalletRequest, UseBridgeEvmWalletOptions } from "./controllers";
 export type { CordyTxHistoryEntry } from "./controllers/pulsarTxHistory";

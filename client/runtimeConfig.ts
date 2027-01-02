@@ -91,6 +91,8 @@ export type SolanaAssetConfig =
 
 export type CordyWalletConfig = {
   walletConnectProjectId?: string;
+  /** Public Google OAuth web client ID used by ConnectGoogleSign. */
+  googleClientId?: string;
   /** Optional WalletConnect project override for Stellar/Varial; defaults to walletConnectProjectId. */
   stellarWalletConnectProjectId?: string;
   walletTheme?: "theme-1" | "theme-2";

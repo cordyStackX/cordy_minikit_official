@@ -5,7 +5,7 @@ export { default as getConfig } from "./config/walletConfig";
 // Hooks
 export { useWalletModal } from "./wagmi__providers";
 //Components
-export { ConnectWalletBT } from "./components";
+export { ConnectWalletBT, ConnectGoogleSign } from "./components";
 //Controllers
 export { CordyStackTrans, CordyStackTransStellar, useWalletStatus, useDisconnectWallets, WalletButton, StellarWalletButton, SolanaWalletButton, BridgeEvmWalletModal, bridgeRequestNeedsEvmWallet, useBridgeEvmWallet } from "./controllers";
 export { cordy, cons_verify, cons_disconnect } from "./client";

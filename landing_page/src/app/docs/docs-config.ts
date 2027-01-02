@@ -9,8 +9,8 @@ export const DOC_PAGES: Record<DocsPageKey, { title: string; lead: string; secti
   },
   "wallet-session": {
     title: "Wallet Sessions",
-    lead: "Verify wallet ownership with Cordy server sessions and check the current authenticated wallet.",
-    sections: [{ id: "authentication", label: "Wallet sign-in" }, { id: "wallet-checks", label: "Check session" }, { id: "disconnect", label: "Disconnect wallet" }],
+    lead: "Sign in with a supported wallet or Google, then check the authenticated session.",
+    sections: [{ id: "authentication", label: "Wallet sign-in" }, { id: "google-sign-in", label: "Google sign-in" }, { id: "wallet-checks", label: "Check session" }, { id: "disconnect", label: "Sign out" }],
   },
   "wallet-operations": {
     title: "Wallet Operations",

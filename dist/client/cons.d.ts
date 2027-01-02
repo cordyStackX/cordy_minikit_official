@@ -6,6 +6,12 @@ export type ConsVerifyResult = {
     authenticated: boolean;
     address?: string;
     chain?: "evm" | "stellar" | "solana";
+    chainId?: number | string;
+    provider?: "google";
+    network?: string;
+    subject?: string;
+    email?: string;
+    name?: string;
     message?: string;
 };
 export type ConsSessionResult = {
@@ -13,13 +19,19 @@ export type ConsSessionResult = {
     authenticated: boolean;
     address?: string;
     chain?: "evm" | "stellar" | "solana";
+    chainId?: number | string;
+    provider?: "google";
+    network?: string;
+    subject?: string;
+    email?: string;
+    name?: string;
 };
 export type ConsDisconnectResult = {
     success: boolean;
     walletDisconnected: boolean;
     error?: string;
 };
-export declare function cons_verify(): Promise<ConsVerifyResult>;
+export declare function cons_verify(chainId?: number | string): Promise<ConsVerifyResult>;
 export declare function cons_disconnect(): Promise<ConsDisconnectResult>;
 export declare const cordy: {
     configure: typeof configureCordyAssets;

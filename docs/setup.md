@@ -166,6 +166,8 @@ For applications that need session-aware navigation:
 <ConnectWalletBT cons_session={true} navigate="/dashboard" />
 ```
 
+For Google sign-in, add the public OAuth web client ID to `config.googleClientId`, pass that same value to `createCordyServer({ googleClientId })`, and use `ConnectGoogleSign` with `cons_session={true}` and a safe internal `navigate` path. Google sign-in uses Cordy's own JWT cookie and does not require Supabase.
+
 When `cons_session` is enabled, Cordy signs in through its server authentication handler before navigating. Follow [Server authentication](./api.md#server-authentication) to create `cordyServer` and mount the single dynamic route. Keep `SIGNING_SECRET` and `JWT_SECRET` in the server environment; they do not belong in this client provider.
 
 ## Active wallet rules

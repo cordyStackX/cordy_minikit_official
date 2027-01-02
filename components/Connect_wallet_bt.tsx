@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useAccount } from "wagmi";
+import { useAccount, useConnect } from "wagmi";
 import { getTokenBalance, loadStellarBalance } from "../controllers";
 import { useStellarWallet, useWalletModal } from "../wagmi__providers";
 import { useSolanaWallet } from "../wagmi__providers";
@@ -42,6 +42,7 @@ const ACTIVE_WALLET_SESSION_KEY = "cordy_minikit_active_wallet_session";
 
 type ConnectWalletBTProps = {
   className?: string;
+  title?: string;
 } & (
   | { cons_session: true; navigate: string }
   | { cons_session?: false; navigate?: never }
@@ -49,6 +50,7 @@ type ConnectWalletBTProps = {
 
 export default function ConnectWalletBT({
   className,
+  title = "Connect Wallet",
   cons_session = false,
   navigate,
 }: ConnectWalletBTProps) {
@@ -56,6 +58,7 @@ export default function ConnectWalletBT({
   const { stellarWallet, setStellarWallet } = useStellarWallet();
   const solana = useSolanaWallet();
   const { isConnected, address, chain } = useAccount();
+  const { connectors } = useConnect();
   const [balance, setBalance] = useState("");
   const [symbol, setSymbol] = useState("");
   const [solanaBalance, setSolanaBalance] = useState("");
@@ -173,6 +176,16 @@ export default function ConnectWalletBT({
       {cons_session && navigate && <ConsSessionRedirect navigate={navigate} setRedirecting={setRedirecting} setSessionUiReset={setSessionUiReset} />}
       <button
         className={className}
+        onPointerEnter={() => {
+          if (isConnected) return;
+          const walletConnectConnector = connectors.find((item) => item.name.toLowerCase().includes("walletconnect"));
+          if (walletConnectConnector) void walletConnectConnector.getProvider().catch(() => undefined);
+        }}
+        onFocus={() => {
+          if (isConnected) return;
+          const walletConnectConnector = connectors.find((item) => item.name.toLowerCase().includes("walletconnect"));
+          if (walletConnectConnector) void walletConnectConnector.getProvider().catch(() => undefined);
+        }}
         onClick={() => {
           if (cons_session) {
             window.localStorage.removeItem(CONS_SESSION_UI_RESET_KEY);
@@ -184,9 +197,10 @@ export default function ConnectWalletBT({
         disabled={cons_session && (sessionConnectionPending || redirecting)}
         data-cons-session={cons_session ? "enabled" : undefined}
         type="button"
+        title={title}
       >
         {cons_session
-          ? sessionConnectionPending || redirecting ? "Redirecting..." : "Connect Wallet"
+          ? sessionConnectionPending || redirecting ? "Redirecting..." : title
           : activeFamily === "solana" && solana.connected && solana.address
             ? `BAL ${solanaBalance || "0"} ${solanaSymbol}`
             : activeFamily === "stellar" && stellarWallet.address
@@ -197,7 +211,7 @@ export default function ConnectWalletBT({
                   ? `BAL ${stellarWallet.balance ?? "0"} XLM`
                   : solana.connected && solana.address
                     ? `BAL ${solanaBalance || "0"} ${solanaSymbol}`
-                    : "Connect Wallet"}
+                    : title}
       </button>
     </>
   );

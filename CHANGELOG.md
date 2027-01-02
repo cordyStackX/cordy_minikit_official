@@ -12,11 +12,17 @@ These changes are planned for the next release and have not been published yet.
 
 ### Added
 
+- Added `ConnectGoogleSign` for Google identity sign-in that uses Cordy's signed challenge and HTTP-only JWT session, with server-side Google ID-token validation and `provider`, `subject`, `email`, and `name` available from `cordy.cons_verify()`.
+- `ConnectGoogleSign` now opens Cordy's configured network gallery before Google sign-in. `cordy.cons_verify()` returns the selected `network`, `chain`, and `chainId`; passing a chain ID/network switches the browser-local preference without signing out or writing a database record. Google sign-in still does not connect a blockchain wallet.
+- Added configurable `title` labels to `ConnectGoogleSign` and `ConnectWalletBT`; the defaults remain “Continue with Google” and “Connect Wallet”.
+- Network cards in the Google sign-in gallery now load supported chain logos from WalletConnect/Reown's hosted asset service using the configured WalletConnect project ID. Missing logos fall back to network initials, with a Stellar-specific mark.
+- Added the standard Cordy footer, loading status, spinner, and entrance animations to the Google network picker. Its close control has a solid accent hover state and is disabled while Google verification is pending.
 - Expanded the demo Contracts page with EVM and Solana method dropdowns. EVM includes common ERC-20 method and ABI templates plus a custom-method option; Solana includes the System Program transfer sample plus a custom instruction option.
 - Wallet selection now remembers the most recently used wallet family and wallet in local storage, ranks that wallet first, and marks the matching family tab and wallet with a “Last used” badge.
 - Coinbase Wallet is now listed in the compact EVM wallet gallery even when WalletConnect is available.
 - The compact EVM gallery hides MetaMask and only shows Phantom when its injected provider is available, keeping Coinbase Wallet and WalletConnect visible on mobile.
 - EVM WalletConnect QR connections now count as the last-used wallet and show the badge on the WalletConnect pairing panel.
+- WalletConnect provider initialization can start when the Connect Wallet button is hovered or focused, allowing Core setup to begin before the EVM QR pairing is requested.
 
 ### Fixed
 
@@ -24,7 +30,11 @@ These changes are planned for the next release and have not been published yet.
 - The wallet dialog's Disconnect wallet action and `cordy.cons_disconnect()` reload after EVM, Stellar, and Solana cleanup, clearing stale in-memory WalletConnect state before the next connection. Internal cleanup before a new connection does not reload.
 - EVM and Stellar WalletConnect panels now close after a wallet connection succeeds when no sign-in approval is pending; sign-in flows keep the dialog open for verification.
 - Wallet-family tabs are disabled during wallet approval so switching between EVM and Stellar/Solana cannot interrupt an active WalletConnect pairing.
-- Server SIWE verification can validate EIP-1271 and ERC-6492 smart-wallet signatures when `evmRpcUrls` are configured; the demo supplies its configured EVM RPCs for Coinbase Smart Wallet sign-in.
+- Closing the wallet picker remains available while an EVM WalletConnect QR is preparing; dismissal cancels the pending pairing attempt. Other wallet connection and sign-in verification states continue to guard against interruption.
+- Google sign-out through `cordy.cons_disconnect()` clears the server session and reloads without waiting for unrelated wallet-provider cleanup. Wallet-backed sign-out still disconnects the connected wallet family before reloading.
+- A failed Stellar sign-in no longer starts a second wallet signature prompt while disconnect cleanup is clearing the failed connection.
+- Opening the wallet picker no longer runs a full EVM, Stellar, mobile-pairing, and Solana disconnect sweep before starting a new connection.
+- Server SIWE verification can validate EIP-1271 and ERC-6492 smart-wallet signatures when `evmRpcUrls` are configured. The demo leaves this optional server setting unset.
 
 
 ## [3.8.0] - 2026-12-30 (Beta)
