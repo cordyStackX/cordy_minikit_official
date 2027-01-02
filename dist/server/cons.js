@@ -2,6 +2,7 @@ import { Keypair, Networks, StrKey, WebAuth } from "@stellar/stellar-sdk";
 import { SignJWT, jwtVerify } from "jose";
 import { SiweMessage } from "siwe";
 import { JsonRpcProvider } from "ethers";
+import { createPublicClient, http } from "viem";
 import { generateSiweNonce } from "viem/siwe";
 import { address as toSolanaAddress, assertOffchainMessageV1Equal, getAddressEncoder, getOffchainMessageDecoder, getOffchainMessageV1Encoder, getUtf8Encoder, signatureBytes, verifyOffchainMessageEnvelope, verifySignature } from "@solana/kit";
 import { createSignInMessageText } from "@solana/wallet-standard-util";
@@ -112,6 +113,7 @@ export function createCordyServer(options) {
     const configuredDomains = options.allowedDomains ? [...options.allowedDomains] : undefined;
     const evmRpcUrls = options.evmRpcUrls ?? {};
     const evmProviders = new Map();
+    const evmViemClients = new Map();
     const trustForwardedHeaders = options.trustedProxyHeaders === true;
     const challengeNonceStore = options.challengeNonceStore;
     const bridgeVaultStore = options.bridgeVaultStore;
@@ -397,7 +399,28 @@ export function createCordyServer(options) {
                     }
                 }
                 const verified = await message.verify({ signature: body.signature, domain: resolved.domain, nonce: String(challenge.nonce), time: new Date().toISOString() }, { ...(provider ? { provider } : {}), suppressExceptions: true });
-                if (!verified.success)
+                let validSignature = verified.success;
+                // Coinbase Smart Wallet may return an ERC-6492 counterfactual signature
+                // before its account is deployed. SIWE's EIP-1271 provider path cannot
+                // validate that envelope, while viem's verifyMessage supports ERC-6492.
+                if (!validSignature && rpcUrl && /^0x[0-9a-fA-F]{130,}$/.test(body.signature)) {
+                    try {
+                        let client = evmViemClients.get(chainId);
+                        if (!client) {
+                            client = createPublicClient({ transport: http(rpcUrl) });
+                            evmViemClients.set(chainId, client);
+                        }
+                        validSignature = await client.verifyMessage({
+                            address: body.address,
+                            message: body.message,
+                            signature: body.signature,
+                        });
+                    }
+                    catch (error) {
+                        console.warn("[cordy] ERC-6492 SIWE verification failed", error);
+                    }
+                }
+                if (!validSignature)
                     return fail("The SIWE signature is invalid or expired.", clearChallenge);
                 address = body.address;
                 chain = "evm";
