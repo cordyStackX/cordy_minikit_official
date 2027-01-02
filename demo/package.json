@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@cordystackx/cordy_minikit": "file:..",
+    "@supabase/supabase-js": "^2.121.0",
     "@tanstack/react-query": "^5.108.10",
     "next": "16.4.6",
     "react": "19.3.0",

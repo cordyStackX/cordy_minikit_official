@@ -32,9 +32,9 @@ export default function getConfig(customChains = {}, options = {}) {
     }, {});
     const nextConfig = createConfig({
         chains: allChains,
-        // WalletProviders is dynamically loaded with SSR disabled, so Wagmi can
-        // discover EIP-6963 browser wallets during its initial client setup.
-        ssr: false,
+        // Defer Wagmi hydration to its effect so store updates cannot notify
+        // useAccount subscribers while Hydrate is rendering.
+        ssr: true,
         connectors: [
             metaMask(),
             injected({ target: 'phantom' }),

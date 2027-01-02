@@ -167,8 +167,8 @@
 .google_network_header > div { display: grid; gap: 0.2rem; }
 .google_network_header p { margin: 0; color: var(--text-secondary_wagmi_34535); font-size: 0.62rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
 .google_network_header h2 { margin: 0; color: var(--foreground_wagmi_34535); font-size: 1.12rem; font-weight: 680; }
-.google_network_close { display: grid; width: 2rem; height: 2rem; flex: 0 0 auto; place-items: center; border: 1px solid var(--panel-border_wagmi_34535); border-radius: 8px; color: var(--text-secondary_wagmi_34535); background: transparent; cursor: pointer; font: inherit; font-size: 1.35rem; line-height: 1; transition: color 140ms ease, background 140ms ease, border-color 140ms ease, transform 140ms ease, box-shadow 140ms ease; }
-.google_network_close:hover:not(:disabled) { transform: scale(1.06); border-color: var(--accent_wagmi_34535); color: var(--foreground_wagmi_34535); background: color-mix(in srgb, var(--accent_wagmi_34535) 10%, transparent); box-shadow: none; }
+.google_network_close { display: grid; width: 2rem; height: 2rem; flex: 0 0 auto; place-items: center; border: 0; border-radius: 8px; color: var(--text-secondary_wagmi_34535); background: transparent; cursor: pointer; font: inherit; font-size: 1.35rem; line-height: 1; transition: color 140ms ease, background 140ms ease, transform 140ms ease; }
+.google_network_close:hover:not(:disabled) { transform: scale(1.06); color: var(--foreground_wagmi_34535); background: color-mix(in srgb, var(--accent_wagmi_34535) 10%, transparent); }
 .google_network_close:disabled { cursor: wait; opacity: 0.5; }
 .google_network_description { margin: -0.35rem 0 0; color: var(--text-secondary_wagmi_34535); font-size: 0.76rem; line-height: 1.5; }
 .google_network_group { display: grid; gap: 0.5rem; animation: panelReveal 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
