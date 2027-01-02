@@ -1,6 +1,7 @@
 import { Keypair, Networks, StrKey, WebAuth } from "@stellar/stellar-sdk";
 import { SignJWT, jwtVerify } from "jose";
 import { SiweMessage } from "siwe";
+import { JsonRpcProvider } from "ethers";
 import { generateSiweNonce } from "viem/siwe";
 import { address as toSolanaAddress, assertOffchainMessageV1Equal, getAddressEncoder, getOffchainMessageDecoder, getOffchainMessageV1Encoder, getUtf8Encoder, signatureBytes, verifyOffchainMessageEnvelope, verifySignature } from "@solana/kit";
 import { createSignInMessageText } from "@solana/wallet-standard-util";
@@ -109,6 +110,8 @@ export function createCordyServer(options) {
     const configuredSigningSecret = typeof options.signingSecret === "string" ? options.signingSecret.trim() : "";
     const configuredJwtKey = options.jwtKey;
     const configuredDomains = options.allowedDomains ? [...options.allowedDomains] : undefined;
+    const evmRpcUrls = options.evmRpcUrls ?? {};
+    const evmProviders = new Map();
     const trustForwardedHeaders = options.trustedProxyHeaders === true;
     const challengeNonceStore = options.challengeNonceStore;
     const bridgeVaultStore = options.bridgeVaultStore;
@@ -383,7 +386,17 @@ export function createCordyServer(options) {
                 const message = new SiweMessage(body.message);
                 if (message.address.toLowerCase() !== body.address.toLowerCase() || message.domain !== resolved.domain || message.nonce !== challenge.nonce)
                     return fail("The SIWE message does not match the challenge.", clearChallenge);
-                const verified = await message.verify({ signature: body.signature, domain: resolved.domain, nonce: String(challenge.nonce), time: new Date().toISOString() }, { suppressExceptions: true });
+                const chainId = Number(message.chainId);
+                const rpcUrl = evmRpcUrls[chainId];
+                let provider;
+                if (rpcUrl) {
+                    provider = evmProviders.get(chainId);
+                    if (!provider) {
+                        provider = new JsonRpcProvider(rpcUrl, chainId);
+                        evmProviders.set(chainId, provider);
+                    }
+                }
+                const verified = await message.verify({ signature: body.signature, domain: resolved.domain, nonce: String(challenge.nonce), time: new Date().toISOString() }, { ...(provider ? { provider } : {}), suppressExceptions: true });
                 if (!verified.success)
                     return fail("The SIWE signature is invalid or expired.", clearChallenge);
                 address = body.address;

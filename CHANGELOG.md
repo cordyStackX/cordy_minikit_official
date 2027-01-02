@@ -24,6 +24,7 @@ These changes are planned for the next release and have not been published yet.
 - The wallet dialog's Disconnect wallet action and `cordy.cons_disconnect()` reload after EVM, Stellar, and Solana cleanup, clearing stale in-memory WalletConnect state before the next connection. Internal cleanup before a new connection does not reload.
 - EVM and Stellar WalletConnect panels now close after a wallet connection succeeds when no sign-in approval is pending; sign-in flows keep the dialog open for verification.
 - Wallet-family tabs are disabled during wallet approval so switching between EVM and Stellar/Solana cannot interrupt an active WalletConnect pairing.
+- Server SIWE verification can now validate EIP-1271 contract-wallet signatures when `evmRpcUrls` are configured; the demo supplies its configured EVM RPCs so Coinbase Smart Wallet sign-in can be verified.
 
 
 ## [3.8.0] - 2026-12-30 (Beta)

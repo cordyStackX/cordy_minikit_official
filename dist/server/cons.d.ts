@@ -4,6 +4,8 @@ export type CreateCordyServerOptions = {
     signingSecret?: string;
     jwtKey?: string | Uint8Array;
     allowedDomains?: string[];
+    /** Server-side RPC endpoints keyed by EVM chain ID, used to verify EIP-1271 contract-wallet signatures. */
+    evmRpcUrls?: Record<number, string>;
     /** Set true only when a trusted ingress overwrites x-forwarded-host/proto. */
     trustedProxyHeaders?: boolean;
     /** Atomic, shared one-time challenge store for serverless or multi-instance deployments. */

@@ -64,6 +64,8 @@ export const cordyServer = createCordyServer({
   signingSecret: process.env.SIGNING_SECRET,
   jwtKey: process.env.JWT_SECRET,
   allowedDomains: ["app.example.com"],
+  // Optional RPCs enable SIWE verification for EIP-1271 contract wallets.
+  evmRpcUrls: { 84532: process.env.BASE_SEPOLIA_RPC_URL! },
   // Enable only if your trusted ingress overwrites these headers.
   trustedProxyHeaders: true,
   // Add an atomic shared store for serverless/multi-instance deployments:
@@ -72,6 +74,8 @@ export const cordyServer = createCordyServer({
 ```
 
 `SIGNING_SECRET` is the Stellar server signing key used to build SEP-10 challenges. It is not required for EVM-only or Solana-only sign-in. `JWT_SECRET` is a random secret of at least 32 bytes used to sign short-lived challenge tokens and session cookies. Both are server-only; do not use `NEXT_PUBLIC_` names or pass them to `ProvidersClientWrapper`.
+
+For EVM contract wallets such as Coinbase Smart Wallet, set `evmRpcUrls` to server-side RPC endpoints keyed by chain ID. Cordy passes the matching provider to SIWE's EIP-1271 verifier. EOA wallets continue to verify without this option. Keep these RPC URLs in server configuration; they are not needed in client assets.
 
 Challenges are verified before their nonce is consumed, and each accepted challenge can be used once. The default nonce store is process-local; provide an implementation of the exported `CordyChallengeNonceStore` interface backed by an atomic shared store when deploying multiple instances or serverless functions. Its `consume(challengeId, expiresAt)` operation must insert the ID only if it does not already exist and retain it until expiry. The auth handler also caps JSON request bodies at 64 KiB. Configure rate limits at your hosting platform or route middleware for the public challenge and verify endpoints.
 
