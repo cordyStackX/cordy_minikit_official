@@ -988,8 +988,8 @@ export default function UI_Comp() {
                         <img src={Images.WalletConnect} alt="" aria-hidden="true" width={18} height={18} />
                         <span className={UI_Comp__css.wallet_option_identity}>
                           <span>WalletConnect</span>
-                          {lastUsedStellarWallet === "WalletConnect" && <span className={UI_Comp__css.last_used_badge}>Last used</span>}
                           <span className={UI_Comp__css.choice_hint}>Stellar</span>
+                          {lastUsedStellarWallet === "WalletConnect" && <span className={UI_Comp__css.last_used_badge}>Last used</span>}
                         </span>
                       </button>}
                     </div>
@@ -1003,7 +1003,7 @@ export default function UI_Comp() {
                         ? <SolanaWalletButton wallet={phantomWallet} isLastUsed={lastUsedSolanaWallet === phantomWallet.name} disabled={loading || stellarLoading} onBeforeConnect={prepareFreshWalletConnection} onStatusChange={({ isPending, error }) => { setLoading(isPending); setErrorMsg(error); }} />
                         : !phantomWallet && showPhantomWallet ? <a className={UI_Comp__css.wallet_install_link} href={links.Phantom_Download} target="_blank" rel="noreferrer">
                             {walletIcon("Phantom") ? <img src={walletIcon("Phantom")} alt="" aria-hidden="true" width={18} height={18} /> : <span className={UI_Comp__css.wallet_icon_fallback} aria-hidden="true">P</span>}
-                            <span className={UI_Comp__css.wallet_option_identity}><span>Phantom</span>{lastUsedSolanaWallet?.toLowerCase().includes("phantom") && <span className={UI_Comp__css.last_used_badge}>Last used</span>}<span className={UI_Comp__css.choice_hint}>Solana</span></span>
+                            <span className={UI_Comp__css.wallet_option_identity}><span>Phantom</span><span className={UI_Comp__css.choice_hint}>Solana</span>{lastUsedSolanaWallet?.toLowerCase().includes("phantom") && <span className={UI_Comp__css.last_used_badge}>Last used</span>}</span>
                           </a> : null}
                       {otherFilteredSolanaWallets.map((wallet) => <SolanaWalletButton key={wallet.name} wallet={wallet} disabled={loading || stellarLoading} onBeforeConnect={prepareFreshWalletConnection} onStatusChange={({ isPending, error }) => { setLoading(isPending); setErrorMsg(error); }} />)}
                     </div>

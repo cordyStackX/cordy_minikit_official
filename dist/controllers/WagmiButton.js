@@ -152,5 +152,5 @@ function WalletOption({ connector, explorerIcon, disabled, hideIfUnavailable, on
         return null;
     return (_jsxs("button", { type: "button", disabled: !installed || disabled || isPending, "aria-busy": isPending, onClick: onClick, children: [imageSource && !imageFailed
                 ? _jsx("img", { src: imageSource, alt: "", "aria-hidden": "true", title: displayName, width: 23, height: 23, onError: () => setImageFailed(true) })
-                : _jsx("span", { className: UI_Comp__css.wallet_icon_fallback, "aria-hidden": "true", children: fallbackInitial }), _jsxs("span", { className: UI_Comp__css.wallet_option_identity, children: [_jsx("span", { children: walletName }), isLastUsed && _jsx("span", { className: UI_Comp__css.last_used_badge, children: "Last used" }), _jsx("span", { className: UI_Comp__css.choice_hint, children: "EVM" })] })] }));
+                : _jsx("span", { className: UI_Comp__css.wallet_icon_fallback, "aria-hidden": "true", children: fallbackInitial }), _jsxs("span", { className: UI_Comp__css.wallet_option_identity, children: [_jsx("span", { children: walletName }), _jsx("span", { className: UI_Comp__css.choice_hint, children: "EVM" }), isLastUsed && _jsx("span", { className: UI_Comp__css.last_used_badge, children: "Last used" })] })] }));
 }

@@ -206,8 +206,8 @@ function WalletOption({
         : <span className={UI_Comp__css.wallet_icon_fallback} aria-hidden="true">{fallbackInitial}</span>}
       <span className={UI_Comp__css.wallet_option_identity}>
         <span>{walletName}</span>
-        {isLastUsed && <span className={UI_Comp__css.last_used_badge}>Last used</span>}
         <span className={UI_Comp__css.choice_hint}>EVM</span>
+        {isLastUsed && <span className={UI_Comp__css.last_used_badge}>Last used</span>}
       </span>
     </button>
   );

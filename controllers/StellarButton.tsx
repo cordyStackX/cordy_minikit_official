@@ -109,8 +109,8 @@ export default function StellarWalletButton({
         : <span className={UI_Comp__css.wallet_icon_fallback} aria-hidden="true">V</span>}
       <span className={UI_Comp__css.wallet_option_identity}>
         <span>{isPending || !address ? "Varial" : `Connected: ${address.slice(0, 6)}...`}</span>
-        {isLastUsed && <span className={UI_Comp__css.last_used_badge}>Last used</span>}
         <span className={UI_Comp__css.choice_hint}>Stellar</span>
+        {isLastUsed && <span className={UI_Comp__css.last_used_badge}>Last used</span>}
       </span>
     </button>
   );

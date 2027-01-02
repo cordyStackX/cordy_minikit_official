@@ -37,8 +37,8 @@ export default function SolanaWalletButton({ wallet, disabled = false, isLastUse
     {walletIcon ? <img src={walletIcon} alt="" aria-hidden="true" width={18} height={18} /> : "◎"}
     <span className={UI_Comp__css.wallet_option_identity}>
       <span>{wallet.name.toLowerCase().includes("phantom") ? "Phantom" : wallet.name}</span>
-      {isLastUsed && <span className={UI_Comp__css.last_used_badge}>Last used</span>}
       <span className={UI_Comp__css.choice_hint}>Solana</span>
+      {isLastUsed && <span className={UI_Comp__css.last_used_badge}>Last used</span>}
     </span>
   </button>;
 }
