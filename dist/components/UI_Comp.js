@@ -138,7 +138,9 @@ export default function UI_Comp() {
     const mobilePairing = useMobileWalletPairing(mobilePairingEnabled, !isCompactViewport);
     const walletConnectPending = (activeRoute === "evm" && (walletConnectStatus === "starting" || walletConnectStatus === "waiting"))
         || (activeRoute === "non-evm" && (mobilePairing.state === "starting" || mobilePairing.state === "waiting"));
-    const walletConnectionPending = loading || stellarLoading || walletConnectButtonPending || walletConnectPending;
+    const walletConnectionPending = loading || stellarLoading || walletConnectButtonPending
+        || (activeRoute === "evm" && walletConnectStatus === "starting")
+        || (activeRoute === "non-evm" && (mobilePairing.state === "starting" || (isCompactViewport && mobilePairing.state === "waiting")));
     const activeWalletKey = typeof window !== "undefined" ? window.localStorage.getItem(ACTIVE_WALLET_SESSION_KEY) : null;
     const lastUsedFamily = typeof window !== "undefined" ? window.localStorage.getItem(LAST_USED_FAMILY_KEY) : null;
     const lastUsedEvmWallet = typeof window !== "undefined" && lastUsedFamily === "evm" ? window.localStorage.getItem(LAST_USED_EVM_WALLET_KEY) : null;
