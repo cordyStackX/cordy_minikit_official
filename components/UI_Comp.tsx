@@ -23,6 +23,7 @@ import Images from "../config/Image.json";
 import { getExplorerWalletIcon, useWalletConnectExplorerIcons } from "../controllers/useWalletConnectExplorerIcons";
 const ACTIVE_WALLET_SESSION_KEY = "cordy_minikit_active_wallet_session";
 const LAST_USED_FAMILY_KEY = "cordy_minikit_last_used_family";
+const LAST_USED_EVM_WALLET_KEY = "cordy_minikit_last_used_evm_wallet";
 const LAST_USED_STELLAR_WALLET_KEY = "cordy_minikit_last_used_stellar_wallet";
 const LAST_USED_SOLANA_WALLET_KEY = "cordy_minikit_last_used_solana_wallet";
 const SIGN_IN_TIMEOUT_MS = 2 * 60 * 1000;
@@ -164,6 +165,7 @@ export default function UI_Comp() {
     || (activeRoute === "non-evm" && (mobilePairing.state === "starting" || mobilePairing.state === "waiting"));
   const activeWalletKey = typeof window !== "undefined" ? window.localStorage.getItem(ACTIVE_WALLET_SESSION_KEY) : null;
   const lastUsedFamily = typeof window !== "undefined" ? window.localStorage.getItem(LAST_USED_FAMILY_KEY) : null;
+  const lastUsedEvmWallet = typeof window !== "undefined" && lastUsedFamily === "evm" ? window.localStorage.getItem(LAST_USED_EVM_WALLET_KEY) : null;
   const lastUsedStellarWallet = typeof window !== "undefined" && lastUsedFamily === "stellar" ? window.localStorage.getItem(LAST_USED_STELLAR_WALLET_KEY) : null;
   const lastUsedSolanaWallet = typeof window !== "undefined" && lastUsedFamily === "solana" ? window.localStorage.getItem(LAST_USED_SOLANA_WALLET_KEY) : null;
   const mobileStellarConnected = stellarEnabled && mobilePairing.state === "paired" && Boolean(mobilePairing.address);
@@ -323,6 +325,8 @@ export default function UI_Comp() {
       if (attempt.cancelled) return;
       if (walletConnectAttempt.current === attempt) walletConnectAttempt.current = null;
       window.localStorage.setItem(ACTIVE_WALLET_SESSION_KEY, "evm");
+      window.localStorage.setItem(LAST_USED_FAMILY_KEY, "evm");
+      window.localStorage.setItem(LAST_USED_EVM_WALLET_KEY, "WalletConnect");
       setWalletConnectUri(undefined);
       setWalletConnectStatus("idle");
     }).catch((error) => {
@@ -672,15 +676,12 @@ export default function UI_Comp() {
               }
               setSignInPending(false);
               setAuthError(undefined);
-              const nextRoute = isSolana || isMobileStellar || isStellar ? "non-evm" : "evm";
               lockedConnectedRef.current = false;
               lastConnectedAddressRef.current = undefined;
               lastConnectedNetworkRef.current = undefined;
               await disconnectAll(false);
-              setSelectedRoute(nextRoute);
-              setWalletSearch("");
-              setErrorMsg(undefined);
-              setStellarError(undefined);
+              window.location.reload();
+              return;
             } catch (error) {
               setErrorMsg(error instanceof Error ? error.message : "Wallet disconnect failed.");
             }
@@ -1004,7 +1005,10 @@ export default function UI_Comp() {
                 {activeRoute === "evm" && <aside className={UI_Comp__css.walletconnect_panel} aria-label="WalletConnect pairing" aria-live="polite">
                   <div className={UI_Comp__css.mobile_pairing_identity}>
                     <img className={UI_Comp__css.mobile_pairing_mark} src={Images.WalletConnect} alt="WalletConnect" />
-                    <div><strong>WalletConnect</strong><span>{walletConnectStatus === "error" ? "Pairing unavailable" : "Coinbase Wallet and other EVM wallets"}</span></div>
+                    <div>
+                      <div className={UI_Comp__css.walletconnect_title}><strong>WalletConnect</strong>{lastUsedEvmWallet === "WalletConnect" && <span className={UI_Comp__css.last_used_badge}>Last used</span>}</div>
+                      <span>{walletConnectStatus === "error" ? "Pairing unavailable" : "Coinbase Wallet and other EVM wallets"}</span>
+                    </div>
                   </div>
                   <div className={UI_Comp__css.mobile_qr_preview} aria-label="WalletConnect pairing QR code">
                     {walletConnectUri ? <QRCodeSVG value={walletConnectUri} size={320} level="M" marginSize={2} bgColor="#ffffff" fgColor="#010409" className={UI_Comp__css.mobile_pairing_qr} aria-label="WalletConnect pairing QR code" /> : <div className={UI_Comp__css.mobile_pairing_qr_placeholder}>{walletConnectStatus === "error" ? "QR unavailable" : ""}</div>}

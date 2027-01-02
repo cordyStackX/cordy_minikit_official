@@ -106,6 +106,8 @@
 .wallet_group + .wallet_group { margin-top: 0.95rem; padding-top: 0.95rem; border-top: 1px solid var(--panel-border_wagmi_34535); }
 .mobile_pairing_identity { display: flex; width: 100%; align-items: center; gap: 0.65rem; text-align: left; }
 .mobile_pairing_identity > div { display: flex; min-width: 0; flex-direction: column; gap: 0.15rem; }
+.walletconnect_title { display: flex; align-items: center; gap: 0.4rem; }
+.walletconnect_title .last_used_badge { color: var(--accent_wagmi_34535); font-size: 0.62rem; }
 .mobile_pairing_identity strong { color: var(--foreground_wagmi_34535); font-size: 0.78rem; font-weight: 650; }
 .mobile_pairing_identity span:not(.mobile_pairing_mark) { color: var(--text-secondary_wagmi_34535); font-size: 0.68rem; }
 .mobile_pairing_mark { display: block; box-sizing: border-box; width: 2rem; height: 2rem; flex: 0 0 auto; padding: 0.2rem; border: 1px solid #30363d; border-radius: 8px; background: #161b22; object-fit: contain; }
