@@ -163,6 +163,7 @@ export default function UI_Comp() {
   const mobilePairing = useMobileWalletPairing(mobilePairingEnabled, !isCompactViewport);
   const walletConnectPending = (activeRoute === "evm" && (walletConnectStatus === "starting" || walletConnectStatus === "waiting"))
     || (activeRoute === "non-evm" && (mobilePairing.state === "starting" || mobilePairing.state === "waiting"));
+  const walletConnectionPending = loading || stellarLoading || walletConnectButtonPending || walletConnectPending;
   const activeWalletKey = typeof window !== "undefined" ? window.localStorage.getItem(ACTIVE_WALLET_SESSION_KEY) : null;
   const lastUsedFamily = typeof window !== "undefined" ? window.localStorage.getItem(LAST_USED_FAMILY_KEY) : null;
   const lastUsedEvmWallet = typeof window !== "undefined" && lastUsedFamily === "evm" ? window.localStorage.getItem(LAST_USED_EVM_WALLET_KEY) : null;
@@ -213,6 +214,12 @@ export default function UI_Comp() {
     mobileAutoSignInAddress.current = mobilePairing.address;
     if (!consSession) closeModal();
   }, [activeRoute, closeModal, consSession, mobilePairing.address, mobilePairing.state, mobilePairingEnabled]);
+
+  useEffect(() => {
+    if (consSession || !evmEnabled || !isConnected || !address || walletConnectStatus !== "idle") return;
+    if (!connector?.name.toLowerCase().includes("walletconnect")) return;
+    closeModal();
+  }, [address, closeModal, connector?.name, consSession, evmEnabled, isConnected, walletConnectStatus]);
 
   useEffect(() => {
     if (themeTwo || activeRoute !== "non-evm" || mobilePairing.state !== "error") return;
@@ -725,6 +732,7 @@ export default function UI_Comp() {
         : "";
   const showConnectionPanel = themeTwoQrLayout || !themeTwo && (activeRoute === "evm" || stellarEnabled || enabledWalletRoutes.length > 1);
   const changeWalletRoute = (route: WalletRoute) => {
+    if (walletConnectionPending) return;
     if (route === activeRoute) return;
     setWalletListAnimating(true);
     if (activeRoute === "evm") {
@@ -750,6 +758,7 @@ export default function UI_Comp() {
           role="tab"
           aria-selected={activeRoute === route.id}
           aria-controls="wallet-family-options"
+          disabled={walletConnectionPending}
           className={UI_Comp__css.wallet_family_tab}
           onClick={() => changeWalletRoute(route.id)}
         >
@@ -886,6 +895,7 @@ export default function UI_Comp() {
             role="tab"
             aria-selected={activeRoute === route.id}
             aria-controls="wallet-family-options"
+            disabled={walletConnectionPending}
             className={UI_Comp__css.theme_tab}
             onClick={() => { setWalletListAnimating(true); setSelectedRoute(route.id); setErrorMsg(undefined); setStellarError(undefined); }}
           >

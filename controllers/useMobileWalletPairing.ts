@@ -318,6 +318,7 @@ export function useMobileWalletPairing(enabled: boolean, autoStart = true) {
         }
         session = await connection.approval();
         sessionApproved = true;
+        if (!autoStart) module.modal.close();
       }
       const accountEntry = session.namespaces.stellar?.accounts?.find((entry) => entry.startsWith(`${targetChain}:`));
       const accountParts = accountEntry?.split(":");
