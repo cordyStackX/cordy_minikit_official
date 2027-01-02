@@ -61,7 +61,7 @@ async function disconnectSolana() {
     const { disconnectActiveSolanaWallet } = await import("./useSolanaWalletController");
     await disconnectActiveSolanaWallet();
 }
-export async function disconnectAllWallets(options = {}) {
+export async function disconnectAllWallets() {
     const results = await Promise.allSettled([
         revokeAllEvm(),
         disconnectVarialWallet(),
@@ -74,28 +74,33 @@ export async function disconnectAllWallets(options = {}) {
     setActiveSolanaAddress(null);
     window.dispatchEvent(new Event("cordy:disconnect-stellar-wallet"));
     window.dispatchEvent(new Event("cordy:disconnect-solana-wallet"));
-    if (options.reload && typeof window !== "undefined") {
-        window.setTimeout(() => window.location.reload(), 0);
-    }
     return results.every((r) => r.status === "fulfilled");
+}
+export function reloadBrowserAfterDisconnect() {
+    if (typeof window !== "undefined")
+        window.setTimeout(() => window.location.reload(), 0);
 }
 export default function useDisconnectWallets() {
     const { closeModal, consSession, consSessionEnabled, consPath } = useWalletModal();
     const { clearStellarWallet } = useStellarWallet();
-    const run = async (wallets, closeAfter) => {
+    const run = async (wallets, closeAfter, reloadAfter = false) => {
         try {
-            let ok = true;
-            if (consSession || consSessionEnabled)
-                ok = Boolean(await requestConsDisconnect(consPath));
-            if ((await wallets()) === false)
-                ok = false;
+            const sessionCleanup = consSession || consSessionEnabled
+                ? requestConsDisconnect(consPath)
+                : Promise.resolve(true);
+            const walletCleanup = wallets().then((result) => result !== false);
+            const [sessionOk, walletOk] = await Promise.all([sessionCleanup, walletCleanup]);
             window.localStorage.removeItem(ACTIVE_WALLET_SESSION_KEY);
             if (closeAfter)
                 closeModal();
-            return ok;
+            if (reloadAfter)
+                reloadBrowserAfterDisconnect();
+            return sessionOk && walletOk;
         }
         catch (err) {
             console.error("Failed to disconnect:", err);
+            if (reloadAfter)
+                reloadBrowserAfterDisconnect();
             return false;
         }
     };
@@ -106,9 +111,9 @@ export default function useDisconnectWallets() {
         clearStellarWallet();
     }, closeAfter);
     const disconnectAll = (closeAfter = true, reloadAfter = false) => run(async () => {
-        const ok = await disconnectAllWallets({ reload: reloadAfter });
+        const ok = await disconnectAllWallets();
         clearStellarWallet();
         return ok;
-    }, closeAfter);
+    }, closeAfter, reloadAfter);
     return { disconnectEVM, disconnectStellar, disconnectAll };
 }

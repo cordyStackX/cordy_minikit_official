@@ -4,7 +4,7 @@ import { configureCordyAssets, cordy_balance, cordy_bridge, cordy_burn_recovery,
 import { getConsUrl } from "./consRuntime";
 import { cordy_fetch_bridge_vault } from "./bridgeVaultApi";
 import { clearCordyTxHistory, getCordyTxHistory } from "../controllers/pulsarTxHistory";
-import { disconnectAllWallets } from "../controllers/DisConnect";
+import { disconnectAllWallets, reloadBrowserAfterDisconnect } from "../controllers/DisConnect";
 
 export type ConsVerifyResult = {
   success: boolean;
@@ -48,22 +48,23 @@ export async function cons_disconnect(): Promise<ConsDisconnectResult> {
   let walletDisconnected = false;
   let message: string | undefined;
 
-  try {
-    const response = await fetch(getConsUrl("disconnect"), { method: "POST", credentials: "same-origin" });
-    const body = await response.json().catch(() => null);
-    serverCleared = response.ok && body?.success === true;
-    if (!serverCleared) message = typeof body?.message === "string" ? body.message : "Could not clear the server session.";
-    else if (typeof window !== "undefined") window.dispatchEvent(new Event("cordy:cons-session-cleared"));
-  } catch {
-    message = "Could not reach the server to clear the session.";
-  }
-
-  try {
-    walletDisconnected = await disconnectAllWallets({ reload: true });
-  } catch {
-    walletDisconnected = false;
-  }
+  const serverCleanup = (async () => {
+    try {
+      const response = await fetch(getConsUrl("disconnect"), { method: "POST", credentials: "same-origin" });
+      const body = await response.json().catch(() => null);
+      serverCleared = response.ok && body?.success === true;
+      if (!serverCleared) message = typeof body?.message === "string" ? body.message : "Could not clear the server session.";
+      else if (typeof window !== "undefined") window.dispatchEvent(new Event("cordy:cons-session-cleared"));
+    } catch {
+      message = "Could not reach the server to clear the session.";
+    }
+  })();
+  const walletCleanup = disconnectAllWallets()
+    .then((result) => { walletDisconnected = result; })
+    .catch(() => { walletDisconnected = false; });
+  await Promise.all([serverCleanup, walletCleanup]);
   if (!walletDisconnected) message = message ?? "Wallet disconnect failed.";
+  reloadBrowserAfterDisconnect();
 
   return { success: serverCleared && walletDisconnected, walletDisconnected, ...(message ? { error: message } : {}) };
 }

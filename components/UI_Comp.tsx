@@ -938,7 +938,6 @@ export default function UI_Comp() {
                     <WalletButton
                       connectorGroup={themeTwo && isCompactViewport ? "all" : "browser"}
                       searchTerm={themeTwo ? walletSearch : undefined}
-                      hideCoinbaseWallet={isCompactViewport && walletConnectAvailable}
                       disabled={loading}
                       onWalletConnectPendingChange={setWalletConnectButtonPending}
                       onWalletConnectCancelled={() => window.location.reload()}
@@ -946,7 +945,7 @@ export default function UI_Comp() {
                       onStatusChange={({ isPending, error }: { isPending: boolean; error?: string }) => { setLoading(isPending); setErrorMsg(error); }}
                     />
                   </div>
-                  {themeTwo && !normalizedWalletSearch && <p className={UI_Comp__css.panel_note}>{isCompactViewport && walletConnectAvailable ? "Use WalletConnect to pair Coinbase Wallet or another compatible EVM wallet." : "Choose a browser wallet, or scan the WalletConnect QR code."}</p>}
+                  {themeTwo && !normalizedWalletSearch && <p className={UI_Comp__css.panel_note}>{isCompactViewport && walletConnectAvailable ? "Choose Coinbase Wallet or another browser wallet, or use WalletConnect to pair a compatible mobile wallet." : "Choose a browser wallet, or scan the WalletConnect QR code."}</p>}
                 </> : <>
                   {showStellarWallet && <section className={UI_Comp__css.wallet_group}>
                     <p className={UI_Comp__css.panel_label}>STELLAR WALLETS</p>
