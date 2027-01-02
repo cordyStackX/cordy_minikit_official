@@ -24,6 +24,8 @@ export default function WalletButton({
   searchTerm,
   disabled = false,
   hideCoinbaseWallet = false,
+  hideMetaMask = false,
+  hideUnavailableInjected = false,
   onWalletConnectPendingChange,
   onWalletConnectCancelled,
 }: {
@@ -33,6 +35,8 @@ export default function WalletButton({
   searchTerm?: string;
   disabled?: boolean;
   hideCoinbaseWallet?: boolean;
+  hideMetaMask?: boolean;
+  hideUnavailableInjected?: boolean;
   onWalletConnectPendingChange?: (pending: boolean) => void;
   onWalletConnectCancelled?: () => void;
 }) {
@@ -57,6 +61,7 @@ export default function WalletButton({
       seenWalletNames.add("phantom");
     }
     if (hideCoinbaseWallet && connector.name.toLowerCase().includes("coinbase")) return false;
+    if (hideMetaMask && connector.name.toLowerCase().includes("metamask")) return false;
     const isWalletConnect = connector.name.toLowerCase().includes("walletconnect");
     const matchesGroup = connectorGroup === "walletconnect"
       ? isWalletConnect
@@ -85,6 +90,7 @@ export default function WalletButton({
           connector={connector}
           explorerIcon={getExplorerWalletIcon(explorerIcons, connector.name)}
           disabled={disabled || isConnecting}
+          hideIfUnavailable={hideUnavailableInjected}
           onClick={async () => {
             const isWalletConnect = connector.name.toLowerCase().includes("walletconnect");
             setIsConnecting(true);
@@ -151,6 +157,7 @@ function WalletOption({
   connector,
   explorerIcon,
   disabled,
+  hideIfUnavailable,
   onClick,
   isPending,
   isLastUsed,
@@ -158,11 +165,13 @@ function WalletOption({
   connector: Connector;
   explorerIcon?: string;
   disabled: boolean;
+  hideIfUnavailable: boolean;
   onClick: () => void;
   isPending: boolean;
   isLastUsed: boolean;
 }) {
-  const [installed, setInstalled] = React.useState(true);
+  const [installed, setInstalled] = React.useState(() => connector.type !== "injected" || ALWAYS_AVAILABLE_CONNECTOR_NAMES.has(connector.name));
+  const [availabilityChecked, setAvailabilityChecked] = React.useState(false);
   const isTrustWallet = connector.name.toLowerCase().includes("trust");
   const isPhantom = connector.name.toLowerCase().includes("phantom");
   const imageSource = explorerIcon || (connector.name === "WalletConnect" ? Images.WalletConnect : undefined);
@@ -176,14 +185,19 @@ function WalletOption({
       try {
         if (connector.type !== "injected" || ALWAYS_AVAILABLE_CONNECTOR_NAMES.has(connector.name) || isTrustWallet) {
           setInstalled(true);
+          setAvailabilityChecked(true);
           return;
         }
         setInstalled(Boolean(await connector.getProvider()));
       } catch {
         setInstalled(false);
+      } finally {
+        setAvailabilityChecked(true);
       }
     })();
   }, [connector, isTrustWallet]);
+
+  if (hideIfUnavailable && connector.type === "injected" && (!availabilityChecked || !installed)) return null;
 
   return (
     <button type="button" disabled={!installed || disabled || isPending} aria-busy={isPending} onClick={onClick}>

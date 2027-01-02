@@ -15,6 +15,7 @@ These changes are planned for the next release and have not been published yet.
 - Expanded the demo Contracts page with EVM and Solana method dropdowns. EVM includes common ERC-20 method and ABI templates plus a custom-method option; Solana includes the System Program transfer sample plus a custom instruction option.
 - Wallet selection now remembers the most recently used wallet family and wallet in local storage, ranks that wallet first, and marks the matching family tab and wallet with a “Last used” badge.
 - Coinbase Wallet is now listed in the compact EVM wallet gallery even when WalletConnect is available.
+- The compact EVM gallery hides MetaMask and only shows Phantom when its injected provider is available, keeping Coinbase Wallet and WalletConnect visible on mobile.
 - EVM WalletConnect QR connections now count as the last-used wallet and show the badge on the WalletConnect pairing panel.
 
 ### Fixed

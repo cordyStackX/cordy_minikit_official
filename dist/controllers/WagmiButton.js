@@ -15,7 +15,7 @@ const ALWAYS_AVAILABLE_CONNECTOR_NAMES = new Set([
     "Coinbase Wallet",
     "Trust Wallet",
 ]);
-export default function WalletButton({ onStatusChange, onBeforeConnect, connectorGroup = "all", searchTerm, disabled = false, hideCoinbaseWallet = false, onWalletConnectPendingChange, onWalletConnectCancelled, }) {
+export default function WalletButton({ onStatusChange, onBeforeConnect, connectorGroup = "all", searchTerm, disabled = false, hideCoinbaseWallet = false, hideMetaMask = false, hideUnavailableInjected = false, onWalletConnectPendingChange, onWalletConnectCancelled, }) {
     const { connectors, connectAsync } = useConnect();
     const { isConnected } = useAccount();
     const explorerIcons = useWalletConnectExplorerIcons();
@@ -39,6 +39,8 @@ export default function WalletButton({ onStatusChange, onBeforeConnect, connecto
         }
         if (hideCoinbaseWallet && connector.name.toLowerCase().includes("coinbase"))
             return false;
+        if (hideMetaMask && connector.name.toLowerCase().includes("metamask"))
+            return false;
         const isWalletConnect = connector.name.toLowerCase().includes("walletconnect");
         const matchesGroup = connectorGroup === "walletconnect"
             ? isWalletConnect
@@ -55,7 +57,7 @@ export default function WalletButton({ onStatusChange, onBeforeConnect, connecto
             pendingConnectorRef.current = null;
         };
     }, []);
-    return (_jsxs(_Fragment, { children: [visibleConnectors.length === 0 && normalizedSearchTerm && _jsxs("p", { className: UI_Comp__css.wallet_search_empty, role: "status", children: ["No wallets match \u201C", searchTerm?.trim(), "\u201D."] }), visibleConnectors.map((connector) => (_jsx(WalletOption, { connector: connector, explorerIcon: getExplorerWalletIcon(explorerIcons, connector.name), disabled: disabled || isConnecting, onClick: async () => {
+    return (_jsxs(_Fragment, { children: [visibleConnectors.length === 0 && normalizedSearchTerm && _jsxs("p", { className: UI_Comp__css.wallet_search_empty, role: "status", children: ["No wallets match \u201C", searchTerm?.trim(), "\u201D."] }), visibleConnectors.map((connector) => (_jsx(WalletOption, { connector: connector, explorerIcon: getExplorerWalletIcon(explorerIcons, connector.name), disabled: disabled || isConnecting, hideIfUnavailable: hideUnavailableInjected, onClick: async () => {
                     const isWalletConnect = connector.name.toLowerCase().includes("walletconnect");
                     setIsConnecting(true);
                     setErrorMsg(undefined);
@@ -118,8 +120,9 @@ export default function WalletButton({ onStatusChange, onBeforeConnect, connecto
                     }
                 }, isPending: pendingConnector?.uid === connector.uid && isConnecting, isLastUsed: connector.name.toLowerCase() === lastUsedWallet?.toLowerCase() }, connector.uid)))] }));
 }
-function WalletOption({ connector, explorerIcon, disabled, onClick, isPending, isLastUsed, }) {
-    const [installed, setInstalled] = React.useState(true);
+function WalletOption({ connector, explorerIcon, disabled, hideIfUnavailable, onClick, isPending, isLastUsed, }) {
+    const [installed, setInstalled] = React.useState(() => connector.type !== "injected" || ALWAYS_AVAILABLE_CONNECTOR_NAMES.has(connector.name));
+    const [availabilityChecked, setAvailabilityChecked] = React.useState(false);
     const isTrustWallet = connector.name.toLowerCase().includes("trust");
     const isPhantom = connector.name.toLowerCase().includes("phantom");
     const imageSource = explorerIcon || (connector.name === "WalletConnect" ? Images.WalletConnect : undefined);
@@ -132,6 +135,7 @@ function WalletOption({ connector, explorerIcon, disabled, onClick, isPending, i
             try {
                 if (connector.type !== "injected" || ALWAYS_AVAILABLE_CONNECTOR_NAMES.has(connector.name) || isTrustWallet) {
                     setInstalled(true);
+                    setAvailabilityChecked(true);
                     return;
                 }
                 setInstalled(Boolean(await connector.getProvider()));
@@ -139,8 +143,13 @@ function WalletOption({ connector, explorerIcon, disabled, onClick, isPending, i
             catch {
                 setInstalled(false);
             }
+            finally {
+                setAvailabilityChecked(true);
+            }
         })();
     }, [connector, isTrustWallet]);
+    if (hideIfUnavailable && connector.type === "injected" && (!availabilityChecked || !installed))
+        return null;
     return (_jsxs("button", { type: "button", disabled: !installed || disabled || isPending, "aria-busy": isPending, onClick: onClick, children: [imageSource && !imageFailed
                 ? _jsx("img", { src: imageSource, alt: "", "aria-hidden": "true", title: displayName, width: 23, height: 23, onError: () => setImageFailed(true) })
                 : _jsx("span", { className: UI_Comp__css.wallet_icon_fallback, "aria-hidden": "true", children: fallbackInitial }), _jsxs("span", { className: UI_Comp__css.wallet_option_identity, children: [_jsx("span", { children: walletName }), isLastUsed && _jsx("span", { className: UI_Comp__css.last_used_badge, children: "Last used" }), _jsx("span", { className: UI_Comp__css.choice_hint, children: "EVM" })] })] }));

@@ -938,6 +938,8 @@ export default function UI_Comp() {
                     <WalletButton
                       connectorGroup={themeTwo && isCompactViewport ? "all" : "browser"}
                       searchTerm={themeTwo ? walletSearch : undefined}
+                      hideMetaMask={isCompactViewport}
+                      hideUnavailableInjected={isCompactViewport}
                       disabled={loading}
                       onWalletConnectPendingChange={setWalletConnectButtonPending}
                       onWalletConnectCancelled={() => window.location.reload()}
