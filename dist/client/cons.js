@@ -37,7 +37,7 @@ export async function cons_disconnect() {
         message = "Could not reach the server to clear the session.";
     }
     try {
-        walletDisconnected = await disconnectAllWallets();
+        walletDisconnected = await disconnectAllWallets({ reload: true });
     }
     catch {
         walletDisconnected = false;

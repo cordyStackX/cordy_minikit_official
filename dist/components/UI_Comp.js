@@ -681,8 +681,7 @@ export default function UI_Comp() {
                                 lockedConnectedRef.current = false;
                                 lastConnectedAddressRef.current = undefined;
                                 lastConnectedNetworkRef.current = undefined;
-                                await disconnectAll(false);
-                                window.location.reload();
+                                await disconnectAll(false, true);
                                 return;
                             }
                             catch (error) {

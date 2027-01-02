@@ -59,7 +59,7 @@ export async function cons_disconnect(): Promise<ConsDisconnectResult> {
   }
 
   try {
-    walletDisconnected = await disconnectAllWallets();
+    walletDisconnected = await disconnectAllWallets({ reload: true });
   } catch {
     walletDisconnected = false;
   }

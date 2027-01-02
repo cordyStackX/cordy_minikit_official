@@ -19,7 +19,7 @@ These changes are planned for the next release and have not been published yet.
 ### Fixed
 
 - Hid the EVM wallet-list scrollbar during wallet-card entrance animations and restored scrolling after the animation, preventing a temporary scrollbar flash while switching wallet families.
-- Explicit wallet disconnect now reloads the page after EVM, Stellar, and Solana cleanup, clearing stale in-memory WalletConnect state before the next connection.
+- The wallet dialog's Disconnect wallet action and `cordy.cons_disconnect()` reload after EVM, Stellar, and Solana cleanup, clearing stale in-memory WalletConnect state before the next connection. Internal cleanup before a new connection does not reload.
 - EVM and Stellar WalletConnect panels now close after a wallet connection succeeds when no sign-in approval is pending; sign-in flows keep the dialog open for verification.
 - Wallet-family tabs are disabled during wallet approval so switching between EVM and Stellar/Solana cannot interrupt an active WalletConnect pairing.
 

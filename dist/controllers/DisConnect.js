@@ -61,7 +61,7 @@ async function disconnectSolana() {
     const { disconnectActiveSolanaWallet } = await import("./useSolanaWalletController");
     await disconnectActiveSolanaWallet();
 }
-export async function disconnectAllWallets() {
+export async function disconnectAllWallets(options = {}) {
     const results = await Promise.allSettled([
         revokeAllEvm(),
         disconnectVarialWallet(),
@@ -74,6 +74,9 @@ export async function disconnectAllWallets() {
     setActiveSolanaAddress(null);
     window.dispatchEvent(new Event("cordy:disconnect-stellar-wallet"));
     window.dispatchEvent(new Event("cordy:disconnect-solana-wallet"));
+    if (options.reload && typeof window !== "undefined") {
+        window.setTimeout(() => window.location.reload(), 0);
+    }
     return results.every((r) => r.status === "fulfilled");
 }
 export default function useDisconnectWallets() {
@@ -102,8 +105,8 @@ export default function useDisconnectWallets() {
         await disconnectStellarMobile();
         clearStellarWallet();
     }, closeAfter);
-    const disconnectAll = (closeAfter = true) => run(async () => {
-        const ok = await disconnectAllWallets();
+    const disconnectAll = (closeAfter = true, reloadAfter = false) => run(async () => {
+        const ok = await disconnectAllWallets({ reload: reloadAfter });
         clearStellarWallet();
         return ok;
     }, closeAfter);
